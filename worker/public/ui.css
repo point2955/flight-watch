@@ -262,3 +262,9 @@ tbody tr.sel td{background:rgba(0,113,227,.06)}
 @media (max-width:720px){.d-top{grid-template-columns:1fr}.g-row{grid-template-columns:1fr 1fr}}
 .d-top .strip{grid-template-columns:repeat(3,1fr);margin-top:0}
 [hidden]{display:none!important}
+
+.g-solo{display:grid;grid-template-columns:260px 1fr;gap:20px;margin-top:14px;align-items:start}
+.g-solo .d-top{margin-top:28px}
+.d-top.one{grid-template-columns:minmax(260px,420px)}
+.buy.wait .s{color:var(--text-muted,#86868b)}
+@media (max-width:720px){.g-solo{grid-template-columns:1fr}.g-solo .d-top{margin-top:0}}
