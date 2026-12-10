@@ -327,3 +327,17 @@ tbody tr.sel td{background:rgba(0,113,227,.06)}
 .d-head .d-top{grid-template-columns:minmax(260px,1fr) minmax(0,1.3fr)}
 .d-head .scale{margin-top:38px}
 @media (max-width:720px){.d-head .d-top{grid-template-columns:1fr}}
+
+/* day grid */
+.dgrid{display:grid;grid-template-columns:repeat(10,1fr);gap:4px 0}
+.dgrid button{height:36px;border:0;background:none;font:inherit;font-size:13.5px;font-weight:600;color:#1d1d1f;cursor:pointer;border-radius:8px;font-variant-numeric:tabular-nums;transition:background .12s}
+.dgrid button:hover{background:#eef1f5}
+.dgrid button.on{background:#e3eefc;color:var(--primary,#0071e3);border-radius:0}
+.dgrid button.on.a{border-radius:8px 0 0 8px}.dgrid button.on.z{border-radius:0 8px 8px 0}.dgrid button.on.a.z{border-radius:8px}
+.dgrid button.on.a,.dgrid button.on.z,.dgrid button.on.ow{background:var(--primary,#0071e3);color:#fff}
+.dgrid button.ow{grid-column:1/-1;font-size:13px;border-radius:8px;border:1px solid var(--border,#cdd5e0);margin-top:6px}
+.dgrid button:focus-visible{outline:2px solid rgba(0,113,227,.5);outline-offset:1px}
+.dlab{font-size:15px;font-weight:700;color:var(--primary,#0071e3)}
+.msum{display:flex;align-items:center;justify-content:space-between;width:100%;height:36px;padding:0 6px 0 12px;border:1px solid var(--border,#cdd5e0);border-radius:8px;background:#fff;font:inherit;font-size:13.5px;cursor:pointer;margin-bottom:8px}
+.msum .chev.up{transform:rotate(180deg)}
+.in.bad{border-color:#d4443c;box-shadow:0 0 0 3px rgba(212,68,60,.12)}
