@@ -322,3 +322,8 @@ tbody tr.sel td{background:rgba(0,113,227,.06)}
 @media (max-width:1100px){.d-head{grid-template-columns:1fr}}
 .bars.big2 i.min{z-index:2}
 .vbox h4{display:flex;align-items:center;gap:8px}
+
+.d-head .d-stats{grid-template-columns:1fr 1fr}
+.d-head .d-top{grid-template-columns:minmax(260px,1fr) minmax(0,1.3fr)}
+.d-head .scale{margin-top:38px}
+@media (max-width:720px){.d-head .d-top{grid-template-columns:1fr}}
