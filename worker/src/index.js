@@ -2,7 +2,7 @@ import { AIRLINES, ALIASES, PLACES, TEMPLATES, resolveDests, placeOf } from "./a
 import { DEFAULT_MAIL, FIELDS, SAMPLE_ITEMS, renderMail, sendMail, subjectOf } from "./mail.js";
 import { allow, esc, fail, hmac, json, nowIso, randHex, safeEq, sha256, taipeiDay } from "./util.js";
 
-const LIMITS = { keys: 24, mine: 20, claimPerDay: 3, dests: 6, days: 3, origins: 3, emails: 5, perEmail: 5, createPerHour: 5, confirmPerDay: 5, testPerDay: 3 };
+const LIMITS = { keys: 24, mine: 20, claimPerDay: 3, dests: 6, days: 6, origins: 3, emails: 5, perEmail: 5, createPerHour: 5, confirmPerDay: 5, testPerDay: 3 };
 const EMAIL = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[A-Za-z]{2,}$/;
 const DEFAULT_RULES = { z: 2, pct: 20, renotify: 3 };
 const str = (v, max) => String(v ?? "").replace(/[\r\n\t]+/g, " ").trim().slice(0, max);

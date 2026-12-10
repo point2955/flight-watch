@@ -244,12 +244,20 @@ async function openPanel({ id } = {}) {
   const stdO = ["TPE", "KHH", "TSA", "RMQ"], curO = c.origins || ["TPE"];
   const origins = seg(stdO.map((o) => [o, o]), curO.filter((o) => stdO.includes(o)).length ? curO.filter((o) => stdO.includes(o)) : ["TPE"], true, () => count());
   const jaw = seg([["1", "包含"], ["0", "不含"]], c.open_jaw ? "1" : "0", false, () => count());
-  // trip length: one slider, 0 = one way
-  let dsel = [(c.days || [7])[0]];
-  const dLab = h("b", { style: "font-size:20px;font-weight:700;min-width:64px;text-align:right" });
-  const dPick = h("input", { type: "range", class: "rng", min: 0, max: Math.max(30, dsel[0]), step: 1, value: dsel[0], "aria-label": "去幾天", oninput: () => { dsel = [Number(dPick.value)]; drawDays(); count(); } });
-  function drawDays() { dLab.textContent = dsel[0] ? `${dsel[0]} 天` : "單程"; dPick.style.setProperty("--p", (dsel[0] / dPick.max) * 100 + "%"); }
-  const dBox = h("div", { style: "display:flex;align-items:center;gap:14px" }, dPick, dLab);
+  // trip length: two thumbs. Same spot = one length, apart = every length in between. 0 = one way.
+  const d0 = (c.days || [7]).slice().sort((x, y) => x - y), DMAX = Math.max(30, d0.at(-1)), SPAN = mt.limits.days - 1;
+  let lo = d0[0], hi = d0[0] === 0 ? 0 : Math.min(d0.at(-1), d0[0] + SPAN), dsel = [];
+  const dLab = h("b", { style: "font-size:20px;font-weight:700;min-width:92px;text-align:right;white-space:nowrap" }), trk = h("div", { class: "trk" });
+  const mk = (name) => h("input", { type: "range", min: 0, max: DMAX, step: 1, "aria-label": name });
+  const dA = mk("最少幾天"), dB = mk("最多幾天");
+  function drawDays() {
+    dsel = lo === 0 ? [0] : Array.from({ length: hi - lo + 1 }, (_, k) => lo + k);
+    dA.value = lo; dB.value = hi; trk.style.setProperty("--a", (lo / DMAX) * 100 + "%"); trk.style.setProperty("--b", (hi / DMAX) * 100 + "%");
+    dLab.textContent = lo === 0 ? "單程" : lo === hi ? `${lo} 天` : `${lo}–${hi} 天`;
+  }
+  dA.oninput = () => { lo = Math.min(+dA.value, DMAX); if (lo === 0) hi = 0; else { if (hi < lo) hi = lo; if (hi - lo > SPAN) hi = lo + SPAN; } drawDays(); count(); };
+  dB.oninput = () => { hi = +dB.value; if (hi === 0) lo = 0; else { if (lo === 0 || lo > hi) lo = hi; if (hi - lo > SPAN) lo = hi - SPAN; } drawDays(); count(); };
+  const dBox = h("div", { style: "display:flex;align-items:center;gap:14px" }, h("div", { class: "rng2" }, trk, dA, dB), dLab);
   drawDays();
   const email = inp(cur.emails.to.join(", "), { placeholder: "you@example.com", inputmode: "email" });
   // airlines: any / only these / exclude these
@@ -293,7 +301,7 @@ async function openPanel({ id } = {}) {
         h("div", { class: "tags" }, h("span", { class: "muted", style: "font-size:12px;align-self:center" }, "快速帶入"), Object.entries(mt.templates).map(([t, l]) => h("span", { class: "chip", onclick: () => { sel = [...l]; drawPicked(); drawCities(); count(); } }, t))),
         h("div", { class: "hint" }, "可選多個城市。打地區名稱也找得到，例如北海道、九州、關西。清單沒有的機場，直接輸入 3 碼代碼。")),
       h("div", { class: "fld" }, h("label", {}, "從哪裡出發"), origins, h("div", { style: "display:grid;grid-template-columns:1fr 150px;gap:8px;align-items:center;margin-top:8px" }, h("span", { class: "hint", style: "margin:0" }, "不同機場進出（台北去、高雄回）"), jaw)),
-      h("div", { class: "fld" }, h("label", {}, "去幾天"), dBox, h("div", { class: "hint" }, "左右拉調整天數，拉到最左邊是單程。")),
+      h("div", { class: "fld" }, h("label", {}, "去幾天"), dBox, h("div", { class: "hint" }, `兩個把手疊在一起是單一天數，拉開就是一個範圍（例如 5–7 天，每種天數都會監控）。範圍最多 ${mt.limits.days} 種天數；拉到最左邊是單程。`)),
       h("div", { class: "fld" }, h("label", {}, "航空公司"), alMode, alBox),
       h("div", { class: "fld" }, h("label", {}, "通知寄到"), email, h("div", { class: "hint" }, edit ? "新增的 Email 會收到確認信，點確認後才會收到通知。" : "建立後會寄一封確認信，點確認才開始監控。")),
       h("details", { class: "fold" }, h("summary", {}, "進階條件"), row("時段", time), row("轉機", stops), row("艙等", cabin), row("星期", wd), row("飛行上限", maxH), row("大人", adults), row("最早出發", from), row("最晚出發", to), row("目標價", target), row("價格上限", cap), row("名稱", name),

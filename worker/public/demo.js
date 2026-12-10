@@ -170,7 +170,17 @@ function cardF(m, i) { const r = bestOf(m), weeks = []; for (let k = 0; k < r.c.
   const months = [...new Set(r.c.map((x) => (x.d.getMonth() === 0 ? `${x.d.getFullYear()}/1` : `${x.d.getMonth() + 1} 月`)))];
   return h("div", { class: "card rise", style: `--i:${i}` }, headRow(m), h("div", { class: "c-head" }, h("div", {}, h("div", { class: "q-route" }, `${r.country}　${r.route}　${r.days} 天`), h("div", { class: "q-price" }, money(r.low.p), h("span", { class: "delta", style: "margin:0 0 0 10px;vertical-align:middle" }, `▼ ${Math.abs(diff(r)).toFixed(1)}%`)), h("div", { class: "q-sub" }, `${full(r.low.d)}出發　綠色＝便宜的出發週`)),
     h("div", { class: "st" }, [["平均", money(r.avg)], ["最高", money(r.hi)], ["買點參考", money(r.p20)]].map(([k, v]) => h("div", {}, h("div", { class: "k" }, k), h("div", { class: "v" }, v))))), bars, h("div", { class: "bars-x" }, months.map((t) => h("span", {}, t)))); }
-function cardsView(v) { const f = { A: cardA, C: cardC, D: cardD, E: cardE, F: cardF }[v]; return v === "B" ? [listB()] : MODS.map((m, i) => f(m, i + 1)); }
+function cardG(m, i) {
+  const rs = [...m.routes].sort((x, y) => x.low.p - y.low.p), best = rs[0];
+  const tile = (r) => { const mon = []; for (const x of r.c) { const k = x.d.getFullYear() * 12 + x.d.getMonth(), l = mon.at(-1); if (l && l.k === k) { if (x.p < l.p) Object.assign(l, x); } else mon.push({ ...x, k }); }
+    const lo = r.low.p, hi = Math.max(...mon.map((x) => x.p)), H = (v) => 16 + ((v - lo) / (hi - lo || 1)) * 84, d = diff(r), cheap = r === best;
+    return h("div", { class: "g-col" }, h("div", { class: "g-name" }, h("b", {}, r.country), h("span", {}, `${r.route}・${r.days} 天`)),
+      h("div", { class: "g-tile" + (cheap ? " best" : "") }, h("div", { class: "g-k" }, "目前最低"), h("div", { class: "g-v" }, money(lo)),
+        h("div", { class: "g-bars" }, mon.map((x) => h("div", { class: "g-b" }, h("i", { class: x.p === lo ? "min" : "", style: `height:${H(x.p)}%`, title: `${full(x.d)}　${money(x.p)}` }), h("em", {}, x.d.getMonth() + 1))))),
+      h("div", { class: "g-sub" }, h("div", { class: "g-k" }, "最低價出發日"), h("div", { class: "g-s" }, full(r.low.d))),
+      h("div", { class: "g-sub dark" }, h("div", { class: "g-k" }, "比全年平均"), h("div", { class: "g-s" + (d < 0 ? " pos" : "") }, `${d < 0 ? "▼" : "▲"} ${Math.abs(d).toFixed(1)}%`, h("small", {}, `平均 ${money(r.avg)}`)))); };
+  return h("div", { class: "card rise", style: `--i:${i}` }, headRow(m), h("div", { class: "g-row" }, rs.map(tile))); }
+function cardsView(v) { const f = { A: cardA, C: cardC, D: cardD, E: cardE, F: cardF, G: cardG }[v]; return v === "B" ? [listB()] : MODS.map((m, i) => f(m, i + 1)); }
 function rankView() {
   const slot = h("div", {}), only = h("div", { class: "seg slide", style: "width:220px" }, h("button", { class: "on" }, "全部"), h("button", {}, "只看我的")), body = h("div", { style: "margin-top:8px" });
   const fill = () => { const mine = only.querySelectorAll("button")[1].classList.contains("on"); body.replaceChildren(routeTable(all().filter((r) => !mine || MODS.find((m) => m.name === r.mod).mine).sort((a, b) => a.low.p - b.low.p), true, picker(slot))); slot.replaceChildren(); };
@@ -186,7 +196,7 @@ function slide(el, onChange) {
   requestAnimationFrame(move); new ResizeObserver(move).observe(el); return el;
 }
 const $app = document.getElementById("app");
-function render(v) { $app.replaceChildren(h("div", { class: "sec", style: "margin-top:4px" }, "監控清單　六種樣式，切換上方按鈕比較"), ...cardsView(v)); }
+function render(v) { $app.replaceChildren(h("div", { class: "sec", style: "margin-top:4px" }, "監控清單　七種樣式，切換上方按鈕比較"), ...cardsView(v)); }
 slide(document.getElementById("ver"), (b) => render(b.dataset.v));
 
 // ----- create / edit panel -----
@@ -213,4 +223,4 @@ function openPanel() {
 function close() { document.body.classList.remove("open"); }
 document.getElementById("add").addEventListener("click", openPanel);
 document.getElementById("mask").addEventListener("click", close);
-render("A");
+render("G");
