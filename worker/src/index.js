@@ -334,8 +334,8 @@ async function runner(request, env, url) {
           typ_lo = COALESCE(excluded.typ_lo, latest.typ_lo), typ_hi = COALESCE(excluded.typ_hi, latest.typ_hi),
           price = CASE WHEN excluded.state = 'ok' THEN excluded.price ELSE latest.price END,
           seen_day = CASE WHEN excluded.state = 'fail' THEN latest.seen_day ELSE excluded.seen_day END`).bind(b.key, b.day, j),
-      // history is kept for 400 days; after 90 days only the morning price of each day is kept
-      db.prepare("DELETE FROM prices WHERE key = ?1 AND (obs_day < ?2 OR (obs_day < ?3 AND slot = 'pm'))").bind(b.key, ago(400), ago(90)),
+      // history is kept forever; after 90 days only the morning price of each day is kept
+      db.prepare("DELETE FROM prices WHERE key = ?1 AND obs_day < ?2 AND slot = 'pm'").bind(b.key, ago(90)),
       db.prepare("DELETE FROM latest WHERE key = ?1 AND dep <= ?2").bind(b.key, b.day),
     ];
     if (b.split) st.push(db.prepare("UPDATE queries SET split = 1 WHERE key = ?1").bind(b.key));
