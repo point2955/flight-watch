@@ -34,6 +34,8 @@ jobs:
           sed -i "s/__D1_ID__/$id/" wrangler.toml
       - name: Apply migrations
         run: $WRANGLER d1 migrations apply flight-watch --remote
+      - name: Stamp the build id (the page compares it to offer an update)
+        run: echo "{\"v\":\"${GITHUB_SHA::7}\"}" > public/version.json
       - name: Deploy
         run: $WRANGLER deploy
       - name: Set runner secret (derived, never printed)

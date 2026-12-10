@@ -357,3 +357,11 @@ async function start() {
   try { await refresh(); } catch (e) { $app.replaceChildren(h("div", { class: "empty" }, h("b", {}, "載入失敗"), e.message)); }
 }
 start();
+
+// ---------- new version notice ----------
+(() => {
+  let mine = null; const btn = document.getElementById("upd"); if (!btn) return;
+  btn.onclick = () => location.reload();
+  const check = async () => { try { const r = await fetch("/version.json?t=" + Date.now(), { cache: "no-store" }); if (!r.ok) return; const v = (await r.json()).v; if (mine === null) mine = v; else if (v !== mine) btn.hidden = false; } catch {} };
+  check(); setInterval(check, 60000); document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
+})();
