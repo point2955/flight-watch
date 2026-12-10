@@ -159,8 +159,8 @@ async function showDetail(slot, r, modId) {
 }
 function routeTable(rows, withMod, onPick) {
   return h("div", { class: "tw" }, h("table", {}, h("thead", {}, h("tr", {}, [withMod ? "#" : null, "目的地", "航線", "天數", "目前最低", "最低價出發日", "比全年平均", "全年走勢", withMod ? "監控" : null].filter(Boolean).map((t) => h("th", {}, t)))),
-    h("tbody", {}, rows.map((r, i) => h("tr", { class: "pick rise", tabindex: 0, style: `--i:${Math.min(i, 8)}`, onkeydown: (e) => { if (e.key === "Enter") e.currentTarget.click(); }, onclick: (e) => { const tr = e.currentTarget; tr.parentNode.querySelectorAll("tr").forEach((x) => x.classList.toggle("sel", x === tr)); onPick(r); } },
-      withMod ? h("td", {}, i + 1) : null, h("td", {}, r.place), h("td", {}, routeText(r.spec)), h("td", {}, daysText(r.spec)), h("td", { class: "price" }, money(r.low)), h("td", {}, mdw(r.low_dep)), h("td", {}, diffEl(r)),
+    h("tbody", {}, rows.map((r, i) => h("tr", { class: "pick rise", tabindex: 0, style: `--i:${Math.min(i, 8)}`, onkeydown: (e) => { if (e.key === "Enter") e.currentTarget.click(); }, onclick: (e) => { if (r.low == null) return; const tr = e.currentTarget; tr.parentNode.querySelectorAll("tr").forEach((x) => x.classList.toggle("sel", x === tr)); onPick(r); } },
+      withMod ? h("td", {}, i + 1) : null, h("td", {}, r.place), h("td", {}, routeText(r.spec)), h("td", {}, daysText(r.spec)), h("td", { class: "price" }, r.low == null ? h("span", { class: "muted", style: "font-weight:400" }, "查價中") : money(r.low)), h("td", {}, mdw(r.low_dep)), h("td", {}, diffEl(r)),
       h("td", { style: "width:180px;padding:2px 10px" }, spark(r.prices, "spark sm")), withMod ? h("td", { style: "text-transform:none" }, r.mods.map((m) => m.name).join("、")) : null)))));
 }
 
@@ -188,7 +188,7 @@ function home() {
     priced.length ? h("div", { style: "margin-top:8px" }, routeTable(priced, true, (r) => showDetail(slot, r, r.mods[0].id))) : h("div", { class: "empty", style: "margin-top:8px" }, h("b", {}, "尚無價格資料"), "新的監控在確認 Email 後約 30 分鐘內完成第一次查價，查完就會出現在這裡。"), slot);
   const cards = mods.map((m, i) => {
     const rs = m.keys.map((k) => DATA.routes[k]).filter(Boolean), pr = rs.filter((r) => r.low != null).sort((a, b) => a.low - b.low), b = pr[0], cslot = h("div", {}), v = h("div", { class: "v" }); countUp(v, b?.low);
-    const tbl = routeTable(pr.length ? pr : rs, false, (r) => showDetail(cslot, r, m.id));
+    const tbl = routeTable([...pr, ...rs.filter((r) => r.low == null)], false, (r) => showDetail(cslot, r, m.id));
     const card = h("div", { class: "card rise", style: `--i:${Math.min(i + 2, 8)}` },
       h("div", { class: "head" }, h("span", { class: "name" }, m.name), h("span", { class: "chip " + (m.status === "active" ? "ok" : "warn") }, { active: "監控中", paused: "已暫停", pending: "待確認 EMAIL" }[m.status]), h("span", { class: "chip" }, `${m.keys.length} 條航線`), h("span", { class: "sp" }), h("button", { class: "btn", onclick: () => openPanel({ id: m.id }) }, "編輯設定"),
         h("button", { class: "btn danger", style: "margin-left:8px", onclick: async (e) => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "再按一次確認刪除"; setTimeout(() => { delete b.dataset.sure; b.textContent = "刪除"; }, 4000); return; } try { await api(`/api/modules/${m.id}`, { method: "DELETE", id: m.id }); store.remove(m.id); toast("已刪除。"); await refresh(); } catch (err) { toast(err.message, true); } } }, "刪除")),
