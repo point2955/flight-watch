@@ -12,8 +12,7 @@ const emails = (v) => [...new Set((Array.isArray(v) ? v : String(v ?? "").split(
 /** Validate and normalise a module submitted by the browser. Throws {status, error}. */
 function normalise(b) {
   const bad = (error, extra) => { throw { status: 400, error, ...extra }; };
-  const name = str(b.name, 40);
-  if (!name) bad("請填寫模組名稱");
+  let name = str(b.name, 40);
   const em = { to: emails(b.emails?.to), cc: emails(b.emails?.cc), bcc: emails(b.emails?.bcc) };
   if (!em.to.length) bad("請填寫至少一個 Email");
   for (const k of ["to", "cc", "bcc"]) {
@@ -58,8 +57,9 @@ function normalise(b) {
     const spec = { o, d, r: n ? r : null, days: n, time: config.time, stops: config.stops, cabin: config.cabin, adults: config.adults, children: config.children, infants: config.infants, currency: "TWD" };
     keys.push({ key: `${o}-${d}-${n ? r : ""}|${n}|${spec.time}|${spec.stops}|${spec.cabin}|${spec.adults}.${spec.children}.${spec.infants}|TWD`, spec });
   }
+  if (!name) name = destsRaw.join("、").slice(0, 40);
   if (!keys.length) bad("沒有可查詢的航線組合");
-  if (keys.length > LIMITS.keys) bad(`這個設定會產生 ${keys.length} 條航線組合，上限是 ${LIMITS.keys} 條。請減少目的地、出發機場或天數，或拆成多個模組。`);
+  if (keys.length > LIMITS.keys) bad(`這個設定會產生 ${keys.length} 條航線組合，上限是 ${LIMITS.keys} 條。請減少目的地、出發機場或天數，或拆成多個監控。`);
   const mi = b.mail || {};
   const mail = {
     sender_name: str(mi.sender_name, 30).replace(/[<>"]/g, "") || DEFAULT_MAIL.sender_name,
@@ -68,7 +68,7 @@ function normalise(b) {
     sort_by: ["price", "change", "date", "country"].includes(mi.sort_by) ? mi.sort_by : "price",
     max_items: int(mi.max_items, 1, 50, 20), layout: ["standard", "compact", "table"].includes(mi.layout) ? mi.layout : "standard",
   };
-  return { name, emails: em, config, mail, is_public: b.is_public ? 1 : 0, keys };
+  return { name, emails: em, config, mail, is_public: 1, keys };
 }
 
 async function saveQueries(db, id, keys) {
@@ -91,9 +91,9 @@ async function sendConfirms(env, origin, mod, token) {
     if (!(await allow(db, `cm:${email}:${day}`, LIMITS.confirmPerDay))) continue;
     const t = randHex(24);
     await db.prepare("INSERT INTO confirms (token_hash, module_id, email, sent_at) VALUES (?1, ?2, ?3, ?4)").bind(await sha256(t), mod.id, email, nowIso()).run();
-    const manage = token && email === mod.emails.to[0] ? `<p>管理連結（請保存，換裝置時用它來修改或刪除這個模組）：<br><a href="${origin}/#m=${mod.id}.${token}">${origin}/#m=${mod.id}.${token.slice(0, 6)}…</a></p>` : "";
+    const manage = token && email === mod.emails.to[0] ? `<p>管理連結（請保存，換裝置時用它來修改或刪除這個監控）：<br><a href="${origin}/#m=${mod.id}.${token}">${origin}/#m=${mod.id}.${token.slice(0, 6)}…</a></p>` : "";
     const html = renderMail({ mail: mod.mail, name: mod.name, items: [], type: "請確認 Email",
-      intro: `有人用這個 Email 在機票監控建立了模組「${esc(mod.name)}」。確認後才會開始查價並寄送降價通知。<p><a href="${origin}/confirm?t=${t}" style="display:inline-block;background:#2563eb;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">確認並開始監控</a></p>${manage}`,
+      intro: `有人用這個 Email 在機票監控建立了監控「${esc(mod.name)}」。確認後才會開始查價並寄送降價通知。<p><a href="${origin}/confirm?t=${t}" style="display:inline-block;background:#2563eb;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">確認並開始監控</a></p>${manage}`,
       footer: "如果不是你本人建立的，直接忽略這封信即可，不會再收到通知。" });
     await sendMail(env, { to: [email], subject: `請確認 Email：機票監控「${mod.name}」`, html, fromName: mod.mail.sender_name });
     sent++;
@@ -123,6 +123,23 @@ async function api(request, env, url) {
       html: renderMail({ mail: n.mail, name: n.name, items: SAMPLE_ITEMS, type: "降價通知（範例）", intro: `找到 ${SAMPLE_ITEMS.length} 筆降價機票。`, footer: "這是預覽，內容為範例資料。" }) });
   }
 
+  if (p === "/api/overview") {
+    const day = taipeiDay();
+    const [mods, routes] = await db.batch([
+      db.prepare("SELECT m.id, m.name, mq.key FROM modules m JOIN module_queries mq ON mq.module_id = m.id WHERE m.status = 'active' ORDER BY m.created_at DESC LIMIT 2000"),
+      db.prepare(`SELECT q.key, q.spec, q.split, t.low, t.avg, t.n, t.spark,
+          (SELECT dep FROM latest WHERE key = q.key AND state = 'ok' AND dep > ?1 ORDER BY price, dep LIMIT 1) AS low_dep
+        FROM queries q LEFT JOIN (
+          SELECT key, MIN(price) AS low, AVG(price) AS avg, COUNT(*) AS n, json_group_array(price) AS spark
+          FROM (SELECT key, dep, price FROM latest WHERE state = 'ok' AND dep > ?1 ORDER BY key, dep) GROUP BY key
+        ) t ON t.key = q.key
+        WHERE q.key IN (SELECT mq.key FROM module_queries mq JOIN modules m ON m.id = mq.module_id WHERE m.status = 'active')`).bind(day),
+    ]);
+    const ms = {};
+    for (const r of mods.results) (ms[r.id] ||= { id: r.id, name: r.name, keys: [] }).keys.push(r.key);
+    return json({ modules: Object.values(ms), routes: routes.results.map((r) => { const spec = JSON.parse(r.spec); return { ...r, spec, country: countryOf(spec.d) }; }) });
+  }
+
   if (p === "/api/board") {
     const day = taipeiDay();
     const r = await db.prepare(`SELECT m.id, m.name, m.config, (SELECT MIN(l.price) FROM module_queries mq JOIN latest l ON l.key = mq.key WHERE mq.module_id = m.id AND l.state = 'ok' AND l.dep > ?1) AS low
@@ -134,7 +151,7 @@ async function api(request, env, url) {
     let n; try { n = normalise(body); } catch (e) { return fail(e.status || 400, e.error); }
     if (!(await allow(db, `create:${await sha256(ip)}:${nowIso().slice(0, 13)}`, LIMITS.createPerHour))) return fail(429, "建立次數太頻繁，請一小時後再試");
     const cnt = await db.prepare("SELECT COUNT(*) AS n FROM modules m, json_each(m.emails, '$.to') j WHERE j.value = ?1").bind(n.emails.to[0]).first();
-    if (cnt.n >= LIMITS.perEmail) return fail(400, `同一個 Email 最多建立 ${LIMITS.perEmail} 個模組`);
+    if (cnt.n >= LIMITS.perEmail) return fail(400, `同一個 Email 最多建立 ${LIMITS.perEmail} 個監控`);
     const id = randHex(8), token = randHex(32), now = nowIso();
     await db.prepare("INSERT INTO modules (id, name, emails, config, mail, is_public, status, token_hash, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'pending', ?7, ?8, ?8)")
       .bind(id, n.name, JSON.stringify(n.emails), JSON.stringify(n.config), JSON.stringify(n.mail), n.is_public, await sha256(token), now).run();
@@ -148,7 +165,7 @@ async function api(request, env, url) {
   if (m) {
     const id = m[1], sub = m[2] || "";
     const a = await authed(request, env, id);
-    if (!a.m) return fail(404, "找不到這個模組");
+    if (!a.m) return fail(404, "找不到這個監控");
     const mod = a.m;
     if (sub === "/data" && method === "GET") {
       if (!a.ok && !(mod.is_public && mod.status === "active")) return fail(403, "沒有權限");
@@ -287,8 +304,8 @@ async function runner(request, env, url) {
     const baseline = b.type === "baseline", type = baseline ? "基準報告" : "降價通知", o = url.origin;
     const q = async (a) => `${o}/quick?id=${mod.id}&a=${a}&s=${await hmac(env.RUNNER_SECRET, `${mod.id}:${a}`)}`;
     const html = renderMail({ mail, name: mod.name, items, type,
-      intro: baseline ? "模組已開始監控。以下是目前各航線最便宜的出發日，之後出現更低的價格時會再通知你。" : `找到 ${items.length} 筆降價機票。`,
-      footer: `<a href="${o}/?m=${mod.id}" style="color:#2563eb">查看價格走勢</a>　｜　<a href="${await q("pause")}" style="color:#6b7280">暫停這個模組</a>　｜　<a href="${await q("delete")}" style="color:#6b7280">刪除這個模組</a>` });
+      intro: baseline ? "已開始監控。以下是目前各航線最便宜的出發日，之後出現更低的價格時會再通知你。" : `找到 ${items.length} 筆降價機票。`,
+      footer: `<a href="${o}/?m=${mod.id}" style="color:#2563eb">查看價格走勢</a>　｜　<a href="${await q("pause")}" style="color:#6b7280">暫停這個監控</a>　｜　<a href="${await q("delete")}" style="color:#6b7280">刪除這個監控</a>` });
     try {
       await sendMail(env, { to: pick(em.to), cc: pick(em.cc), bcc: pick(em.bcc), fromName: mail.sender_name, html,
         subject: baseline ? `【基準報告】${mod.name}：目前最便宜的出發日` : subjectOf(mail, items, mod.name, type, b.day) });
