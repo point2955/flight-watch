@@ -248,16 +248,30 @@ async function openPanel({ id } = {}) {
   const d0 = (c.days || [7]).slice().sort((x, y) => x - y), DMAX = Math.max(30, d0.at(-1)), SPAN = mt.limits.days - 1;
   let lo = d0[0], hi = d0[0] === 0 ? 0 : Math.min(d0.at(-1), d0[0] + SPAN), dsel = [];
   const dLab = h("b", { style: "font-size:20px;font-weight:700;min-width:92px;text-align:right;white-space:nowrap" }), trk = h("div", { class: "trk" });
-  const mk = (name) => h("input", { type: "range", min: 0, max: DMAX, step: 1, "aria-label": name });
-  const dA = mk("最少幾天"), dB = mk("最多幾天");
+  // own pointer handling: big handles, drag anywhere on the bar, the nearer handle follows
+  const tA = h("div", { class: "th", tabindex: 0, role: "slider", "aria-label": "最少幾天" }), tB = h("div", { class: "th", tabindex: 0, role: "slider", "aria-label": "最多幾天" });
+  const fillEl = h("div", { class: "fl" });
+  const bar = h("div", { class: "rng2" }, trk, fillEl, tA, tB, h("div", { class: "tk" }, [1, 7, 14, 21, 30].filter((n) => n <= DMAX).map((n) => h("span", { style: `left:${(n / DMAX) * 100}%` }, n))));
+  const setLo = (v) => { lo = v; if (lo === 0) hi = 0; else { if (hi < lo) hi = lo; if (hi - lo > SPAN) hi = lo + SPAN; } };
+  const setHi = (v) => { hi = v; if (hi === 0) lo = 0; else { if (lo === 0 || lo > hi) lo = hi; if (hi - lo > SPAN) lo = hi - SPAN; } };
   function drawDays() {
     dsel = lo === 0 ? [0] : Array.from({ length: hi - lo + 1 }, (_, k) => lo + k);
-    dA.value = lo; dB.value = hi; trk.style.setProperty("--a", (lo / DMAX) * 100 + "%"); trk.style.setProperty("--b", (hi / DMAX) * 100 + "%");
+    const pa = (lo / DMAX) * 100 + "%", pb = (hi / DMAX) * 100 + "%";
+    fillEl.style.left = pa; fillEl.style.width = `calc(${pb} - ${pa})`; tA.style.left = pa; tB.style.left = pb; tA.textContent = lo || ""; tB.textContent = hi !== lo ? hi : ""; tB.style.display = hi === lo ? "none" : "";
     dLab.textContent = lo === 0 ? "單程" : lo === hi ? `${lo} 天` : `${lo}–${hi} 天`;
   }
-  dA.oninput = () => { lo = Math.min(+dA.value, DMAX); if (lo === 0) hi = 0; else { if (hi < lo) hi = lo; if (hi - lo > SPAN) hi = lo + SPAN; } drawDays(); count(); };
-  dB.oninput = () => { hi = +dB.value; if (hi === 0) lo = 0; else { if (lo === 0 || lo > hi) lo = hi; if (hi - lo > SPAN) lo = hi - SPAN; } drawDays(); count(); };
-  const dBox = h("div", { style: "display:flex;align-items:center;gap:14px" }, h("div", { class: "rng2" }, trk, dA, dB), dLab);
+  let grab = null, anchor = 0;
+  const valAt = (e) => { const r = bar.getBoundingClientRect(); return Math.max(0, Math.min(DMAX, Math.round(((e.clientX - r.left) / r.width) * DMAX))); };
+  const move = (e) => { const v = valAt(e); if (grab === "new") { if (v >= anchor) { lo = anchor; setHi(Math.max(v, anchor)); if (lo !== anchor) { lo = anchor; hi = Math.min(v, anchor + SPAN); } } else { hi = anchor; lo = Math.max(v, anchor - SPAN, 1); } } else if (grab === "a") setLo(v); else setHi(v); drawDays(); count(); };
+  bar.addEventListener("pointerdown", (e) => { e.preventDefault(); bar.setPointerCapture(e.pointerId); const v = valAt(e);
+    if (lo === hi) { grab = "new"; anchor = Math.abs(v - lo) <= 1 ? lo : v; if (anchor === 0) { lo = hi = 0; } else { lo = hi = anchor; } }
+    else grab = Math.abs(v - lo) <= Math.abs(v - hi) ? "a" : "b";
+    if (grab !== "new") move(e); else { drawDays(); count(); } });
+  bar.addEventListener("pointermove", (e) => { if (grab) move(e); });
+  const end = () => { grab = null; }; bar.addEventListener("pointerup", end); bar.addEventListener("pointercancel", end);
+  const key = (which) => (e) => { const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0; if (!d) return; e.preventDefault(); which === "a" ? setLo(Math.max(0, Math.min(DMAX, lo + d))) : setHi(Math.max(0, Math.min(DMAX, hi + d))); drawDays(); count(); };
+  tA.addEventListener("keydown", key("a")); tB.addEventListener("keydown", key("b"));
+  const dBox = h("div", { style: "display:flex;align-items:center;gap:14px" }, bar, dLab);
   drawDays();
   const email = inp(cur.emails.to.join(", "), { placeholder: "you@example.com", inputmode: "email" });
   // airlines: any / only these / exclude these
@@ -301,7 +315,7 @@ async function openPanel({ id } = {}) {
         h("div", { class: "tags" }, h("span", { class: "muted", style: "font-size:12px;align-self:center" }, "快速帶入"), Object.entries(mt.templates).map(([t, l]) => h("span", { class: "chip", onclick: () => { sel = [...l]; drawPicked(); drawCities(); count(); } }, t))),
         h("div", { class: "hint" }, "可選多個城市。打地區名稱也找得到，例如北海道、九州、關西。清單沒有的機場，直接輸入 3 碼代碼。")),
       h("div", { class: "fld" }, h("label", {}, "從哪裡出發"), origins, h("div", { style: "display:grid;grid-template-columns:1fr 150px;gap:8px;align-items:center;margin-top:8px" }, h("span", { class: "hint", style: "margin:0" }, "不同機場進出（台北去、高雄回）"), jaw)),
-      h("div", { class: "fld" }, h("label", {}, "去幾天"), dBox, h("div", { class: "hint" }, `兩個把手疊在一起是單一天數，拉開就是一個範圍（例如 5–7 天，每種天數都會監控）。範圍最多 ${mt.limits.days} 種天數；拉到最左邊是單程。`)),
+      h("div", { class: "fld" }, h("label", {}, "去幾天"), dBox, h("div", { class: "hint" }, `點一下選天數；按住往旁邊拖就是範圍（例如 5–7 天），最多 ${mt.limits.days} 種。最左邊是單程。`)),
       h("div", { class: "fld" }, h("label", {}, "航空公司"), alMode, alBox),
       h("div", { class: "fld" }, h("label", {}, "通知寄到"), email, h("div", { class: "hint" }, edit ? "新增的 Email 會收到確認信，點確認後才會收到通知。" : "建立後會寄一封確認信，點確認才開始監控。")),
       h("details", { class: "fold" }, h("summary", {}, "進階條件"), row("時段", time), row("轉機", stops), row("艙等", cabin), row("星期", wd), row("飛行上限", maxH), row("大人", adults), row("最早出發", from), row("最晚出發", to), row("目標價", target), row("價格上限", cap), row("名稱", name),
