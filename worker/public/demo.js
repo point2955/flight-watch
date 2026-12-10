@@ -18,12 +18,12 @@ function spark(c, cls = "spark") {
   const lo = Math.min(...c.map((x) => x.p)), hi = Math.max(...c.map((x) => x.p)), X = (i) => (i / (c.length - 1)) * W, Y = (p) => 6 + (1 - (p - lo) / (hi - lo)) * (H - 12);
   const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, class: cls, preserveAspectRatio: "none" });
   svg.append(s("polyline", { points: c.map((x, i) => `${X(i).toFixed(1)},${Y(x.p).toFixed(1)}`).join(" "), fill: "none", stroke: "#0071e3", "stroke-width": 1.5, "vector-effect": "non-scaling-stroke" }));
-  const i = c.findIndex((x) => x.p === lo); svg.append(s("circle", { cx: X(i), cy: Y(lo), r: 3.5, fill: "#1a9c48" }));
+  const i = c.findIndex((x) => x.p === lo); svg.append(s("line", { x1: X(i), x2: X(i), y1: Y(lo), y2: Y(lo), stroke: "#1a9c48", "stroke-width": 7, "stroke-linecap": "round", "vector-effect": "non-scaling-stroke" }));
   return svg;
 }
 const routeTable = (rows, withMod) => h("div", { class: "tw" }, h("table", {}, h("thead", {}, h("tr", {}, [withMod ? "#" : null, "國家", "航線", "天數", "最低價出發日", "目前最低", "比全年平均", "全年走勢", withMod ? "監控" : null].filter(Boolean).map((t) => h("th", {}, t)))),
   h("tbody", {}, rows.map((r, i) => h("tr", { class: "pick" }, withMod ? h("td", {}, i + 1) : null, h("td", {}, r.country), h("td", {}, r.route), h("td", {}, r.days + " 天"), h("td", {}, md(r.low.d)), h("td", { class: "price" }, money(r.low.p)),
-    h("td", { class: "pos" }, `▼ ${Math.abs(diff(r)).toFixed(1)}%`), h("td", { style: "width:180px;padding:2px 10px" }, spark(r.c, "spark")), withMod ? h("td", { style: "text-transform:none" }, r.mod) : null)))));
+    h("td", { class: "pos" }, `▼ ${Math.abs(diff(r)).toFixed(1)}%`), h("td", { style: "width:180px;padding:2px 10px" }, spark(r.c, "spark sm")), withMod ? h("td", { style: "text-transform:none" }, r.mod) : null)))));
 
 function cardsView() {
   return MODS.map((m) => {
