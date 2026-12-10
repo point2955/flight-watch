@@ -244,12 +244,12 @@ async function openPanel({ id } = {}) {
   const stdO = ["TPE", "KHH", "TSA", "RMQ"], curO = c.origins || ["TPE"];
   const origins = seg(stdO.map((o) => [o, o]), curO.filter((o) => stdO.includes(o)).length ? curO.filter((o) => stdO.includes(o)) : ["TPE"], true, () => count());
   const jaw = seg([["1", "包含"], ["0", "不含"]], c.open_jaw ? "1" : "0", false, () => count());
-  // trip length: pick from a list; the choice is added at once and shown as a removable chip
-  let dsel = [...(c.days || [7])];
-  const dBox = h("div", { class: "chips", style: "margin-bottom:8px" });
-  const dPick = h("select", { class: "in", onchange: () => { const v = dPick.value; if (v !== "") { const n = Number(v); if (!dsel.includes(n)) dsel.push(n); } dPick.value = ""; drawDays(); count(); } },
-    h("option", { value: "" }, "選擇天數"), h("option", { value: 0 }, "單程"), Array.from({ length: 30 }, (_, i) => h("option", { value: i + 1 }, `${i + 1} 天`)), [45, 60].map((n) => h("option", { value: n }, `${n} 天`)));
-  function drawDays() { dBox.replaceChildren(...[...dsel].sort((x, y) => x - y).map((d) => h("span", { class: "chip pri", title: "點一下移除", onclick: () => { if (dsel.length > 1) { dsel = dsel.filter((x) => x !== d); drawDays(); count(); } } }, `${d ? d + " 天" : "單程"} ✕`))); }
+  // trip length: one slider, 0 = one way
+  let dsel = [(c.days || [7])[0]];
+  const dLab = h("b", { style: "font-size:20px;font-weight:700;min-width:64px;text-align:right" });
+  const dPick = h("input", { type: "range", class: "rng", min: 0, max: Math.max(30, dsel[0]), step: 1, value: dsel[0], "aria-label": "去幾天", oninput: () => { dsel = [Number(dPick.value)]; drawDays(); count(); } });
+  function drawDays() { dLab.textContent = dsel[0] ? `${dsel[0]} 天` : "單程"; dPick.style.setProperty("--p", (dsel[0] / dPick.max) * 100 + "%"); }
+  const dBox = h("div", { style: "display:flex;align-items:center;gap:14px" }, dPick, dLab);
   drawDays();
   const email = inp(cur.emails.to.join(", "), { placeholder: "you@example.com", inputmode: "email" });
   // airlines: any / only these / exclude these
@@ -293,7 +293,7 @@ async function openPanel({ id } = {}) {
         h("div", { class: "tags" }, h("span", { class: "muted", style: "font-size:12px;align-self:center" }, "快速帶入"), Object.entries(mt.templates).map(([t, l]) => h("span", { class: "chip", onclick: () => { sel = [...l]; drawPicked(); drawCities(); count(); } }, t))),
         h("div", { class: "hint" }, "可選多個城市。打地區名稱也找得到，例如北海道、九州、關西。清單沒有的機場，直接輸入 3 碼代碼。")),
       h("div", { class: "fld" }, h("label", {}, "從哪裡出發"), origins, h("div", { style: "display:grid;grid-template-columns:1fr 150px;gap:8px;align-items:center;margin-top:8px" }, h("span", { class: "hint", style: "margin:0" }, "不同機場進出（台北去、高雄回）"), jaw)),
-      h("div", { class: "fld" }, h("label", {}, "去幾天"), dBox, dPick, h("div", { class: "hint" }, `從清單選天數，選了就加入；點上方的標籤可以移除。最多同時監控 ${mt.limits.days} 種。`)),
+      h("div", { class: "fld" }, h("label", {}, "去幾天"), dBox, h("div", { class: "hint" }, "左右拉調整天數，拉到最左邊是單程。")),
       h("div", { class: "fld" }, h("label", {}, "航空公司"), alMode, alBox),
       h("div", { class: "fld" }, h("label", {}, "通知寄到"), email, h("div", { class: "hint" }, edit ? "新增的 Email 會收到確認信，點確認後才會收到通知。" : "建立後會寄一封確認信，點確認才開始監控。")),
       h("details", { class: "fold" }, h("summary", {}, "進階條件"), row("時段", time), row("轉機", stops), row("艙等", cabin), row("星期", wd), row("飛行上限", maxH), row("大人", adults), row("最早出發", from), row("最晚出發", to), row("目標價", target), row("價格上限", cap), row("名稱", name),
