@@ -272,3 +272,53 @@ tbody tr.sel td{background:rgba(0,113,227,.06)}
 .g-add{border:2px dashed #cdd5e0;border-radius:14px;background:none;min-height:240px;margin-top:29px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:inherit;font-size:14px;font-weight:600;color:var(--text-muted,#86868b);cursor:pointer;transition:border-color .15s,color .15s,background .15s}
 .g-add b{font-size:30px;font-weight:400;line-height:1}
 .g-add:hover,.g-add:focus-visible{border-color:var(--primary,#0071e3);color:var(--primary,#0071e3);background:rgba(0,113,227,.04);outline:none}
+
+/* v1.6 route cards: white card, the whole card reads as a button */
+.g-row{gap:16px;margin-top:8px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.g-col{background:#fff;border:1px solid #dfe4ea;border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
+.g-col.pick{outline:none;outline-offset:0;transition:box-shadow .18s,transform .18s,border-color .18s}
+.g-col.pick:hover{transform:translateY(-3px);box-shadow:0 10px 24px rgba(16,24,40,.10);border-color:#c3ccd8}
+.g-col.pick:active{transform:translateY(-1px)}
+.g-col.pick.sel{border-color:var(--primary,#0071e3);box-shadow:0 0 0 3px rgba(0,113,227,.16)}
+.g-col.pick:focus-visible{box-shadow:0 0 0 3px rgba(0,113,227,.3)}
+.g-name{margin:0;padding:14px 16px 12px;align-items:center}
+.g-name span{flex:1}
+.chev{flex:none;width:26px;height:26px;border-radius:8px;background:#f1f3f6;position:relative;transition:background .18s,transform .25s}
+.chev::after{content:"";position:absolute;left:9px;top:7px;width:6px;height:6px;border-right:2px solid #5b6472;border-bottom:2px solid #5b6472;transform:rotate(45deg)}
+.g-col.pick:hover .chev{background:#e3ecf6}
+.g-col.sel .chev{transform:rotate(180deg);background:var(--primary,#0071e3)}.g-col.sel .chev::after{border-color:#fff}
+.g-tile,.g-tile.best{border-radius:0;background:#f6f7f9;padding:14px 16px 10px}
+.g-tile.best{background:#e6f5eb}
+.g-sub,.g-sub.dark{background:#fff;border-radius:0;margin:0;border-top:1px solid #eceff3;padding:10px 16px}
+.g-sub.dark{padding-bottom:14px}
+.g-add{margin-top:0;min-height:0;border-radius:16px}
+.g-b i{border-radius:5px}
+
+.d-left{display:flex;flex-direction:column;gap:14px;min-width:0}
+.d-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.d-stats .kpi{margin:0}
+.d-top{margin-top:14px}
+@media (max-width:1100px){.d-stats{grid-template-columns:1fr 1fr}}
+
+.bars.big2{height:230px;gap:4px;margin-top:34px}
+.bars.big2 i{position:relative;background:#cfd5dd;border-radius:5px 5px 0 0}
+.bars.big2 i.cheap{background:#1a9c48}.bars.big2 i.min{background:#0f7a36}
+.lowtag{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);font-size:12px;font-weight:700;color:#0f7a36;white-space:nowrap;background:#fff;padding:0 4px;z-index:1}
+.lg2{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--text-muted,#86868b)}
+.lg2 i{width:10px;height:10px;border-radius:3px;display:inline-block;margin-left:8px}
+.box h4{display:flex;align-items:center;gap:8px}
+@keyframes fwgrow{from{transform:scaleY(0)}}
+.bars i.grow{transform-origin:bottom;animation:fwgrow .5s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--i) * 12ms)}
+@media (prefers-reduced-motion:reduce){.bars i.grow{animation:none}}
+
+.d-head{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
+.ticket{background:#fff;border:1px solid var(--border,#cdd5e0);border-radius:14px;padding:16px;margin-top:14px}
+.tk-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.tk-p{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
+.tk-r{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid #eceff3;font-size:13px}
+.tk-r span{color:var(--text-muted,#86868b)}.tk-r b{font-weight:600;text-align:right;text-transform:none}
+.cal i.pk{outline:2px solid var(--primary,#0071e3);outline-offset:1px}
+.bars.big2 i{cursor:pointer}
+@media (max-width:1100px){.d-head{grid-template-columns:1fr}}
+.bars.big2 i.min{z-index:2}
+.vbox h4{display:flex;align-items:center;gap:8px}

@@ -127,6 +127,12 @@ def fetch_one(q: dict, dep: str, detail: bool = False) -> dict:
     g = None if filtered_client_side(q) else insights(payload)
     if g:
         out["g"] = g
+    try:                           # who flies it and when: shown next to the price, never used for rules
+        legs = best.legs or []
+        out["a"] = {"n": (best.primary_airline_name or (legs[0].airline.name if legs and legs[0].airline else ""))[:40],
+                    "t": legs[0].departure_datetime.strftime("%H:%M") if legs else "", "s": int(best.stops or 0), "m": int(best.duration or 0)}
+    except Exception:              # noqa: BLE001
+        pass
     if detail:
         out["f"] = flight_info(best)
         out["url"] = url

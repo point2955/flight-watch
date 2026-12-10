@@ -219,7 +219,7 @@ async function api(request, env, url) {
       if (key) {
         const own = await db.prepare("SELECT 1 FROM module_queries WHERE module_id = ?1 AND key = ?2").bind(id, key).first();
         if (!own) return fail(404, "找不到這條航線");
-        const curve = await db.prepare("SELECT dep, price, seen_day FROM latest WHERE key = ?1 AND state = 'ok' AND dep > ?2 ORDER BY dep").bind(key, day).all();
+        const curve = await db.prepare("SELECT dep, price, seen_day, info FROM latest WHERE key = ?1 AND state = 'ok' AND dep > ?2 ORDER BY dep").bind(key, day).all();
         const al = await db.prepare("SELECT dep, price, sent_at FROM alerts WHERE module_id = ?1 AND key = ?2 ORDER BY id DESC LIMIT 50").bind(id, key).all();
         return json({ curve: curve.results, alerts: al.results });
       }
@@ -325,13 +325,14 @@ async function runner(request, env, url) {
     return json({ latest: latest.results, s60: s60.results, s30: s30.results, alerts: al.results });
   }
   if (p === "/runner/prices") {
-    const rows = Object.entries(b.results || {}).map(([d, v]) => ({ d, s: v.s, p: v.p ?? null, x: (b.susp || []).includes(d) ? 1 : 0, lo: v.g?.lo ?? null, hi: v.g?.hi ?? null }));
+    const rows = Object.entries(b.results || {}).map(([d, v]) => ({ d, s: v.s, p: v.p ?? null, x: (b.susp || []).includes(d) ? 1 : 0, lo: v.g?.lo ?? null, hi: v.g?.hi ?? null, a: v.a ? JSON.stringify({ n: String(v.a.n || '').slice(0, 40), t: String(v.a.t || '').slice(0, 5), s: Number(v.a.s) || 0, m: Number(v.a.m) || 0 }) : null }));
     const j = JSON.stringify(rows), ago = (n) => new Date(Date.parse(b.day) - n * 864e5).toISOString().slice(0, 10);
     const st = [
       db.prepare("INSERT OR REPLACE INTO prices (key, dep, obs_day, slot, price) SELECT ?1, j.value->>'d', ?2, ?3, j.value->>'p' FROM json_each(?4) j WHERE j.value->>'s' = 'ok'").bind(b.key, b.day, b.slot, j),
-      db.prepare(`INSERT INTO latest (key, dep, state, price, seen_day, suspicious, typ_lo, typ_hi) SELECT ?1, j.value->>'d', j.value->>'s', j.value->>'p', ?2, j.value->>'x', j.value->>'lo', j.value->>'hi' FROM json_each(?3) j WHERE true
+      db.prepare(`INSERT INTO latest (key, dep, state, price, seen_day, suspicious, typ_lo, typ_hi, info) SELECT ?1, j.value->>'d', j.value->>'s', j.value->>'p', ?2, j.value->>'x', j.value->>'lo', j.value->>'hi', j.value->>'a' FROM json_each(?3) j WHERE true
         ON CONFLICT(key, dep) DO UPDATE SET state = excluded.state, suspicious = excluded.suspicious,
           typ_lo = COALESCE(excluded.typ_lo, latest.typ_lo), typ_hi = COALESCE(excluded.typ_hi, latest.typ_hi),
+          info = CASE WHEN excluded.state = 'ok' THEN excluded.info ELSE latest.info END,
           price = CASE WHEN excluded.state = 'ok' THEN excluded.price ELSE latest.price END,
           seen_day = CASE WHEN excluded.state = 'fail' THEN latest.seen_day ELSE excluded.seen_day END`).bind(b.key, b.day, j),
       // history is kept forever; after 90 days only the morning price of each day is kept
