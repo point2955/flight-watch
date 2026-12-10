@@ -1,4 +1,4 @@
-import { AIRLINES, PLACES, TEMPLATES, resolveDests, placeOf } from "./airports.js";
+import { AIRLINES, ALIASES, PLACES, TEMPLATES, resolveDests, placeOf } from "./airports.js";
 import { DEFAULT_MAIL, FIELDS, SAMPLE_ITEMS, renderMail, sendMail, subjectOf } from "./mail.js";
 import { allow, esc, fail, hmac, json, nowIso, randHex, safeEq, sha256, taipeiDay } from "./util.js";
 
@@ -134,7 +134,7 @@ async function api(request, env, url) {
   const ip = request.headers.get("cf-connecting-ip") || "local";
 
   if (p === "/api/health") return json({ ok: true });
-  if (p === "/api/meta") return json({ places: PLACES, airlines: AIRLINES, templates: TEMPLATES, fields: FIELDS, default_mail: DEFAULT_MAIL, limits: LIMITS });
+  if (p === "/api/meta") return json({ places: PLACES, aliases: ALIASES, airlines: AIRLINES, templates: TEMPLATES, fields: FIELDS, default_mail: DEFAULT_MAIL, limits: LIMITS });
 
   if (p === "/api/preview" && method === "POST") {
     let n; try { n = normalise({ name: body.name || "範例模組", emails: { to: ["a@example.com"] }, config: { dests: ["CMB"] }, mail: body.mail }); } catch (e) { return fail(400, e.error); }
@@ -154,9 +154,9 @@ async function api(request, env, url) {
     const j = JSON.stringify(ids);
     const [mods, routes] = await db.batch([
       db.prepare("SELECT m.id, m.name, m.status, mq.key FROM modules m JOIN module_queries mq ON mq.module_id = m.id WHERE m.id IN (SELECT value FROM json_each(?1)) ORDER BY m.created_at DESC").bind(j),
-      db.prepare(`SELECT q.key, q.spec, q.split, t.low, t.high, t.avg, t.n, t.spark, b.dep AS low_dep, b.typ_lo, b.typ_hi
+      db.prepare(`SELECT q.key, q.spec, q.split, t.low, t.high, t.avg, t.n, t.spark, t.spark_d, b.dep AS low_dep, b.typ_lo, b.typ_hi
         FROM queries q LEFT JOIN (
-          SELECT key, MIN(price) AS low, MAX(price) AS high, AVG(price) AS avg, COUNT(*) AS n, json_group_array(price) AS spark
+          SELECT key, MIN(price) AS low, MAX(price) AS high, AVG(price) AS avg, COUNT(*) AS n, json_group_array(price) AS spark, json_group_array(dep) AS spark_d
           FROM (SELECT key, dep, price FROM latest WHERE state = 'ok' AND dep > ?2 ORDER BY key, dep) GROUP BY key
         ) t ON t.key = q.key
         LEFT JOIN latest b ON b.key = q.key AND b.dep = (SELECT dep FROM latest WHERE key = q.key AND state = 'ok' AND dep > ?2 ORDER BY price, dep LIMIT 1)

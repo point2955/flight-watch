@@ -6,7 +6,8 @@ const money = (n) => (n == null ? "-" : "NT$" + Math.round(n).toLocaleString("en
 const WD = ["日", "一", "二", "三", "四", "五", "六"];
 const D = (iso) => new Date(iso + "T00:00:00");
 const md = (iso) => (iso ? `${iso.slice(5, 7)}/${iso.slice(8, 10)}` : "-");
-const mdw = (iso) => (iso ? `${md(iso)}（${WD[D(iso).getDay()]}）` : "-");
+const fd = (iso) => (iso ? iso.slice(0, 10).replace(/-/g, "/") : "-");
+const mdw = (iso) => (iso ? `${fd(iso)}（${WD[D(iso).getDay()]}）` : "-");
 const routeText = (sp) => (sp.days ? (sp.r && sp.r !== sp.o ? `${sp.o}→${sp.d}→${sp.r}` : `${sp.o}⇄${sp.d}`) : `${sp.o}→${sp.d}`);
 const daysText = (sp) => (sp.days ? `${sp.days} 天` : "單程");
 const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
@@ -59,6 +60,30 @@ function spark(prices, cls = "spark") {
 }
 const pctl = (arr, q) => { const v = [...arr].sort((a, b) => a - b); return v[Math.floor((v.length - 1) * q)]; };
 
+/** Card chart, stock style: price line by departure date with high, low and average marked. */
+function miniChart(prices, deps) {
+  const holder = h("div", { class: "mini" });
+  if (!prices || prices.length < 2) return holder;
+  const t = deps.map((d) => +D(d)), t0 = t[0], t1 = t.at(-1), lo = Math.min(...prices), hi = Math.max(...prices), avg = prices.reduce((a, b) => a + b, 0) / prices.length, li = prices.indexOf(lo), hiI = prices.indexOf(hi);
+  const draw = () => {
+    const W = holder.clientWidth || 600, H = 150, L = 10, R = 10, T = 24, B = 44, AX = H - 22;   // AX: axis line; the gap above it holds the low-price label
+    const X = (i) => L + ((t[i] - t0) / (t1 - t0 || 1)) * (W - L - R), Y = (p) => T + (1 - (p - lo) / (hi - lo || 1)) * (H - T - B);
+    const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, class: "minisvg reveal" }), line = prices.map((p, i) => `${X(i).toFixed(1)},${Y(p).toFixed(1)}`).join(" ");
+    const tag = (x, y, text, color, above) => { const anchor = x < 70 ? "start" : x > W - 70 ? "end" : "middle"; svg.append(s("text", { x, y: above ? y - 8 : y + 15, "text-anchor": anchor, style: `fill:${color};font-weight:600;paint-order:stroke;stroke:#fff;stroke-width:3px` }, text)); };
+    svg.append(s("line", { x1: L, x2: W - R, y1: AX, y2: AX, stroke: "#e8ebf0" }));
+    for (let d = new Date(t0); +d <= t1; d.setDate(d.getDate() + 1)) if (d.getDate() === 1 && (W >= 640 || d.getMonth() % 2 === 0)) { const x = L + ((+d - t0) / (t1 - t0 || 1)) * (W - L - R); svg.append(s("line", { x1: x, x2: x, y1: AX, y2: AX + 4, stroke: "#cdd5e0" }), s("text", { x, y: H - 6, "text-anchor": "middle" }, d.getMonth() === 0 ? `${d.getFullYear()}/1` : `${d.getMonth() + 1} 月`)); }
+    svg.append(s("polygon", { points: `${X(0)},${AX} ${line} ${X(prices.length - 1)},${AX}`, fill: "rgba(0,113,227,.06)" }),
+      s("line", { x1: L, x2: W - R, y1: Y(avg), y2: Y(avg), stroke: "#86868b", "stroke-dasharray": "3 4" }),
+      s("polyline", { points: line, fill: "none", stroke: "#0071e3", "stroke-width": 1.6, "stroke-linejoin": "round" }),
+      s("circle", { cx: X(hiI), cy: Y(hi), r: 3.5, fill: "#fff", stroke: "#d4443c", "stroke-width": 2 }), s("circle", { cx: X(li), cy: Y(lo), r: 4, fill: "#1a9c48", stroke: "#fff", "stroke-width": 1.5 }));
+    tag(X(hiI), Y(hi), `最高 ${money(hi)}`, "#d4443c", true); tag(X(li), Y(lo), `最低 ${money(lo)}`, "#1a9c48", false);
+    const ax = Math.abs(X(hiI) - (W - R)) < 160 || Math.abs(X(li) - (W - R)) < 160 ? L + 2 : W - R - 2;
+    svg.append(s("text", { x: ax, y: Y(avg) - 5, "text-anchor": ax < W / 2 ? "start" : "end", style: "paint-order:stroke;stroke:#fff;stroke-width:3px" }, `平均 ${money(avg)}`));
+    holder.replaceChildren(svg);
+  };
+  requestAnimationFrame(draw); new ResizeObserver(() => { if (holder.firstChild && Math.abs(holder.clientWidth - holder.firstChild.viewBox.baseVal.width) > 4) draw(); }).observe(holder);
+  return holder;
+}
 /** Full-year chart in real pixels: area, average and cheap-zone lines, alert markers, hover read-out. */
 function bigChart(c, alerts) {
   const box = h("div", { class: "vbox" }), tip = h("div", { class: "tip" }), holder = h("div", { style: "position:relative" });
@@ -136,7 +161,7 @@ const meta = async () => (META ||= await api("/api/meta"));
 async function load() {
   const mine = store.all();
   const ov = mine.length ? await api("/api/mine", { method: "POST", body: { mods: mine } }) : { modules: [], routes: [] };
-  const routes = Object.fromEntries(ov.routes.map((r) => [r.key, { ...r, prices: r.spark ? JSON.parse(r.spark) : [], mods: [] }]));
+  const routes = Object.fromEntries(ov.routes.map((r) => [r.key, { ...r, prices: r.spark ? JSON.parse(r.spark) : [], deps: r.spark_d ? JSON.parse(r.spark_d) : [], mods: [] }]));
   const modules = ov.modules.map((m) => ({ ...m, mine: true }));
   for (const m of modules) for (const k of m.keys) routes[k]?.mods.push(m);
   DATA = { modules, routes };
@@ -160,11 +185,11 @@ function home() {
       m.status === "pending" ? h("div", { class: "note", style: "display:flex;align-items:center;gap:12px;flex-wrap:wrap" }, h("span", { style: "flex:1;min-width:200px" }, "請到信箱點確認信裡的「確認並開始監控」，確認後約 30 分鐘內完成第一次查價。"),
         h("button", { class: "btn", onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await api(`/api/modules/${m.id}/resend`, { method: "POST", id: m.id }); toast("確認信已重新寄出。"); } catch (er) { toast(er.message, true); } b.disabled = false; } }, "重寄確認信")) : null,
       h("div", { class: "body", tabindex: 0, role: "button", onkeydown: (e) => { if (e.key === "Enter") e.currentTarget.click(); }, onclick: () => { const open = card.classList.toggle("sel"); if (open && !cslot.firstChild && b) { tbl.querySelector("tbody tr")?.classList.add("sel"); showDetail(cslot, b, m.id); } } },
-        h("div", { class: "low" }, h("div", { class: "k" }, "目前最低"), v, h("div", { class: "d" }, b ? [`${b.place}　${routeText(b.spec)}　${md(b.low_dep)} 出發　`, diffEl(b)] : h("span", { class: "muted" }, m.status === "pending" ? "確認 Email 後開始查價" : "第一次查價進行中，約 30 分鐘內完成"))), b ? spark(b.prices) : h("span", {})),
+        h("div", { class: "low" }, h("div", { class: "k" }, "目前最低"), v, h("div", { class: "d" }, b ? [`${b.place}　${routeText(b.spec)}　${fd(b.low_dep)} 出發　`, diffEl(b), "　比全年平均"] : h("span", { class: "muted" }, m.status === "pending" ? "確認 Email 後開始查價" : "第一次查價進行中，約 30 分鐘內完成"))), b ? miniChart(b.prices, b.deps) : h("span", {})),
       h("div", { class: "fold-x" }, h("div", {}, h("div", { class: "sec" }, "航線明細"), tbl, cslot)));
     return card;
   });
-  $app.replaceChildren(h("div", { class: "kpis" }, tile("今日最便宜", best ? best.low : "-", best ? `${best.place} ${routeText(best.spec)}・${md(best.low_dep)} 出發` : "尚無價格資料", 0),
+  $app.replaceChildren(h("div", { class: "kpis" }, tile("今日最便宜", best ? best.low : "-", best ? `${best.place} ${routeText(best.spec)}・${fd(best.low_dep)} 出發` : "尚無價格資料", 0),
     tile("比平均便宜最多", deep ? `▼ ${Math.abs(diffOf(deep)).toFixed(1)}%` : "-", deep ? `${deep.place} ${routeText(deep.spec)}・${money(deep.low)}` : "尚無價格資料", 1),
     tile("監控中的航線", `${routes.length} 條`, `${mods.length} 個監控`, 2), tile("下次查價", nextRun(), "每天 09:07、21:07 自動查價", 3)),
     rank, h("div", { class: "sec" }, "監控清單"), ...cards);
@@ -186,17 +211,38 @@ async function openPanel({ id } = {}) {
   const codeOf = {}; for (const list of Object.values(mt.places)) for (const [city, code] of list) codeOf[city] = code;
   let sel = [...(c.dests || [])];
   const picked = h("div", { class: "chips", style: "margin-bottom:8px" }), cityBox = h("div", { class: "chips", style: "margin-top:8px" });
-  const dests = inp("", { placeholder: "輸入城市，例如：大阪、福岡、曼谷", list: "fw-cities", onchange: () => addDest(), onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); addDest(); } } });
+  // search box with our own suggestion list: matches city, country, region or nickname, and airport code
+  const all = Object.entries(mt.places).flatMap(([cn, list]) => list.map(([city, code]) => ({ city, code, cn })));
+  const menu = h("div", { class: "menu" });
+  function suggest(q) {
+    q = q.trim(); if (!q) return [];
+    const up = q.toUpperCase(), out = [], push = (x) => { if (!out.includes(x)) out.push(x); };
+    for (const [k, cities] of Object.entries(mt.aliases)) if (k.includes(q) || q.includes(k)) for (const c of cities) { const x = all.find((y) => y.city === c); if (x) push(x); }
+    for (const x of all) if (x.city.includes(q) || x.code.startsWith(up)) push(x);
+    for (const x of all) if (x.cn.includes(q)) push(x);
+    return out.slice(0, 8);
+  }
+  function drawMenu() { const list = suggest(dests.value); menu.classList.toggle("on", !!dests.value.trim());
+    menu.replaceChildren(...(list.length ? list.map((x, i) => h("div", { class: "mi" + (i === 0 ? " first" : "") + (sel.includes(x.city) ? " picked" : ""), onmousedown: (e) => { e.preventDefault(); pick(x.city); } }, h("b", {}, x.city), h("span", {}, x.code), h("span", { class: "muted" }, x.cn)))
+      : [h("div", { class: "mi none" }, /^[A-Za-z]{3}$/.test(dests.value.trim()) ? `按 Enter 加入機場代碼 ${dests.value.trim().toUpperCase()}` : "找不到這個地點。可以改輸入城市名稱，或 3 碼機場代碼。")])); }
+  function pick(city) { if (!sel.includes(city)) sel.push(city); dests.value = ""; drawMenu(); drawPicked(); drawCities(); count(); dests.focus(); }
+  const dests = inp("", { placeholder: "輸入城市或地區，例如：北海道、大阪、曼谷", autocomplete: "off", oninput: () => drawMenu(), onblur: () => menu.classList.remove("on"), onfocus: () => drawMenu(),
+    onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); const l = suggest(dests.value), v = dests.value.trim(); if (l.length) pick(l[0].city); else if (/^[A-Za-z]{3}$/.test(v)) pick(v.toUpperCase()); } else if (e.key === "Escape") { dests.value = ""; drawMenu(); e.stopPropagation(); } } });
   const country = h("select", { class: "in", onchange: () => drawCities() }, h("option", { value: "" }, "依國家挑選城市"), Object.keys(mt.places).map((n) => h("option", { value: n }, n)));
   function drawPicked() { picked.replaceChildren(...sel.map((d) => h("span", { class: "chip pri", title: "點一下移除", onclick: () => { sel = sel.filter((x) => x !== d); drawPicked(); drawCities(); count(); } }, `${d}${codeOf[d] ? " " + codeOf[d] : ""} ✕`))); picked.style.display = sel.length ? "" : "none"; }
   function drawCities() { cityBox.replaceChildren(...(mt.places[country.value] || []).map(([city, code]) => h("span", { class: "chip" + (sel.includes(city) ? " pri" : ""), onclick: () => { sel = sel.includes(city) ? sel.filter((x) => x !== city) : [...sel, city]; drawPicked(); drawCities(); count(); } }, `${city} ${code}`))); }
-  function addDest() { for (const v of dests.value.split(/[\s,，、;]+/).filter(Boolean)) { const name = mt.places[v] ? mt.places[v][0][0] : /^[A-Za-z]{3}$/.test(v) ? v.toUpperCase() : v; if (!sel.includes(name)) sel.push(name); } dests.value = ""; drawPicked(); drawCities(); count(); }
   drawPicked();
   const stdO = ["TPE", "KHH", "TSA", "RMQ"], curO = c.origins || ["TPE"];
   const origins = seg(stdO.map((o) => [o, o]), curO.filter((o) => stdO.includes(o)).length ? curO.filter((o) => stdO.includes(o)) : ["TPE"], true, () => count());
   const jaw = seg([["1", "包含"], ["0", "不含"]], c.open_jaw ? "1" : "0", false, () => count());
-  const stdD = [5, 7, 10, 14, 0], curD = c.days || [7], days = seg(stdD.map((d) => [d, d ? `${d} 天` : "單程"]), curD.filter((d) => stdD.includes(d)).length ? curD.filter((d) => stdD.includes(d)) : [7], true, () => count());
-  const moreDays = inp(curD.filter((d) => !stdD.includes(d)).join(", "), { placeholder: "例如 9 或 6-8", oninput: () => count() });
+  // trip length: any number of days, typed or picked
+  let dsel = [...(c.days || [7])];
+  const dBox = h("div", { class: "chips" }), dIn = inp("", { type: "number", min: 1, max: 60, placeholder: "輸入天數", onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); addDay(); } } });
+  function drawDays() { const all = [...new Set([3, 5, 7, 10, 14, ...dsel.filter((d) => d !== 0)])].sort((x, y) => x - y);
+    dBox.replaceChildren(...all.map((d) => h("span", { class: "chip" + (dsel.includes(d) ? " pri" : ""), onclick: () => togDay(d) }, `${d} 天`)), h("span", { class: "chip" + (dsel.includes(0) ? " pri" : ""), onclick: () => togDay(0) }, "單程")); }
+  function togDay(d) { dsel = dsel.includes(d) ? dsel.filter((x) => x !== d) : [...dsel, d]; if (!dsel.length) dsel = [d]; drawDays(); count(); }
+  function addDay() { const n = Math.round(Number(dIn.value)); if (n >= 1 && n <= 60 && !dsel.includes(n)) dsel.push(n); dIn.value = ""; drawDays(); count(); }
+  drawDays();
   const email = inp(cur.emails.to.join(", "), { placeholder: "you@example.com", inputmode: "email" });
   // airlines: any / only these / exclude these
   let als = [...(c.airlines || [])];
@@ -218,7 +264,7 @@ async function openPanel({ id } = {}) {
   const fields = h("div", { class: "chips" }, order.map((f) => h("span", { class: "chip" + (ml.fields.includes(f) ? " pri" : ""), "data-v": f, onclick: (e) => e.currentTarget.classList.toggle("pri") }, mt.fields[f])));
   const split = (v) => v.split(/[\s,，、;]+/).filter(Boolean);
   const read = () => ({ name: name.value.trim(), emails: { to: split(email.value), cc: split(cc.value), bcc: split(bcc.value) },
-    config: { dests: [...sel, ...split(dests.value)], origins: origins.get(), open_jaw: jaw.get() === "1", days: [...days.get(), ...split(moreDays.value)], time: time.get(), stops: stops.get(), cabin: cabin.get(), weekdays: wd.get().map(Number),
+    config: { dests: sel, origins: origins.get(), open_jaw: jaw.get() === "1", days: dsel, time: time.get(), stops: stops.get(), cabin: cabin.get(), weekdays: wd.get().map(Number),
       airline_mode: alMode.get(), airlines: als, max_hours: maxH.value, adults: adults.value, date_from: from.value, date_to: to.value, target: target.value, cap: cap.value, rules: { z: z.value, pct: pct.value, renotify: ren.value } },
     mail: { sender_name: sender.value, subject: subject.value, sort_by: sort.get(), max_items: maxItems.value, layout: layout.get(), fields: [...fields.querySelectorAll(".pri")].map((x) => x.dataset.v) } });
   function count() { const b = read().config, d = b.dests.length, o = b.origins.length; let n = 0; for (const p of b.days) { const m = String(p).match(/^(\d+)\s*[-–~]\s*(\d+)$/); n += m ? Math.max(0, +m[2] - +m[1] + 1) : 1; }
@@ -232,17 +278,17 @@ async function openPanel({ id } = {}) {
     await refresh(); } catch (e) { fail(e); } finally { save.disabled = false; } } }, edit ? "儲存設定" : "建立監控");
   let sure = false;
   $panel.replaceChildren(
-    h("datalist", { id: "fw-cities" }, Object.entries(mt.places).flatMap(([cn, list]) => list.map(([city, code]) => h("option", { value: city }, `${cn}　${code}`)))),
+    
     h("div", { class: "ph" }, h("b", {}, edit ? "編輯設定" : "新增監控"), h("button", { class: "btn ico", onclick: closePanel, "aria-label": "關閉" }, "✕")),
     h("div", { class: "pb" },
-      h("div", { class: "fld" }, h("label", {}, "想去哪裡"), picked, h("div", { class: "grid2" }, dests, country), cityBox,
+      h("div", { class: "fld" }, h("label", {}, "想去哪裡"), picked, h("div", { class: "grid2" }, h("div", { style: "position:relative" }, dests, menu), country), cityBox,
         h("div", { class: "tags" }, h("span", { class: "muted", style: "font-size:12px;align-self:center" }, "快速帶入"), Object.entries(mt.templates).map(([t, l]) => h("span", { class: "chip", onclick: () => { sel = [...l]; drawPicked(); drawCities(); count(); } }, t))),
-        h("div", { class: "hint" }, "可選多個城市。清單沒有的機場，直接輸入 3 碼代碼。")),
+        h("div", { class: "hint" }, "可選多個城市。打地區名稱也找得到，例如北海道、九州、關西。清單沒有的機場，直接輸入 3 碼代碼。")),
       h("div", { class: "fld" }, h("label", {}, "從哪裡出發"), origins, h("div", { style: "display:grid;grid-template-columns:1fr 150px;gap:8px;align-items:center;margin-top:8px" }, h("span", { class: "hint", style: "margin:0" }, "不同機場進出（台北去、高雄回）"), jaw)),
-      h("div", { class: "fld" }, h("label", {}, "去幾天"), days, h("div", { class: "hint" }, `最多選 ${mt.limits.days} 種。`)),
+      h("div", { class: "fld" }, h("label", {}, "去幾天"), dBox, h("div", { style: "display:grid;grid-template-columns:1fr 84px;gap:8px;margin-top:8px" }, dIn, h("button", { class: "btn", onclick: addDay }, "加入")), h("div", { class: "hint" }, `天數可以自己輸入，1 到 60 天都可以。最多同時監控 ${mt.limits.days} 種。`)),
       h("div", { class: "fld" }, h("label", {}, "航空公司"), alMode, alBox),
       h("div", { class: "fld" }, h("label", {}, "通知寄到"), email, h("div", { class: "hint" }, edit ? "新增的 Email 會收到確認信，點確認後才會收到通知。" : "建立後會寄一封確認信，點確認才開始監控。")),
-      h("details", { class: "fold" }, h("summary", {}, "進階條件"), row("時段", time), row("轉機", stops), row("艙等", cabin), row("星期", wd), row("飛行上限", maxH), row("其他天數", moreDays), row("大人", adults), row("最早出發", from), row("最晚出發", to), row("目標價", target), row("價格上限", cap), row("名稱", name),
+      h("details", { class: "fold" }, h("summary", {}, "進階條件"), row("時段", time), row("轉機", stops), row("艙等", cabin), row("星期", wd), row("飛行上限", maxH), row("大人", adults), row("最早出發", from), row("最晚出發", to), row("目標價", target), row("價格上限", cap), row("名稱", name),
         h("div", { class: "hint" }, "時段只套用在去程起飛時間。飛行上限是單趟含轉機的總時數。")),
       h("details", { class: "fold" }, h("summary", {}, "通知規則"), row("歷史低點", z), h("div", { class: "hint" }, "低於這個出發日歷史平均幾個標準差就通知。"), row("便宜日", pct), h("div", { class: "hint" }, "價格落在全年最便宜的前幾 %，且創近 30 天新低就通知。"), row("再次通知", ren), h("div", { class: "hint" }, "通知過的出發日，要再降幾 % 才會再通知。")),
       h("details", { class: "fold" }, h("summary", {}, "信件內容"), row("版面", layout), row("排序", sort), row("主旨", subject), h("div", { class: "hint" }, "可用變數：{count} 筆數、{top_country} 最低價國家、{top_price} 最低價、{module} 名稱、{date} 日期"), row("每封筆數", maxItems), row("寄件名稱", sender), row("副本", cc), row("密件副本", bcc),

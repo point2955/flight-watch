@@ -66,7 +66,7 @@ export const DEFAULT_MAIL = {
   sort_by: "price", max_items: 20, layout: "standard",
 };
 const RULE = { A: "低於歷史平均", B: "全年便宜日新低", C: "低於目標價" };
-const md = (d) => `${d.slice(5, 7)}/${d.slice(8, 10)}`;
+const md = (d) => d.slice(0, 10).replace(/-/g, "/");
 const money = (n) => (n == null ? "—" : "NT$" + Math.round(n).toLocaleString("en-US"));
 const addDays = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 
