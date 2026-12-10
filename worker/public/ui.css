@@ -341,3 +341,23 @@ tbody tr.sel td{background:rgba(0,113,227,.06)}
 .msum{display:flex;align-items:center;justify-content:space-between;width:100%;height:36px;padding:0 6px 0 12px;border:1px solid var(--border,#cdd5e0);border-radius:8px;background:#fff;font:inherit;font-size:13.5px;cursor:pointer;margin-bottom:8px}
 .msum .chev.up{transform:rotate(180deg)}
 .in.bad{border-color:#d4443c;box-shadow:0 0 0 3px rgba(212,68,60,.12)}
+
+/* v1.7 readable low tag + motion */
+.lowtag{font-style:normal;background:#1d1d1f;color:#fff;border-radius:6px;padding:4px 8px;font-size:12px;font-weight:600;z-index:4;bottom:calc(100% + 8px);box-shadow:0 2px 6px rgba(0,0,0,.18)}
+.lowtag::after{content:"";position:absolute;left:50%;top:100%;border:5px solid transparent;border-top-color:#1d1d1f;transform:translateX(-50%)}
+@keyframes fwup{from{opacity:0;transform:translateY(10px)}}
+@keyframes fwpop{from{opacity:0;transform:scale(.96)}}
+@keyframes fwdrop{from{opacity:0;transform:translate(-50%,-8px)}}
+#app>div>.card,.ticket,.d-stats .kpi,.viz>*{animation:fwup .35s cubic-bezier(.2,.8,.2,1) backwards}
+.d-stats .kpi:nth-child(2){animation-delay:.05s}.d-stats .kpi:nth-child(3){animation-delay:.1s}.d-stats .kpi:nth-child(4){animation-delay:.15s}
+.viz>*:nth-child(2){animation-delay:.08s}
+.modal.on{animation:fwpop .2s cubic-bezier(.2,.8,.2,1)}
+.scale .pin{animation:fwdrop .45s .2s cubic-bezier(.2,.8,.2,1) backwards}
+.g-b i{transform-origin:bottom;animation:fwgrow .55s cubic-bezier(.2,.8,.2,1) backwards}
+.g-b:nth-child(n+2) i{animation-delay:.03s}.g-b:nth-child(n+4) i{animation-delay:.07s}.g-b:nth-child(n+6) i{animation-delay:.11s}.g-b:nth-child(n+8) i{animation-delay:.15s}.g-b:nth-child(n+10) i{animation-delay:.19s}
+.g-b i.wait{animation:fwpulse 1.4s ease-in-out infinite}
+.dgrid button:active{transform:scale(.92)}.dgrid button{transition:background .12s,transform .1s}
+.btn{transition:transform .1s,background .15s,border-color .15s,box-shadow .15s}.btn:active{transform:scale(.97)}
+.cal i{transition:transform .12s}.cal i[data-p]:hover{transform:scale(1.25)}
+.g-add b{transition:transform .25s}.g-add:hover b{transform:rotate(90deg)}
+@media (prefers-reduced-motion:reduce){#app>div>.card,.ticket,.d-stats .kpi,.viz>*,.modal.on,.scale .pin,.g-b i{animation:none}}

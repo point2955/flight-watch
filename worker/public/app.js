@@ -73,7 +73,7 @@ function routeTile(r, best, onPick) {
   const mon = []; r.prices.forEach((p, k) => { const d = D(r.deps[k]), key = d.getFullYear() * 12 + d.getMonth(), l = mon.at(-1); if (l && l.key === key) { if (p < l.p) { l.p = p; l.dep = r.deps[k]; } } else mon.push({ key, p, dep: r.deps[k], m: d.getMonth() + 1 }); });
   const lo = r.low, hi = Math.max(...mon.map((x) => x.p)), H = (v) => 16 + ((v - lo) / (hi - lo || 1)) * 84, off = ((r.low - r.avg) / r.avg) * 100;
   const col = h("div", { class: "g-col pick", tabindex: 0, role: "button", onkeydown: (e) => { if (e.key === "Enter") col.click(); }, onclick: () => { const was = col.classList.contains("sel"); col.parentNode.querySelectorAll(".g-col").forEach((x) => { x.classList.toggle("sel", x === col && !was); x.setAttribute("aria-expanded", x === col && !was); }); onPick(was ? null : r); } }, name,
-    h("div", { class: "g-tile" + (best ? " best" : "") }, h("div", { class: "g-k" }, "目前最低"), h("div", { class: "g-v" }, money(lo)),
+    h("div", { class: "g-tile" + (best ? " best" : "") }, h("div", { class: "g-k" }, "目前最低"), (() => { const v = h("div", { class: "g-v" }); countUp(v, lo); return v; })(),
       h("div", { class: "g-bars" }, mon.map((x) => h("div", { class: "g-b" }, h("i", { class: x.p === lo ? "min" : "", style: `height:${H(x.p)}%`, title: `${x.m} 月最低　${money(x.p)}　${fd(x.dep)} 出發` }), h("em", {}, x.m))))),
     h("div", { class: "g-sub" }, h("div", { class: "g-k" }, "最低價出發日"), h("div", { class: "g-s" }, mdw(r.low_dep))),
     h("div", { class: "g-sub dark" }, h("div", { class: "g-k" }, "比全年平均"), h("div", { class: "g-s" + (off < 0 ? " pos" : "") }, `${off < 0 ? "▼" : "▲"} ${Math.abs(off).toFixed(1)}%`, h("small", {}, `平均 ${money(r.avg)}`))));
@@ -117,7 +117,7 @@ function bigChart(daily, onPick) {
     if (x.price === lo) b.append(h("b", { class: "lowtag" }, `最低 ${money(lo)}`)); bars.append(b); });
   bars.append(h("div", { class: "avg", style: `bottom:${H(avg)}%` }, h("em", {}, `全年平均 ${money(avg)}`)), tip);
   const months = []; for (const x of c) { const d = D(x.dep), t = d.getMonth() === 0 ? `${d.getFullYear()}/1` : `${d.getMonth() + 1} 月`; if (months.at(-1) !== t) months.push(t); }
-  return h("div", { class: "vbox" }, h("h4", {}, "各週最低票價", h("span", { class: "lg2" }, h("i", { style: "background:#1a9c48" }), "便宜", h("i", { style: "background:#cfd5dd" }), "一般")), bars, h("div", { class: "bars-x" }, months.map((t) => h("span", {}, t))));
+  return h("div", { class: "vbox" }, h("h4", {}, "各週最低票價", h("span", { class: "lg2" }, h("i", { style: "background:#1a9c48" }), "低價", h("i", { style: "background:#cfd5dd" }), "一般")), bars, h("div", { class: "bars-x" }, months.map((t) => h("span", {}, t))));
 }
 /** Price calendar: each checked departure day as a coloured square, cheap = green; unchecked days stay grey. */
 function calendar(c, onPick) {
@@ -353,7 +353,7 @@ async function openPanel({ id } = {}) {
       h("div", { class: "fld" }, h("label", {}, "通知對象"), mailBox),
       h("details", { class: "fold" }, h("summary", {}, "進階條件"), row("時段", time), row("轉機", stops), row("艙等", cabin), row("星期", wd), row("飛行上限", maxH), row("大人", adults), row("最早出發", from), row("最晚出發", to), row("目標價", target), row("價格上限", cap), row("名稱", name),
         h("div", { class: "hint" }, "時段僅適用於去程起飛時間；飛行上限為單程含轉機之總時數。")),
-      h("details", { class: "fold" }, h("summary", {}, "通知規則"), row("歷史低點", z), h("div", { class: "hint" }, "票價低於該出發日歷史平均達指定標準差時通知。"), row("便宜日", pct), h("div", { class: "hint" }, "票價進入全年最低指定百分比，且創近 30 日新低時通知。"), row("再次通知", ren), h("div", { class: "hint" }, "通知過的出發日，要再降幾 % 才會再通知。")),
+      h("details", { class: "fold" }, h("summary", {}, "通知規則"), row("歷史低點", z), h("div", { class: "hint" }, "票價低於該出發日歷史平均達指定標準差時通知。"), row("便宜日", pct), h("div", { class: "hint" }, "票價進入全年最低指定百分比，且創近 30 日新低時通知。"), row("再次通知", ren), h("div", { class: "hint" }, "已通知之出發日，須再下降指定百分比才會再次通知。")),
       h("details", { class: "fold" }, h("summary", {}, "信件內容"), row("版面", layout), row("排序", sort), row("主旨", subject), h("div", { class: "hint" }, "可用變數：{count} 筆數、{top_country} 最低價國家、{top_price} 最低價、{module} 名稱、{date} 日期"), row("每封筆數", maxItems), row("寄件名稱", sender), row("副本", cc), row("密件副本", bcc),
         h("div", { style: "margin-top:10px;font-size:12.5px;font-weight:600;color:var(--text-muted)" }, "顯示欄位"), h("div", { style: "margin-top:8px" }, fields),
         h("div", { style: "margin-top:12px" }, h("button", { class: "btn", onclick: async () => { try { const b = read(); const r = await api("/api/preview", { method: "POST", body: { name: b.name, mail: b.mail } }); preview(r); } catch (e) { fail(e); } } }, "預覽信件"))),
@@ -381,16 +381,16 @@ function actionPage(title, text, btn, run, done) {
 function claimDialog() {
   const box = h("div", { class: "modal on", style: "max-width:392px;height:max-content;inset:0" }), shut = () => { box.remove(); bg.remove(); }, bg = h("div", { class: "mask", style: "opacity:1;visibility:visible;z-index:30", onclick: () => shut() });
   const email = h("input", { class: "in", placeholder: "you@example.com", inputmode: "email" });
-  const go = h("button", { class: "btn pri", onclick: async () => { go.disabled = true; try { await api("/api/claim", { method: "POST", body: { email: email.value } }); shut(); toast("如果這個 Email 建立過監控，連結已寄到信箱。"); } catch (e) { go.disabled = false; toast(e.message, true); } } }, "寄送連結");
-  box.append(h("div", { class: "ph" }, h("b", { style: "font-size:15px" }, "找回監控"), h("button", { class: "btn ico", onclick: shut, "aria-label": "關閉" }, "✕")),
-    h("div", { style: "padding:16px" }, h("div", { class: "hint", style: "text-transform:none;color:var(--text-muted);margin-bottom:10px" }, "監控是記在建立時的瀏覽器裡。換裝置或換瀏覽器時，輸入當初填的 Email，我們會寄一個連結讓你在這裡開啟。"), email,
+  const go = h("button", { class: "btn pri", onclick: async () => { go.disabled = true; try { await api("/api/claim", { method: "POST", body: { email: email.value } }); shut(); toast("若此信箱曾建立航線，開啟連結已寄至信箱。"); } catch (e) { go.disabled = false; toast(e.message, true); } } }, "寄送連結");
+  box.append(h("div", { class: "ph" }, h("b", { style: "font-size:15px" }, "找回我的航線"), h("button", { class: "btn ico", onclick: shut, "aria-label": "關閉" }, "✕")),
+    h("div", { style: "padding:16px" }, h("div", { class: "hint", style: "text-transform:none;color:var(--text-muted);margin-bottom:10px" }, "航線紀錄儲存於建立時所用的瀏覽器。更換裝置或瀏覽器時，請輸入建立時的信箱，系統將寄出開啟連結。"), email,
       h("div", { style: "display:flex;justify-content:flex-end;gap:8px;margin-top:14px" }, h("button", { class: "btn", onclick: shut }, "取消"), go)));
   document.body.append(bg, box); email.focus();
 }
 async function refresh() { await load(); home(); }
 async function start() {
   const u = new URL(location.href), q = u.searchParams, hm = location.hash.match(/^#m=([0-9a-f]{16})\.([0-9a-f]{64})$/);
-  if (hm) { store.add(hm[1], hm[2]); history.replaceState({}, "", "/"); toast("已取得這個監控的管理權。"); }
+  if (hm) { store.add(hm[1], hm[2]); history.replaceState({}, "", "/"); toast("已取得此航線的管理權限。"); }
   if (u.pathname === "/confirm") return actionPage("確認 EMAIL", "按下按鈕後，就會開始監控機票並寄通知到你的信箱。", "確認並開始監控", () => api("/api/confirm", { method: "POST", body: { t: q.get("t") } }), (r) => `已確認，「${r.name || "監控"}」開始監控。`);
   if (u.pathname === "/quick") { const del = q.get("a") === "delete"; return actionPage(del ? "刪除監控" : "暫停監控", del ? "刪除後不會再收到通知，而且無法復原。" : "暫停後不會再收到通知，之後可以在網站恢復。", del ? "確認刪除" : "確認暫停",
     () => api("/api/quick", { method: "POST", body: { id: q.get("id"), a: q.get("a"), s: q.get("s") } }), () => (del ? "監控已刪除。" : "監控已暫停。")); }

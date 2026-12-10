@@ -106,9 +106,9 @@ async function sendConfirms(env, origin, mod, token) {
     ]);
     const manage = token && email === mod.emails.to[0] ? `<p>管理連結（請保存，換裝置時用它來修改或刪除這個監控）：<br><a href="${origin}/#m=${mod.id}.${token}">${origin}/#m=${mod.id}.${token.slice(0, 6)}…</a></p>` : "";
     const html = renderMail({ mail: mod.mail, name: mod.name, items: [], type: "請確認 Email",
-      intro: `有人用這個 Email 在機票監控建立了監控「${esc(mod.name)}」。確認後才會開始查價並寄送降價通知。<p><a href="${origin}/confirm?t=${t}" style="display:inline-block;background:#0071e3;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">確認並開始監控</a></p>${manage}`,
+      intro: `此信箱已被設定為機票監控航線「${esc(mod.name)}」的通知對象。完成驗證後，系統將開始查價並寄送低價通知。<p><a href="${origin}/confirm?t=${t}" style="display:inline-block;background:#0071e3;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">確認並開始監控</a></p>${manage}`,
       footer: "如果不是你本人建立的，直接忽略這封信即可，不會再收到通知。" });
-    await sendMail(env, { to: [email], subject: `請確認 Email：機票監控「${mod.name}」`, html, fromName: mod.mail.sender_name });
+    await sendMail(env, { to: [email], subject: `信箱驗證：機票監控「${mod.name}」`, html, fromName: mod.mail.sender_name });
     sent++;
   }
   return sent;
@@ -178,7 +178,7 @@ async function api(request, env, url) {
       const html = renderMail({ mail: {}, name: "找回我的監控", items: [], type: "機票監控",
         intro: `按下面的按鈕，就能在這個裝置管理你用這個 Email 建立的監控。連結 30 分鐘內有效，只能用一次。<p><a href="${origin}/#c=${t}" style="display:inline-block;background:#0071e3;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none">開啟我的監控</a></p>`,
         footer: "如果不是你本人操作，直接忽略這封信即可。" });
-      try { await sendMail(env, { to: [email], subject: "機票監控：開啟我的監控", html }); } catch (e) { return fail(502, "寄信失敗，請稍後再試"); }
+      try { await sendMail(env, { to: [email], subject: "機票監控：開啟我的航線", html }); } catch (e) { return fail(502, "寄信失敗，請稍後再試"); }
     }
     return json({ ok: true });
   }
@@ -362,7 +362,7 @@ async function runner(request, env, url) {
       footer: `<a href="${o}/?m=${mod.id}" style="color:#0071e3">查看價格走勢</a>　｜　<a href="${await q("pause")}" style="color:#6b7280">暫停這個監控</a>　｜　<a href="${await q("delete")}" style="color:#6b7280">刪除這個監控</a>` });
     try {
       await sendMail(env, { to: pick(em.to), cc: pick(em.cc), bcc: pick(em.bcc), fromName: mail.sender_name, html,
-        subject: baseline ? `【基準報告】${mod.name}：目前最便宜的出發日` : subjectOf(mail, items, mod.name, type, b.day) });
+        subject: baseline ? `【首次查價報告】${mod.name}：目前最低價出發日` : subjectOf(mail, items, mod.name, type, b.day) });
     } catch (e) { return fail(502, "mail: " + e.message); }
     if (baseline) await db.prepare("UPDATE modules SET baseline_sent = 1 WHERE id = ?1").bind(mod.id).run();
     else {
