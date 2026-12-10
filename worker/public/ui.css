@@ -214,3 +214,5 @@ tbody tr.sel td{background:rgba(0,113,227,.06)}
 .bars .avg{position:absolute;left:0;right:0;border-top:1px dashed #86868b;pointer-events:none}.bars .avg em{position:absolute;right:0;top:-16px;font-style:normal;font-size:11px;color:var(--text-muted);background:#fff;padding-left:4px}
 .bars-x{display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);margin-top:6px}
 @media (max-width:720px){.g-top,.h-top{grid-template-columns:1fr}}
+
+.chips .chip.pri[title]{height:26px;font-size:12px;font-weight:600}
