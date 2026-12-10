@@ -11,7 +11,7 @@ import logging
 import sys
 import time
 
-from fli.models import Airport, DateSearchFilters, FlightSegment, PassengerInfo
+from fli.models import Airline, Airport, DateSearchFilters, FlightSegment, PassengerInfo
 from fli.models.google_flights.base import MaxStops, SeatType, TimeRestrictions, TripType
 from fli.search._tfs import apply_client_side_filters, build_tfs, fetch_payload, page_url
 from fli.search.client import get_client
@@ -25,6 +25,20 @@ PAUSES = [60, 120, 180, 240, 300, 300]  # escalating waits; after the last one t
 RETRY_ROUNDS = 2
 STOPS = {0: MaxStops.NON_STOP, 1: MaxStops.ONE_STOP_OR_FEWER, 2: MaxStops.ANY}
 WINDOWS = {"morning": (6, 12), "afternoon": (12, 18)}
+
+
+def _airlines(codes):
+    out = []
+    for c in codes or []:
+        m = Airline.__members__.get(c) or Airline.__members__.get("_" + c)   # codes starting with a digit are stored as _7C
+        if m:
+            out.append(m)
+    return out or None
+
+
+def filtered_client_side(q: dict) -> bool:
+    """True when the price is narrowed after Google answers, so Google's own history no longer describes it."""
+    return bool(q.get("al") or q.get("ax") or q.get("maxh") or q.get("time") in WINDOWS)
 
 
 def build(q: dict, dep: str):
@@ -47,7 +61,9 @@ def build(q: dict, dep: str):
         passenger_info=PassengerInfo(adults=q.get("adults", 1), children=q.get("children", 0),
                                      infants_on_lap=q.get("infants", 0)),
         stops=STOPS[q.get("stops", 1)], seat_type=SeatType[q.get("cabin", "ECONOMY")],
-        flight_segments=segs, from_date=dep, to_date=dep, duration=days or None)
+        flight_segments=segs, from_date=dep, to_date=dep, duration=days or None,
+        airlines=_airlines(q.get("al")), airlines_exclude=_airlines(q.get("ax")),
+        max_duration=int(q["maxh"]) * 60 if q.get("maxh") else None)
     return f, dates
 
 
@@ -108,7 +124,7 @@ def fetch_one(q: dict, dep: str, detail: bool = False) -> dict:
         return {"s": "none"}
     best = min(flights, key=lambda x: x.price)
     out = {"s": "ok", "p": round(best.price)}
-    g = insights(payload)
+    g = None if filtered_client_side(q) else insights(payload)
     if g:
         out["g"] = g
     if detail:

@@ -1,4 +1,4 @@
-import { PLACES, TEMPLATES, resolveDests, placeOf } from "./airports.js";
+import { AIRLINES, PLACES, TEMPLATES, resolveDests, placeOf } from "./airports.js";
 import { DEFAULT_MAIL, FIELDS, SAMPLE_ITEMS, renderMail, sendMail, subjectOf } from "./mail.js";
 import { allow, esc, fail, hmac, json, nowIso, randHex, safeEq, sha256, taipeiDay } from "./util.js";
 
@@ -46,16 +46,25 @@ function normalise(b) {
     time: ["morning", "afternoon"].includes(c.time) ? c.time : "any", stops: int(c.stops, 0, 2, 1),
     cabin: ["ECONOMY", "PREMIUM_ECONOMY", "BUSINESS", "FIRST"].includes(c.cabin) ? c.cabin : "ECONOMY",
     adults: int(c.adults, 1, 6, 1), children: int(c.children, 0, 4, 0), infants: int(c.infants, 0, 2, 0),
+    airline_mode: ["only", "exclude"].includes(c.airline_mode) ? c.airline_mode : "any",
+    airlines: [...new Set((Array.isArray(c.airlines) ? c.airlines : String(c.airlines ?? "").split(/[\s,，、;]+/)).map((x) => String(x).trim().toUpperCase()).filter((x) => /^[A-Z0-9]{2}$/.test(x)))].sort().slice(0, 12),
+    max_hours: c.max_hours ? int(c.max_hours, 2, 72, null) : null,
     target: c.target ? int(c.target, 1, 9999999, null) : null, cap: c.cap ? int(c.cap, 1, 9999999, null) : null,
     rules: { z: Math.min(4, Math.max(1, Number(c.rules?.z) || DEFAULT_RULES.z)), pct: int(c.rules?.pct, 5, 50, DEFAULT_RULES.pct), renotify: int(c.rules?.renotify, 1, 20, DEFAULT_RULES.renotify) },
   };
+  if (config.airline_mode !== "any" && !config.airlines.length) config.airline_mode = "any";
+  if (config.airline_mode === "any") config.airlines = [];
+  const extra = {}, tail = [];
+  if (config.airline_mode === "only") { extra.al = config.airlines; tail.push("al:" + config.airlines.join(",")); }
+  if (config.airline_mode === "exclude") { extra.ax = config.airlines; tail.push("ax:" + config.airlines.join(",")); }
+  if (config.max_hours) { extra.maxh = config.max_hours; tail.push("h:" + config.max_hours); }
   const keys = [];
   for (const d of codes) for (const o of origins) for (const r of origins) for (const n of days) {
     if (o === d) continue;
     if (n === 0 && r !== o) continue;
     if (r !== o && !config.open_jaw) continue;
-    const spec = { o, d, r: n ? r : null, days: n, time: config.time, stops: config.stops, cabin: config.cabin, adults: config.adults, children: config.children, infants: config.infants, currency: "TWD" };
-    keys.push({ key: `${o}-${d}-${n ? r : ""}|${n}|${spec.time}|${spec.stops}|${spec.cabin}|${spec.adults}.${spec.children}.${spec.infants}|TWD`, spec });
+    const spec = { o, d, r: n ? r : null, days: n, time: config.time, stops: config.stops, cabin: config.cabin, adults: config.adults, children: config.children, infants: config.infants, currency: "TWD", ...extra };
+    keys.push({ key: `${o}-${d}-${n ? r : ""}|${n}|${spec.time}|${spec.stops}|${spec.cabin}|${spec.adults}.${spec.children}.${spec.infants}|TWD${tail.length ? "|" + tail.join("|") : ""}`, spec });
   }
   if (!name) name = destsRaw.join("、").slice(0, 40);
   if (!keys.length) bad("沒有可查詢的航線組合");
@@ -125,7 +134,7 @@ async function api(request, env, url) {
   const ip = request.headers.get("cf-connecting-ip") || "local";
 
   if (p === "/api/health") return json({ ok: true });
-  if (p === "/api/meta") return json({ places: PLACES, templates: TEMPLATES, fields: FIELDS, default_mail: DEFAULT_MAIL, limits: LIMITS });
+  if (p === "/api/meta") return json({ places: PLACES, airlines: AIRLINES, templates: TEMPLATES, fields: FIELDS, default_mail: DEFAULT_MAIL, limits: LIMITS });
 
   if (p === "/api/preview" && method === "POST") {
     let n; try { n = normalise({ name: body.name || "範例模組", emails: { to: ["a@example.com"] }, config: { dests: ["CMB"] }, mail: body.mail }); } catch (e) { return fail(400, e.error); }

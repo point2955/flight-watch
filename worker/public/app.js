@@ -118,7 +118,8 @@ async function showDetail(slot, r, modId) {
     const stat = (k, v, sub, cls = "") => h("div", { class: "kpi" }, h("div", { class: "k" }, k), h("div", { class: "v " + cls }, v), h("div", { class: "s" }, sub));
     const level = r.typ_lo && r.typ_hi ? (lo < r.typ_lo ? ["低於一般價位", "pos"] : lo > r.typ_hi ? ["高於一般價位", "neg"] : ["一般價位", ""]) : null;
     slot.append(h("div", { class: "kpis", style: "margin:4px 0 0" }, stat("最低", money(lo), `${mdw(lowDay.dep)}出發`, "pos"), stat("平均", money(avg), `未來 ${d.curve.length} 個出發日`), stat("最高", money(hi), `${mdw(d.curve.find((x) => x.price === hi).dep)}出發`),
-      level ? stat("GOOGLE 價位判定", level[0], `這趟行程過去的一般價位 ${money(r.typ_lo)}–${money(r.typ_hi)}`, level[1]) : stat("GOOGLE 價位判定", "-", "這條航線沒有提供")),
+      stat("買點參考", money(pctl(ps, 0.2)), "低於這個價格，就落在全年最便宜的 20%", "pos")),
+      level ? h("div", { class: "muted", style: "font-size:12.5px;margin-top:8px;text-transform:none" }, "GOOGLE 判定：最低價", h("b", { class: level[1], style: "margin:0 4px" }, level[0]), `這趟行程過去的一般價位是 ${money(r.typ_lo)}–${money(r.typ_hi)}`) : null,
       h("div", { class: "viz" }, bigChart(d.curve, d.alerts), calendar(d.curve)), r.split ? h("div", { class: "note" }, "這條航線查不到來回票，價格為去程與回程兩張單程票相加。") : null);
   } catch (e) { slot.lastChild.textContent = e.message; }
 }
@@ -197,6 +198,13 @@ async function openPanel({ id } = {}) {
   const stdD = [5, 7, 10, 14, 0], curD = c.days || [7], days = seg(stdD.map((d) => [d, d ? `${d} 天` : "單程"]), curD.filter((d) => stdD.includes(d)).length ? curD.filter((d) => stdD.includes(d)) : [7], true, () => count());
   const moreDays = inp(curD.filter((d) => !stdD.includes(d)).join(", "), { placeholder: "例如 9 或 6-8", oninput: () => count() });
   const email = inp(cur.emails.to.join(", "), { placeholder: "you@example.com", inputmode: "email" });
+  // airlines: any / only these / exclude these
+  let als = [...(c.airlines || [])];
+  const alBox = h("div", { class: "chips", style: "margin-top:8px" });
+  const alMode = seg([["any", "不限"], ["only", "只搭這些"], ["exclude", "排除這些"]], c.airline_mode || "any", false, () => drawAl());
+  function drawAl() { const on = alMode.get() !== "any"; alBox.style.display = on ? "" : "none"; if (on) alBox.replaceChildren(...mt.airlines.map(([code, nm]) => h("span", { class: "chip" + (als.includes(code) ? " pri" : ""), onclick: () => { als = als.includes(code) ? als.filter((x) => x !== code) : [...als, code]; drawAl(); } }, `${nm} ${code}`))); }
+  drawAl();
+  const maxH = inp(c.max_hours, { type: "number", min: 2, max: 72, placeholder: "選填，例如 20" });
   const time = seg([["any", "不限"], ["morning", "上午"], ["afternoon", "下午"]], c.time || "any"), stops = seg([[0, "直飛"], [1, "最多 1 次"], [2, "不限"]], c.stops ?? 1);
   const cabin = seg([["ECONOMY", "經濟"], ["PREMIUM_ECONOMY", "豪經"], ["BUSINESS", "商務"], ["FIRST", "頭等"]], c.cabin || "ECONOMY");
   const wd = seg(["一", "二", "三", "四", "五", "六", "日"].map((t, i) => [i, t]), c.weekdays?.length ? c.weekdays : [0, 1, 2, 3, 4, 5, 6], true);
@@ -211,7 +219,7 @@ async function openPanel({ id } = {}) {
   const split = (v) => v.split(/[\s,，、;]+/).filter(Boolean);
   const read = () => ({ name: name.value.trim(), emails: { to: split(email.value), cc: split(cc.value), bcc: split(bcc.value) },
     config: { dests: [...sel, ...split(dests.value)], origins: origins.get(), open_jaw: jaw.get() === "1", days: [...days.get(), ...split(moreDays.value)], time: time.get(), stops: stops.get(), cabin: cabin.get(), weekdays: wd.get().map(Number),
-      adults: adults.value, date_from: from.value, date_to: to.value, target: target.value, cap: cap.value, rules: { z: z.value, pct: pct.value, renotify: ren.value } },
+      airline_mode: alMode.get(), airlines: als, max_hours: maxH.value, adults: adults.value, date_from: from.value, date_to: to.value, target: target.value, cap: cap.value, rules: { z: z.value, pct: pct.value, renotify: ren.value } },
     mail: { sender_name: sender.value, subject: subject.value, sort_by: sort.get(), max_items: maxItems.value, layout: layout.get(), fields: [...fields.querySelectorAll(".pri")].map((x) => x.dataset.v) } });
   function count() { const b = read().config, d = b.dests.length, o = b.origins.length; let n = 0; for (const p of b.days) { const m = String(p).match(/^(\d+)\s*[-–~]\s*(\d+)$/); n += m ? Math.max(0, +m[2] - +m[1] + 1) : 1; }
     const rt = b.days.filter((x) => String(x) !== "0").length ? 1 : 0, ow = b.days.some((x) => String(x) === "0") ? 1 : 0, k = d * ((b.open_jaw ? o * o : o) * (n - ow) * rt + o * ow);
@@ -232,9 +240,10 @@ async function openPanel({ id } = {}) {
         h("div", { class: "hint" }, "可選多個城市。清單沒有的機場，直接輸入 3 碼代碼。")),
       h("div", { class: "fld" }, h("label", {}, "從哪裡出發"), origins, h("div", { style: "display:grid;grid-template-columns:1fr 150px;gap:8px;align-items:center;margin-top:8px" }, h("span", { class: "hint", style: "margin:0" }, "不同機場進出（台北去、高雄回）"), jaw)),
       h("div", { class: "fld" }, h("label", {}, "去幾天"), days, h("div", { class: "hint" }, `最多選 ${mt.limits.days} 種。`)),
+      h("div", { class: "fld" }, h("label", {}, "航空公司"), alMode, alBox),
       h("div", { class: "fld" }, h("label", {}, "通知寄到"), email, h("div", { class: "hint" }, edit ? "新增的 Email 會收到確認信，點確認後才會收到通知。" : "建立後會寄一封確認信，點確認才開始監控。")),
-      h("details", { class: "fold" }, h("summary", {}, "進階條件"), row("時段", time), row("轉機", stops), row("艙等", cabin), row("星期", wd), row("其他天數", moreDays), row("大人", adults), row("最早出發", from), row("最晚出發", to), row("目標價", target), row("價格上限", cap), row("名稱", name),
-        h("div", { class: "hint" }, "時段只套用在去程起飛時間。")),
+      h("details", { class: "fold" }, h("summary", {}, "進階條件"), row("時段", time), row("轉機", stops), row("艙等", cabin), row("星期", wd), row("飛行上限", maxH), row("其他天數", moreDays), row("大人", adults), row("最早出發", from), row("最晚出發", to), row("目標價", target), row("價格上限", cap), row("名稱", name),
+        h("div", { class: "hint" }, "時段只套用在去程起飛時間。飛行上限是單趟含轉機的總時數。")),
       h("details", { class: "fold" }, h("summary", {}, "通知規則"), row("歷史低點", z), h("div", { class: "hint" }, "低於這個出發日歷史平均幾個標準差就通知。"), row("便宜日", pct), h("div", { class: "hint" }, "價格落在全年最便宜的前幾 %，且創近 30 天新低就通知。"), row("再次通知", ren), h("div", { class: "hint" }, "通知過的出發日，要再降幾 % 才會再通知。")),
       h("details", { class: "fold" }, h("summary", {}, "信件內容"), row("版面", layout), row("排序", sort), row("主旨", subject), h("div", { class: "hint" }, "可用變數：{count} 筆數、{top_country} 最低價國家、{top_price} 最低價、{module} 名稱、{date} 日期"), row("每封筆數", maxItems), row("寄件名稱", sender), row("副本", cc), row("密件副本", bcc),
         h("div", { style: "margin-top:10px;font-size:12.5px;font-weight:600;color:var(--text-muted)" }, "顯示欄位"), h("div", { style: "margin-top:8px" }, fields),
