@@ -268,3 +268,7 @@ tbody tr.sel td{background:rgba(0,113,227,.06)}
 .d-top.one{grid-template-columns:minmax(260px,420px)}
 .buy.wait .s{color:var(--text-muted,#86868b)}
 @media (max-width:720px){.g-solo{grid-template-columns:1fr}.g-solo .d-top{margin-top:0}}
+
+.g-add{border:2px dashed #cdd5e0;border-radius:14px;background:none;min-height:240px;margin-top:29px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:inherit;font-size:14px;font-weight:600;color:var(--text-muted,#86868b);cursor:pointer;transition:border-color .15s,color .15s,background .15s}
+.g-add b{font-size:30px;font-weight:400;line-height:1}
+.g-add:hover,.g-add:focus-visible{border-color:var(--primary,#0071e3);color:var(--primary,#0071e3);background:rgba(0,113,227,.04);outline:none}

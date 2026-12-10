@@ -201,33 +201,28 @@ async function load() {
 function nextRun() { const now = new Date(Date.now() + 8 * 3600e3), mins = now.getUTCHours() * 60 + now.getUTCMinutes(); return mins < 547 ? "09:07" : mins < 1267 ? "21:07" : "明天 09:07"; }
 
 function home() {
-  const mods = DATA.modules, keys = new Set(mods.flatMap((m) => m.keys));
-  const routes = Object.values(DATA.routes).filter((r) => keys.has(r.key)), priced = routes.filter((r) => r.low != null).sort((a, b) => a.low - b.low);
-  if (!DATA.modules.length) return $app.replaceChildren(h("div", { class: "empty rise", style: "margin-top:24px" }, h("b", {}, "還沒有監控"), "按右上角「新增監控」，選目的地、填 Email，就會每天自動查價，出現便宜機票時通知你。", (document.getElementById("sum").textContent = "", ""), h("div", { style: "margin-top:14px" }, h("button", { class: "btn", style: "display:inline-block", onclick: claimDialog }, "之前建立過？用 EMAIL 找回"))));
-  const tile = (k, val, sub, i) => { const v = h("div", { class: "v" }); typeof val === "number" ? countUp(v, val) : (v.textContent = val); return h("div", { class: "kpi rise", style: `--i:${i}` }, h("div", { class: "k" }, k), v, h("div", { class: "s" }, sub)); };
-  const best = priced[0], deep = priced.filter((r) => diffOf(r) != null).sort((a, b) => diffOf(a) - diffOf(b))[0];
-  const slot = h("div", {});
-  const rank = h("div", { class: "card rise", style: "--i:1" }, h("div", { class: "head" }, h("span", { class: "name" }, "現在最便宜"), h("span", { class: "chip" }, "點任一列看全年走勢與價格日曆")),
-    priced.length ? h("div", { style: "margin-top:8px" }, routeTable(priced, true, (r) => showDetail(slot, r, r.mods[0].id))) : h("div", { class: "empty", style: "margin-top:8px" }, h("b", {}, "尚無價格資料"), "新的監控在確認 Email 後約 30 分鐘內完成第一次查價，查完就會出現在這裡。"), slot);
-  const cards = mods.map((m, i) => {
-    const rs = m.keys.map((k) => DATA.routes[k]).filter(Boolean), pr = rs.filter((r) => r.low != null).sort((a, b) => a.low - b.low), b = pr[0], cslot = h("div", {}), v = h("div", { class: "v" }); countUp(v, b?.low);
-    const pickFn = (x) => (x ? showDetail(cslot, x, m.id) : cslot.replaceChildren());
-    const tiles = h("div", { class: "g-row" }, [...pr, ...rs.filter((r) => r.low == null)].map((r) => routeTile(r, r === b, pickFn)));
-    // one naming rule: a name made of destinations is shown as the city names of its routes
-    const cities = [...new Set(rs.map((r) => r.place.split(" ").pop()))], auto = rs.length && m.name.split("、").every((t) => rs.some((r) => r.place.includes(t)));
-    const title = auto ? cities.join("、") : m.name;
-    const card = h("div", { class: "card rise", style: `--i:${Math.min(i + 2, 8)}` },
-      h("div", { class: "head" }, h("span", { class: "name" }, title), h("span", { class: "chip " + (m.status === "active" ? "ok" : "warn") }, { active: "監控中", paused: "已暫停", pending: "待確認 EMAIL" }[m.status]), h("span", { class: "chip" }, `${m.keys.length} 條航線`), h("span", { class: "sp" }), h("button", { class: "btn", onclick: () => openPanel({ id: m.id }) }, "編輯設定"),
-        h("button", { class: "btn danger", style: "margin-left:8px", onclick: async (e) => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "再按一次確認刪除"; setTimeout(() => { delete b.dataset.sure; b.textContent = "刪除"; }, 4000); return; } try { await api(`/api/modules/${m.id}`, { method: "DELETE", id: m.id }); store.remove(m.id); toast("已刪除。"); await refresh(); } catch (err) { toast(err.message, true); } } }, "刪除")),
-      m.status === "pending" ? h("div", { class: "note", style: "display:flex;align-items:center;gap:12px;flex-wrap:wrap" }, h("span", { style: "flex:1;min-width:200px" }, "請到信箱點確認信裡的「確認並開始監控」，確認後約 30 分鐘內完成第一次查價。"),
-        h("button", { class: "btn", onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await api(`/api/modules/${m.id}/resend`, { method: "POST", id: m.id }); toast("確認信已重新寄出。"); } catch (er) { toast(er.message, true); } b.disabled = false; } }, "重寄確認信")) : null,
-      !rs.some((r) => r.low != null) && m.status !== "pending" ? h("div", { class: "muted", style: "margin-top:10px;font-size:12.5px;text-transform:none" }, "第一次查價進行中，查完會自動出現價格。") : null,
-      tiles, cslot);
-    return card;
-  });
-  document.getElementById("sum").textContent = `${mods.length} 個監控・${routes.length} 條航線・下次查價 ${nextRun()}`;
-  $app.replaceChildren(h("div", { class: "sec" }, "總覽　點任一張小卡看細項，再點一次收起"), ...cards );
-
+  const mods = DATA.modules, sum = document.getElementById("sum");
+  // every route is one small card; a route belongs to the monitor that created it
+  const items = mods.flatMap((m) => m.keys.map((k) => DATA.routes[k]).filter(Boolean).map((r) => ({ r, m })));
+  if (!DATA.modules.length) return $app.replaceChildren(h("div", { class: "empty rise", style: "margin-top:24px" }, h("b", {}, "還沒有航線"), "按右上角「新增航線」，選目的地、填 Email，就會每天自動查價，出現便宜機票時通知你。", (document.getElementById("sum").textContent = "", ""), h("div", { style: "margin-top:14px" }, h("button", { class: "btn", style: "display:inline-block", onclick: claimDialog }, "之前建立過？用 EMAIL 找回"))));
+  const priced = items.filter((x) => x.r.low != null).sort((a, b) => a.r.low - b.r.low), waiting = items.filter((x) => x.r.low == null), best = priced[0]?.r;
+  const slot = h("div", {}), grid = h("div", { class: "g-row" });
+  const del = (m, label) => h("button", { class: "btn danger", onclick: async (e) => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "再按一次確認刪除"; setTimeout(() => { delete b.dataset.sure; b.textContent = label; }, 4000); return; } try { await api(`/api/modules/${m.id}`, { method: "DELETE", id: m.id }); store.remove(m.id); toast("已刪除。"); await refresh(); } catch (err) { toast(err.message, true); } } }, label);
+  const open = ({ r, m }) => {
+    const n = m.keys.length;
+    const bar = h("div", { class: "card", style: "margin-top:16px" }, h("div", { class: "head" }, h("span", { class: "name" }, `${r.place}　${routeText(r.spec)}　${daysText(r.spec)}`), h("span", { class: "sp" }),
+      h("button", { class: "btn", onclick: () => openPanel({ id: m.id }) }, "編輯設定"), h("span", { style: "width:8px" }), del(m, n > 1 ? `刪除（連同同組 ${n} 條）` : "刪除")), h("div", {}));
+    slot.replaceChildren(bar); showDetail(bar.lastChild, r, m.id, { bare: true }); bar.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
+  for (const x of priced) grid.append(routeTile(x.r, x.r === best, (r) => (r ? open(x) : slot.replaceChildren())));
+  for (const x of waiting) { const t = routeTile(x.r, false, () => {});
+    t.append(h("div", { class: "g-sub dark", style: "border-radius:0 0 14px 14px;margin-top:2px" }, x.m.status === "pending"
+      ? [h("div", { class: "g-k" }, "請到信箱點確認信"), h("div", { style: "display:flex;gap:6px;margin-top:6px" }, h("button", { class: "btn", style: "flex:1", onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await api(`/api/modules/${x.m.id}/resend`, { method: "POST", id: x.m.id }); toast("確認信已重新寄出。"); } catch (er) { toast(er.message, true); } b.disabled = false; } }, "重寄"), del(x.m, "刪除"))]
+      : [h("div", { class: "g-k" }, "第一次查價進行中"), h("div", { style: "display:flex;gap:6px;margin-top:6px" }, h("button", { class: "btn", style: "flex:1", onclick: () => openPanel({ id: x.m.id }) }, "編輯"), del(x.m, "刪除"))]));
+    t.querySelector(".g-tile").style.borderRadius = "14px 14px 0 0"; grid.append(t); }
+  grid.append(h("button", { class: "g-add", onclick: () => openPanel({}) }, h("b", {}, "＋"), "新增航線"));
+  sum.textContent = `${items.length} 條航線・下次查價 ${nextRun()}`;
+  $app.replaceChildren(h("div", { class: "sec" }, "總覽　點小卡看細項，再點一次收起"), grid, slot);
 }
 
 // ---------- create / edit panel ----------
@@ -331,11 +326,11 @@ async function openPanel({ id } = {}) {
   const save = h("button", { class: "btn pri", onclick: async () => { save.disabled = true; try {
     if (edit) { await api(`/api/modules/${id}`, { method: "PUT", id, body: read() }); closePanel(); toast("已儲存。"); }
     else { const r = await api("/api/modules", { method: "POST", body: read() }); store.add(r.id, r.token); closePanel(); toast(r.mailed ? "已建立。請到信箱點確認信，確認後開始監控。" : "已建立，但確認信寄送失敗。請稍後按「重寄確認信」。", !r.mailed); }
-    await refresh(); } catch (e) { fail(e); } finally { save.disabled = false; } } }, edit ? "儲存設定" : "建立監控");
+    await refresh(); } catch (e) { fail(e); } finally { save.disabled = false; } } }, edit ? "儲存設定" : "開始監控");
   let sure = false;
   $panel.replaceChildren(
     
-    h("div", { class: "ph" }, h("b", {}, edit ? "編輯設定" : "新增監控"), h("button", { class: "btn ico", onclick: closePanel, "aria-label": "關閉" }, "✕")),
+    h("div", { class: "ph" }, h("b", {}, edit ? "編輯設定" : "新增航線"), h("button", { class: "btn ico", onclick: closePanel, "aria-label": "關閉" }, "✕")),
     h("div", { class: "pb" },
       h("div", { class: "fld" }, h("label", {}, "想去哪裡"), picked, h("div", { class: "grid2" }, h("div", { style: "position:relative" }, dests, menu), country), cityBox,
         h("div", { class: "tags" }, h("span", { class: "muted", style: "font-size:12px;align-self:center" }, "快速帶入"), Object.entries(mt.templates).map(([t, l]) => h("span", { class: "chip", onclick: () => { sel = [...l]; drawPicked(); drawCities(); count(); } }, t))),
