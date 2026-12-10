@@ -22,8 +22,8 @@ function countUp(el, to, fmt = money) { if (still) return (el.textContent = fmt(
 
 function spark(c, cls = "spark") {
   const W = 600, H = 64, pts = c.filter((_, i) => i % 3 === 0), lo = Math.min(...pts.map((x) => x.p)), hi = Math.max(...pts.map((x) => x.p)), X = (i) => (i / (pts.length - 1)) * W, Y = (p) => 6 + (1 - (p - lo) / (hi - lo)) * (H - 12);
-  const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, class: cls, preserveAspectRatio: "none" });
-  svg.append(s("polyline", { points: pts.map((x, i) => `${X(i).toFixed(1)},${Y(x.p).toFixed(1)}`).join(" "), fill: "none", stroke: "#0071e3", "stroke-width": 1.5, "vector-effect": "non-scaling-stroke", pathLength: 1, class: "draw" }));
+  const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, class: cls + " reveal", preserveAspectRatio: "none" });
+  svg.append(s("polyline", { points: pts.map((x, i) => `${X(i).toFixed(1)},${Y(x.p).toFixed(1)}`).join(" "), fill: "none", stroke: "#0071e3", "stroke-width": 1.5, "vector-effect": "non-scaling-stroke" }));
   const i = pts.findIndex((x) => x.p === lo);
   svg.append(s("line", { x1: X(i), x2: X(i), y1: Y(lo), y2: Y(lo), stroke: "#1a9c48", "stroke-width": 7, "stroke-linecap": "round", "vector-effect": "non-scaling-stroke" }));
   return svg;

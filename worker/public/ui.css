@@ -38,10 +38,10 @@ main{padding:12px 24px 48px}
 .card.sel{border-color:var(--primary);box-shadow:0 0 0 3px rgba(0,113,227,.15)}
 .card .head{display:flex;align-items:center;gap:8px;min-height:30px;flex-wrap:wrap}
 .card .name{font-size:15px;font-weight:700;text-transform:none}
-.card .body{display:grid;grid-template-columns:260px 1fr;gap:16px;align-items:center;margin-top:8px;cursor:pointer}
+.card .body{display:grid;grid-template-columns:320px 1fr;gap:16px;align-items:center;margin-top:8px;cursor:pointer}
 .low .k{color:var(--text-muted);font-size:12px}
 .low .v{font-size:26px;font-weight:700;line-height:1.2}
-.low .d{font-size:13px;margin-top:2px}
+.low .d{font-size:13px;margin-top:2px;white-space:nowrap}
 .pos{color:var(--pos)}.neg{color:var(--neg)}
 .spark{width:100%;height:64px;display:block;overflow:visible}
 .spark.sm{height:24px}
@@ -127,3 +127,6 @@ td.price{font-weight:700;font-size:13px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}
 
 tbody tr.sel td{background:rgba(0,113,227,.06)}
+
+.reveal{clip-path:inset(-8px 100% -8px 0);animation:reveal 1s cubic-bezier(.4,0,.2,1) forwards}
+@keyframes reveal{to{clip-path:inset(-8px -8px -8px 0)}}
