@@ -63,6 +63,25 @@ def flight_info(fl) -> dict:
     }
 
 
+def insights(payload) -> dict | None:
+    """Google's price insights for this exact trip: ~60 days of daily lowest prices and the typical range.
+
+    The last history point is today's price, so it is left out of the baseline.
+    """
+    try:
+        box = payload[5]
+        hist = [x[1] for x in box[10][0] if x and x[1]][:-1]
+        g = {"lo": box[4][1], "hi": box[5][1]}
+        if len(hist) >= 2:
+            m = sum(hist) / len(hist)
+            last30 = hist[-30:]
+            g.update(n=len(hist), m=round(m, 1), sd=round((sum((p - m) ** 2 for p in hist) / (len(hist) - 1)) ** 0.5, 1),
+                     n30=len(last30), mn30=min(last30))
+        return g
+    except Exception:  # noqa: BLE001 — the block is optional and its shape is not documented
+        return None
+
+
 def fetch_one(q: dict, dep: str, detail: bool = False) -> dict:
     if q.get("split") and q.get("days"):
         ret = (dt.date.fromisoformat(dep) + dt.timedelta(days=int(q["days"]))).isoformat()
@@ -72,6 +91,7 @@ def fetch_one(q: dict, dep: str, detail: bool = False) -> dict:
         back = fetch_one({**q, "split": 0, "days": 0, "o": q["d"], "d": q.get("r") or q["o"], "time": "any"}, ret, False)
         if back["s"] != "ok":
             return {"s": back["s"]}
+        out.pop("g", None)           # insights describe one ticket, not the sum of two
         return {**out, "p": out["p"] + back["p"]}
     try:
         f, dates = build(q, dep)
@@ -88,6 +108,9 @@ def fetch_one(q: dict, dep: str, detail: bool = False) -> dict:
         return {"s": "none"}
     best = min(flights, key=lambda x: x.price)
     out = {"s": "ok", "p": round(best.price)}
+    g = insights(payload)
+    if g:
+        out["g"] = g
     if detail:
         out["f"] = flight_info(best)
         out["url"] = url

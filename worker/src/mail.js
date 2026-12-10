@@ -1,6 +1,6 @@
 import { connect } from "cloudflare:sockets";
 import { esc } from "./util.js";
-import { countryOf } from "./airports.js";
+import { placeOf } from "./airports.js";
 
 const b64 = (s) => { const b = new TextEncoder().encode(s); let o = ""; for (const x of b) o += String.fromCharCode(x); return btoa(o); };
 const word = (s) => `=?UTF-8?B?${b64(s)}?=`;
@@ -56,7 +56,7 @@ export async function sendMail(env, { to, cc = [], bcc = [], subject, html, from
 }
 
 export const FIELDS = {
-  country: "國家", route: "航線", dates: "日期", days: "天數", price: "價格", change: "降幅", rule: "觸發規則",
+  country: "目的地", route: "航線", dates: "日期", days: "天數", price: "價格", change: "降幅", rule: "觸發規則",
   year_low: "全年最低", year_avg: "全年平均", percentile: "全年排名", airline: "航空公司", stops: "轉機",
   depart_time: "去程時間", duration: "飛行時間", source: "來源", links: "訂票連結",
 };
@@ -79,7 +79,7 @@ export function cells(it) {
   const drop = it.prev && it.prev > it.price ? `▼ ${money(it.prev - it.price)}（${(((it.prev - it.price) / it.prev) * 100).toFixed(1)}%）` : "—";
   const url = /^https:\/\/www\.google\.com\/travel\/flights\?/.test(it.url || "") ? it.url : null;
   return {
-    country: esc(countryOf(s.d)), route: esc(route), dates: esc(dates), days: s.days ? `${s.days} 天` : "單程",
+    country: esc(placeOf(s.d)), route: esc(route), dates: esc(dates), days: s.days ? `${s.days} 天` : "單程",
     price: `<b>${money(it.price)}</b>`, change: esc(drop), rule: esc((it.rules || []).map((r) => RULE[r] || r).join("、") || "—"),
     year_low: money(it.year_low), year_avg: money(it.year_avg), percentile: it.pct == null ? "—" : `前 ${Math.max(1, Math.round(it.pct))}%`,
     airline: esc([f.airline, (f.flights || []).join(" / ")].filter(Boolean).join(" ") || "—"),
@@ -87,7 +87,7 @@ export function cells(it) {
     depart_time: f.dep ? esc(`${f.dep.slice(11, 16)} 起飛，${(f.arr || "").slice(11, 16)} 抵達`) : "—",
     duration: f.duration ? `${Math.floor(f.duration / 60)} 小時 ${f.duration % 60} 分` : "—",
     source: s.split ? "Google Flights（去回程兩張單程票相加）" : "Google Flights",
-    links: url ? `<a href="${esc(url)}" style="color:#2563eb">在 Google Flights 查看</a>` : "—",
+    links: url ? `<a href="${esc(url)}" style="color:#0071e3">在 Google Flights 查看</a>` : "—",
   };
 }
 
@@ -95,12 +95,12 @@ const SORTS = {
   price: (a, b) => a.price - b.price,
   change: (a, b) => ((b.prev || b.price) - b.price) / (b.prev || 1) - ((a.prev || a.price) - a.price) / (a.prev || 1),
   date: (a, b) => a.dep.localeCompare(b.dep),
-  country: (a, b) => countryOf(a.spec.d).localeCompare(countryOf(b.spec.d), "zh-Hant") || a.price - b.price,
+  country: (a, b) => placeOf(a.spec.d).localeCompare(placeOf(b.spec.d), "zh-Hant") || a.price - b.price,
 };
 
 export function subjectOf(mail, items, name, type, day) {
   const top = [...items].sort(SORTS.price)[0];
-  const vars = { count: items.length, top_country: top ? countryOf(top.spec.d) : "", top_price: top ? money(top.price) : "", module: name, date: md(day), type };
+  const vars = { count: items.length, top_country: top ? placeOf(top.spec.d) : "", top_price: top ? money(top.price) : "", module: name, date: md(day), type };
   return clean((mail.subject || DEFAULT_MAIL.subject).replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m)));
 }
 

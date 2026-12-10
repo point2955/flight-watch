@@ -1,8 +1,8 @@
-import { COUNTRIES, TEMPLATES, resolveDests, countryOf } from "./airports.js";
+import { PLACES, TEMPLATES, resolveDests, placeOf } from "./airports.js";
 import { DEFAULT_MAIL, FIELDS, SAMPLE_ITEMS, renderMail, sendMail, subjectOf } from "./mail.js";
 import { allow, esc, fail, hmac, json, nowIso, randHex, safeEq, sha256, taipeiDay } from "./util.js";
 
-const LIMITS = { keys: 24, dests: 6, days: 3, origins: 3, emails: 5, perEmail: 5, createPerHour: 5, confirmPerDay: 5, testPerDay: 3 };
+const LIMITS = { keys: 24, mine: 20, claimPerDay: 3, dests: 6, days: 3, origins: 3, emails: 5, perEmail: 5, createPerHour: 5, confirmPerDay: 5, testPerDay: 3 };
 const EMAIL = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[A-Za-z]{2,}$/;
 const DEFAULT_RULES = { z: 2, pct: 20, renotify: 3 };
 const str = (v, max) => String(v ?? "").replace(/[\r\n\t]+/g, " ").trim().slice(0, max);
@@ -97,7 +97,7 @@ async function sendConfirms(env, origin, mod, token) {
     ]);
     const manage = token && email === mod.emails.to[0] ? `<p>管理連結（請保存，換裝置時用它來修改或刪除這個監控）：<br><a href="${origin}/#m=${mod.id}.${token}">${origin}/#m=${mod.id}.${token.slice(0, 6)}…</a></p>` : "";
     const html = renderMail({ mail: mod.mail, name: mod.name, items: [], type: "請確認 Email",
-      intro: `有人用這個 Email 在機票監控建立了監控「${esc(mod.name)}」。確認後才會開始查價並寄送降價通知。<p><a href="${origin}/confirm?t=${t}" style="display:inline-block;background:#2563eb;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">確認並開始監控</a></p>${manage}`,
+      intro: `有人用這個 Email 在機票監控建立了監控「${esc(mod.name)}」。確認後才會開始查價並寄送降價通知。<p><a href="${origin}/confirm?t=${t}" style="display:inline-block;background:#0071e3;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">確認並開始監控</a></p>${manage}`,
       footer: "如果不是你本人建立的，直接忽略這封信即可，不會再收到通知。" });
     await sendMail(env, { to: [email], subject: `請確認 Email：機票監控「${mod.name}」`, html, fromName: mod.mail.sender_name });
     sent++;
@@ -106,11 +106,17 @@ async function sendConfirms(env, origin, mod, token) {
 }
 
 const publicView = (m) => ({ id: m.id, name: m.name, config: JSON.parse(m.config), is_public: m.is_public, status: m.status, created_at: m.created_at });
+async function tokenOk(db, m, tok) {
+  if (!tok) return false;
+  const hsh = await sha256(tok);
+  if (safeEq(hsh, m.token_hash)) return true;
+  return !!(await db.prepare("SELECT 1 FROM tokens WHERE token_hash = ?1 AND module_id = ?2").bind(hsh, m.id).first());
+}
 async function authed(request, env, id) {
   const m = await env.DB.prepare("SELECT * FROM modules WHERE id = ?1").bind(id).first();
   if (!m) return { m: null, ok: false };
   const tok = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
-  return { m, ok: !!tok && safeEq(await sha256(tok), m.token_hash) };
+  return { m, ok: await tokenOk(env.DB, m, tok) };
 }
 
 async function api(request, env, url) {
@@ -119,7 +125,7 @@ async function api(request, env, url) {
   const ip = request.headers.get("cf-connecting-ip") || "local";
 
   if (p === "/api/health") return json({ ok: true });
-  if (p === "/api/meta") return json({ countries: COUNTRIES, templates: TEMPLATES, fields: FIELDS, default_mail: DEFAULT_MAIL, limits: LIMITS });
+  if (p === "/api/meta") return json({ places: PLACES, templates: TEMPLATES, fields: FIELDS, default_mail: DEFAULT_MAIL, limits: LIMITS });
 
   if (p === "/api/preview" && method === "POST") {
     let n; try { n = normalise({ name: body.name || "範例模組", emails: { to: ["a@example.com"] }, config: { dests: ["CMB"] }, mail: body.mail }); } catch (e) { return fail(400, e.error); }
@@ -127,28 +133,55 @@ async function api(request, env, url) {
       html: renderMail({ mail: n.mail, name: n.name, items: SAMPLE_ITEMS, type: "降價通知（範例）", intro: `找到 ${SAMPLE_ITEMS.length} 筆降價機票。`, footer: "這是預覽，內容為範例資料。" }) });
   }
 
-  if (p === "/api/overview") {
-    const day = taipeiDay();
+  if (p === "/api/mine" && method === "POST") {
+    const day = taipeiDay(), ids = [];
+    for (const x of (Array.isArray(body.mods) ? body.mods : []).slice(0, LIMITS.mine)) {
+      if (!/^[0-9a-f]{16}$/.test(String(x?.id))) continue;
+      const m = await db.prepare("SELECT id, token_hash FROM modules WHERE id = ?1").bind(x.id).first();
+      if (m && (await tokenOk(db, m, String(x.token || "")))) ids.push(m.id);
+    }
+    const gone = (Array.isArray(body.mods) ? body.mods : []).map((x) => x?.id).filter((id) => !ids.includes(id));
+    if (!ids.length) return json({ modules: [], routes: [], gone });
+    const j = JSON.stringify(ids);
     const [mods, routes] = await db.batch([
-      db.prepare("SELECT m.id, m.name, mq.key FROM modules m JOIN module_queries mq ON mq.module_id = m.id WHERE m.status = 'active' ORDER BY m.created_at DESC LIMIT 2000"),
-      db.prepare(`SELECT q.key, q.spec, q.split, t.low, t.avg, t.n, t.spark,
-          (SELECT dep FROM latest WHERE key = q.key AND state = 'ok' AND dep > ?1 ORDER BY price, dep LIMIT 1) AS low_dep
+      db.prepare("SELECT m.id, m.name, m.status, mq.key FROM modules m JOIN module_queries mq ON mq.module_id = m.id WHERE m.id IN (SELECT value FROM json_each(?1)) ORDER BY m.created_at DESC").bind(j),
+      db.prepare(`SELECT q.key, q.spec, q.split, t.low, t.high, t.avg, t.n, t.spark, b.dep AS low_dep, b.typ_lo, b.typ_hi
         FROM queries q LEFT JOIN (
-          SELECT key, MIN(price) AS low, AVG(price) AS avg, COUNT(*) AS n, json_group_array(price) AS spark
-          FROM (SELECT key, dep, price FROM latest WHERE state = 'ok' AND dep > ?1 ORDER BY key, dep) GROUP BY key
+          SELECT key, MIN(price) AS low, MAX(price) AS high, AVG(price) AS avg, COUNT(*) AS n, json_group_array(price) AS spark
+          FROM (SELECT key, dep, price FROM latest WHERE state = 'ok' AND dep > ?2 ORDER BY key, dep) GROUP BY key
         ) t ON t.key = q.key
-        WHERE q.key IN (SELECT mq.key FROM module_queries mq JOIN modules m ON m.id = mq.module_id WHERE m.status = 'active')`).bind(day),
+        LEFT JOIN latest b ON b.key = q.key AND b.dep = (SELECT dep FROM latest WHERE key = q.key AND state = 'ok' AND dep > ?2 ORDER BY price, dep LIMIT 1)
+        WHERE q.key IN (SELECT key FROM module_queries WHERE module_id IN (SELECT value FROM json_each(?1)))`).bind(j, day),
     ]);
     const ms = {};
-    for (const r of mods.results) (ms[r.id] ||= { id: r.id, name: r.name, keys: [] }).keys.push(r.key);
-    return json({ modules: Object.values(ms), routes: routes.results.map((r) => { const spec = JSON.parse(r.spec); return { ...r, spec, country: countryOf(spec.d) }; }) });
+    for (const r of mods.results) (ms[r.id] ||= { id: r.id, name: r.name, status: r.status, keys: [] }).keys.push(r.key);
+    return json({ gone, modules: Object.values(ms), routes: routes.results.map((r) => { const spec = JSON.parse(r.spec); return { ...r, spec, place: placeOf(spec.d) }; }) });
   }
 
-  if (p === "/api/board") {
-    const day = taipeiDay();
-    const r = await db.prepare(`SELECT m.id, m.name, m.config, (SELECT MIN(l.price) FROM module_queries mq JOIN latest l ON l.key = mq.key WHERE mq.module_id = m.id AND l.state = 'ok' AND l.dep > ?1) AS low
-      FROM modules m WHERE m.is_public = 1 AND m.status = 'active' ORDER BY m.created_at DESC LIMIT 100`).bind(day).all();
-    return json({ modules: r.results.map((m) => { const c = JSON.parse(m.config); return { id: m.id, name: m.name, dests: c.dests, origins: c.origins, days: c.days, low: m.low }; }) });
+  if (p === "/api/claim" && method === "POST") {
+    const email = String(body.email || "").trim().toLowerCase();
+    if (!EMAIL.test(email)) return fail(400, "Email 格式不正確");
+    if (!(await allow(db, `claim:${email}:${taipeiDay()}`, LIMITS.claimPerDay)) || !(await allow(db, `claimip:${await sha256(ip)}:${nowIso().slice(0, 13)}`, 10))) return fail(429, "次數太頻繁，請明天再試");
+    const has = await db.prepare("SELECT 1 FROM confirms WHERE email = ?1 AND confirmed_at IS NOT NULL LIMIT 1").bind(email).first();
+    if (has) {   // the reply is the same either way, so nobody can probe which addresses are in use
+      const t = randHex(24);
+      await db.prepare("INSERT INTO claims (token_hash, email, expires) VALUES (?1, ?2, ?3)").bind(await sha256(t), email, new Date(Date.now() + 30 * 60e3).toISOString()).run();
+      const html = renderMail({ mail: {}, name: "找回我的監控", items: [], type: "機票監控",
+        intro: `按下面的按鈕，就能在這個裝置管理你用這個 Email 建立的監控。連結 30 分鐘內有效，只能用一次。<p><a href="${origin}/#c=${t}" style="display:inline-block;background:#0071e3;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none">開啟我的監控</a></p>`,
+        footer: "如果不是你本人操作，直接忽略這封信即可。" });
+      try { await sendMail(env, { to: [email], subject: "機票監控：開啟我的監控", html }); } catch (e) { return fail(502, "寄信失敗，請稍後再試"); }
+    }
+    return json({ ok: true });
+  }
+  if (p === "/api/claim/use" && method === "POST") {
+    const h = await sha256(String(body.t || ""));
+    const c = await db.prepare("SELECT email, expires FROM claims WHERE token_hash = ?1").bind(h).first();
+    await db.prepare("DELETE FROM claims WHERE token_hash = ?1 OR expires < ?2").bind(h, nowIso()).run();
+    if (!c || c.expires < nowIso()) return fail(404, "連結無效或已過期，請重新申請");
+    const mods = await db.prepare("SELECT DISTINCT module_id FROM confirms WHERE email = ?1 AND confirmed_at IS NOT NULL LIMIT 20").bind(c.email).all();
+    const out = [];
+    for (const r of mods.results) { const t = randHex(32); await db.prepare("INSERT INTO tokens (token_hash, module_id, created_at) VALUES (?1, ?2, ?3)").bind(await sha256(t), r.module_id, nowIso()).run(); out.push({ id: r.module_id, token: t }); }
+    return json({ mods: out });
   }
 
   if (p === "/api/modules" && method === "POST") {
@@ -172,7 +205,7 @@ async function api(request, env, url) {
     if (!a.m) return fail(404, "找不到這個監控");
     const mod = a.m;
     if (sub === "/data" && method === "GET") {
-      if (!a.ok && !(mod.is_public && mod.status === "active")) return fail(403, "沒有權限");
+      if (!a.ok) return fail(403, "沒有權限");
       const day = taipeiDay(), key = url.searchParams.get("key");
       if (key) {
         const own = await db.prepare("SELECT 1 FROM module_queries WHERE module_id = ?1 AND key = ?2").bind(id, key).first();
@@ -186,7 +219,7 @@ async function api(request, env, url) {
         FROM module_queries mq JOIN queries q ON q.key = mq.key LEFT JOIN latest l ON l.key = q.key AND l.state = 'ok' AND l.dep > ?2
         WHERE mq.module_id = ?1 GROUP BY q.key`).bind(id, day).all();
       const al = a.ok ? await db.prepare("SELECT key, dep, price, rules, sent_at FROM alerts WHERE module_id = ?1 ORDER BY id DESC LIMIT 30").bind(id).all() : { results: [] };
-      return json({ module: publicView(mod), keys: keys.results.map((k) => ({ ...k, spec: JSON.parse(k.spec), country: countryOf(JSON.parse(k.spec).d) })), alerts: al.results });
+      return json({ module: publicView(mod), keys: keys.results.map((k) => ({ ...k, spec: JSON.parse(k.spec), place: placeOf(JSON.parse(k.spec).d) })), alerts: al.results });
     }
     if (!a.ok) return fail(403, "沒有權限，請用管理連結開啟");
     if (sub === "" && method === "GET") {
@@ -204,7 +237,7 @@ async function api(request, env, url) {
       return json({ ok: true, keys: n.keys.length });
     }
     if (sub === "" && method === "DELETE") {
-      await db.batch(["modules WHERE id", "module_queries WHERE module_id", "confirms WHERE module_id", "alerts WHERE module_id"].map((t) => db.prepare(`DELETE FROM ${t} = ?1`).bind(id)));
+      await db.batch(["modules WHERE id", "module_queries WHERE module_id", "confirms WHERE module_id", "alerts WHERE module_id", "tokens WHERE module_id"].map((t) => db.prepare(`DELETE FROM ${t} = ?1`).bind(id)));
       return json({ ok: true });
     }
     if (sub === "/resend" && method === "POST") {
@@ -247,7 +280,7 @@ async function api(request, env, url) {
     const id = String(body.id || ""), act = body.a === "delete" ? "delete" : "pause";
     if (!/^[0-9a-f]{16}$/.test(id) || !safeEq(await hmac(env.RUNNER_SECRET, `${id}:${act}`), String(body.s || ""))) return fail(403, "連結無效");
     if (act === "pause") await db.prepare("UPDATE modules SET status = 'paused' WHERE id = ?1 AND status = 'active'").bind(id).run();
-    else await db.batch(["modules WHERE id", "module_queries WHERE module_id", "confirms WHERE module_id", "alerts WHERE module_id"].map((t) => db.prepare(`DELETE FROM ${t} = ?1`).bind(id)));
+    else await db.batch(["modules WHERE id", "module_queries WHERE module_id", "confirms WHERE module_id", "alerts WHERE module_id", "tokens WHERE module_id"].map((t) => db.prepare(`DELETE FROM ${t} = ?1`).bind(id)));
     return json({ ok: true });
   }
   return fail(404, "not found");
@@ -283,12 +316,13 @@ async function runner(request, env, url) {
     return json({ latest: latest.results, s60: s60.results, s30: s30.results, alerts: al.results });
   }
   if (p === "/runner/prices") {
-    const rows = Object.entries(b.results || {}).map(([d, v]) => ({ d, s: v.s, p: v.p ?? null, x: (b.susp || []).includes(d) ? 1 : 0 }));
+    const rows = Object.entries(b.results || {}).map(([d, v]) => ({ d, s: v.s, p: v.p ?? null, x: (b.susp || []).includes(d) ? 1 : 0, lo: v.g?.lo ?? null, hi: v.g?.hi ?? null }));
     const j = JSON.stringify(rows), back = new Date(Date.parse(b.day) - 90 * 864e5).toISOString().slice(0, 10);
     const st = [
       db.prepare("INSERT OR REPLACE INTO prices (key, dep, obs_day, slot, price) SELECT ?1, j.value->>'d', ?2, ?3, j.value->>'p' FROM json_each(?4) j WHERE j.value->>'s' = 'ok'").bind(b.key, b.day, b.slot, j),
-      db.prepare(`INSERT INTO latest (key, dep, state, price, seen_day, suspicious) SELECT ?1, j.value->>'d', j.value->>'s', j.value->>'p', ?2, j.value->>'x' FROM json_each(?3) j WHERE true
+      db.prepare(`INSERT INTO latest (key, dep, state, price, seen_day, suspicious, typ_lo, typ_hi) SELECT ?1, j.value->>'d', j.value->>'s', j.value->>'p', ?2, j.value->>'x', j.value->>'lo', j.value->>'hi' FROM json_each(?3) j WHERE true
         ON CONFLICT(key, dep) DO UPDATE SET state = excluded.state, suspicious = excluded.suspicious,
+          typ_lo = COALESCE(excluded.typ_lo, latest.typ_lo), typ_hi = COALESCE(excluded.typ_hi, latest.typ_hi),
           price = CASE WHEN excluded.state = 'ok' THEN excluded.price ELSE latest.price END,
           seen_day = CASE WHEN excluded.state = 'fail' THEN latest.seen_day ELSE excluded.seen_day END`).bind(b.key, b.day, j),
       db.prepare("DELETE FROM prices WHERE key = ?1 AND obs_day < ?2").bind(b.key, back),
@@ -314,7 +348,7 @@ async function runner(request, env, url) {
     const q = async (a) => `${o}/quick?id=${mod.id}&a=${a}&s=${await hmac(env.RUNNER_SECRET, `${mod.id}:${a}`)}`;
     const html = renderMail({ mail, name: mod.name, items, type,
       intro: baseline ? "已開始監控。以下是目前各航線最便宜的出發日，之後出現更低的價格時會再通知你。" : `找到 ${items.length} 筆降價機票。`,
-      footer: `<a href="${o}/?m=${mod.id}" style="color:#2563eb">查看價格走勢</a>　｜　<a href="${await q("pause")}" style="color:#6b7280">暫停這個監控</a>　｜　<a href="${await q("delete")}" style="color:#6b7280">刪除這個監控</a>` });
+      footer: `<a href="${o}/?m=${mod.id}" style="color:#0071e3">查看價格走勢</a>　｜　<a href="${await q("pause")}" style="color:#6b7280">暫停這個監控</a>　｜　<a href="${await q("delete")}" style="color:#6b7280">刪除這個監控</a>` });
     try {
       await sendMail(env, { to: pick(em.to), cc: pick(em.cc), bcc: pick(em.bcc), fromName: mail.sender_name, html,
         subject: baseline ? `【基準報告】${mod.name}：目前最便宜的出發日` : subjectOf(mail, items, mod.name, type, b.day) });

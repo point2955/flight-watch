@@ -109,81 +109,88 @@ function calendar(c) {
   return box;
 }
 async function showDetail(slot, r, modId) {
-  slot.replaceChildren(h("div", { class: "sec" }, `${r.country}　${routeText(r.spec)}　${daysText(r.spec)}`), h("div", { class: "muted", style: "padding:8px 0" }, "LOADING"));
+  slot.replaceChildren(h("div", { class: "sec" }, `${r.place}　${routeText(r.spec)}　${daysText(r.spec)}`), h("div", { class: "muted", style: "padding:8px 0" }, "LOADING"));
   try {
     const d = await api(`/api/modules/${modId}/data?key=${encodeURIComponent(r.key)}`, { id: modId });
     slot.lastChild.remove();
     if (d.curve.length < 2) return slot.append(h("div", { class: "empty" }, h("b", {}, "尚無價格資料"), "下次查價後就會出現全年走勢。"));
-    slot.append(h("div", { class: "viz" }, bigChart(d.curve, d.alerts), calendar(d.curve)), r.split ? h("div", { class: "note" }, "這條航線查不到來回票，價格為去程與回程兩張單程票相加。") : null);
+    const ps = d.curve.map((x) => x.price), lo = Math.min(...ps), hi = Math.max(...ps), avg = ps.reduce((a, b) => a + b, 0) / ps.length, lowDay = d.curve.find((x) => x.price === lo);
+    const stat = (k, v, sub, cls = "") => h("div", { class: "kpi" }, h("div", { class: "k" }, k), h("div", { class: "v " + cls }, v), h("div", { class: "s" }, sub));
+    const level = r.typ_lo && r.typ_hi ? (lo < r.typ_lo ? ["低於一般價位", "pos"] : lo > r.typ_hi ? ["高於一般價位", "neg"] : ["一般價位", ""]) : null;
+    slot.append(h("div", { class: "kpis", style: "margin:4px 0 0" }, stat("最低", money(lo), `${mdw(lowDay.dep)}出發`, "pos"), stat("平均", money(avg), `未來 ${d.curve.length} 個出發日`), stat("最高", money(hi), `${mdw(d.curve.find((x) => x.price === hi).dep)}出發`),
+      level ? stat("GOOGLE 價位判定", level[0], `這趟行程過去的一般價位 ${money(r.typ_lo)}–${money(r.typ_hi)}`, level[1]) : stat("GOOGLE 價位判定", "-", "這條航線沒有提供")),
+      h("div", { class: "viz" }, bigChart(d.curve, d.alerts), calendar(d.curve)), r.split ? h("div", { class: "note" }, "這條航線查不到來回票，價格為去程與回程兩張單程票相加。") : null);
   } catch (e) { slot.lastChild.textContent = e.message; }
 }
 function routeTable(rows, withMod, onPick) {
-  return h("div", { class: "tw" }, h("table", {}, h("thead", {}, h("tr", {}, [withMod ? "#" : null, "國家", "航線", "天數", "目前最低", "最低價出發日", "比全年平均", "全年走勢", withMod ? "監控" : null].filter(Boolean).map((t) => h("th", {}, t)))),
+  return h("div", { class: "tw" }, h("table", {}, h("thead", {}, h("tr", {}, [withMod ? "#" : null, "目的地", "航線", "天數", "目前最低", "最低價出發日", "比全年平均", "全年走勢", withMod ? "監控" : null].filter(Boolean).map((t) => h("th", {}, t)))),
     h("tbody", {}, rows.map((r, i) => h("tr", { class: "pick rise", tabindex: 0, style: `--i:${Math.min(i, 8)}`, onkeydown: (e) => { if (e.key === "Enter") e.currentTarget.click(); }, onclick: (e) => { const tr = e.currentTarget; tr.parentNode.querySelectorAll("tr").forEach((x) => x.classList.toggle("sel", x === tr)); onPick(r); } },
-      withMod ? h("td", {}, i + 1) : null, h("td", {}, r.country), h("td", {}, routeText(r.spec)), h("td", {}, daysText(r.spec)), h("td", { class: "price" }, money(r.low)), h("td", {}, mdw(r.low_dep)), h("td", {}, diffEl(r)),
+      withMod ? h("td", {}, i + 1) : null, h("td", {}, r.place), h("td", {}, routeText(r.spec)), h("td", {}, daysText(r.spec)), h("td", { class: "price" }, money(r.low)), h("td", {}, mdw(r.low_dep)), h("td", {}, diffEl(r)),
       h("td", { style: "width:180px;padding:2px 10px" }, spark(r.prices, "spark sm")), withMod ? h("td", { style: "text-transform:none" }, r.mods.map((m) => m.name).join("、")) : null)))));
 }
 
 // ---------- data ----------
-let DATA = { modules: [], routes: {} }, SCOPE = "all", META;
+let DATA = { modules: [], routes: {} }, META;
 const meta = async () => (META ||= await api("/api/meta"));
 async function load() {
-  const ov = await api("/api/overview");
+  const mine = store.all();
+  const ov = mine.length ? await api("/api/mine", { method: "POST", body: { mods: mine } }) : { modules: [], routes: [] };
   const routes = Object.fromEntries(ov.routes.map((r) => [r.key, { ...r, prices: r.spark ? JSON.parse(r.spark) : [], mods: [] }]));
-  const modules = ov.modules.map((m) => ({ ...m, status: "active", mine: !!store.token(m.id) }));
-  // my own monitors that are not active yet (waiting for e-mail confirmation, or paused) are only visible to me
-  for (const { id } of store.all()) if (!modules.some((m) => m.id === id)) {
-    try { const d = await api(`/api/modules/${id}/data`, { id }); modules.unshift({ id, name: d.module.name, status: d.module.status, mine: true, keys: d.keys.map((k) => k.key) });
-      for (const k of d.keys) routes[k.key] ||= { ...k, prices: [], avg: null, mods: [] }; }
-    catch (e) { if (e.status === 404) store.remove(id); }
-  }
+  const modules = ov.modules.map((m) => ({ ...m, mine: true }));
   for (const m of modules) for (const k of m.keys) routes[k]?.mods.push(m);
   DATA = { modules, routes };
 }
 function nextRun() { const now = new Date(Date.now() + 8 * 3600e3), mins = now.getUTCHours() * 60 + now.getUTCMinutes(); return mins < 547 ? "09:07" : mins < 1267 ? "21:07" : "明天 09:07"; }
 
 function home() {
-  const mods = DATA.modules.filter((m) => SCOPE === "all" || m.mine), keys = new Set(mods.flatMap((m) => m.keys));
+  const mods = DATA.modules, keys = new Set(mods.flatMap((m) => m.keys));
   const routes = Object.values(DATA.routes).filter((r) => keys.has(r.key)), priced = routes.filter((r) => r.low != null).sort((a, b) => a.low - b.low);
-  if (!DATA.modules.length) return $app.replaceChildren(h("div", { class: "empty rise", style: "margin-top:24px" }, h("b", {}, "還沒有任何監控"), "按右上角「新增監控」，填目的地和 Email 就會開始每天自動查價。"));
+  if (!DATA.modules.length) return $app.replaceChildren(h("div", { class: "empty rise", style: "margin-top:24px" }, h("b", {}, "還沒有監控"), "按右上角「新增監控」，選目的地、填 Email，就會每天自動查價，出現便宜機票時通知你。", h("div", { style: "margin-top:14px" }, h("button", { class: "btn", style: "display:inline-block", onclick: claimDialog }, "之前建立過？用 EMAIL 找回"))));
   const tile = (k, val, sub, i) => { const v = h("div", { class: "v" }); typeof val === "number" ? countUp(v, val) : (v.textContent = val); return h("div", { class: "kpi rise", style: `--i:${i}` }, h("div", { class: "k" }, k), v, h("div", { class: "s" }, sub)); };
   const best = priced[0], deep = priced.filter((r) => diffOf(r) != null).sort((a, b) => diffOf(a) - diffOf(b))[0];
   const slot = h("div", {});
   const rank = h("div", { class: "card rise", style: "--i:1" }, h("div", { class: "head" }, h("span", { class: "name" }, "現在最便宜"), h("span", { class: "chip" }, "點任一列看全年走勢與價格日曆")),
-    priced.length ? h("div", { style: "margin-top:8px" }, routeTable(priced, true, (r) => showDetail(slot, r, (r.mods.find((m) => m.mine) || r.mods[0]).id))) : h("div", { class: "empty", style: "margin-top:8px" }, h("b", {}, "尚無價格資料"), "新的監控在確認 Email 後約 30 分鐘內完成第一次查價，查完就會出現在這裡。"), slot);
+    priced.length ? h("div", { style: "margin-top:8px" }, routeTable(priced, true, (r) => showDetail(slot, r, r.mods[0].id))) : h("div", { class: "empty", style: "margin-top:8px" }, h("b", {}, "尚無價格資料"), "新的監控在確認 Email 後約 30 分鐘內完成第一次查價，查完就會出現在這裡。"), slot);
   const cards = mods.map((m, i) => {
     const rs = m.keys.map((k) => DATA.routes[k]).filter(Boolean), pr = rs.filter((r) => r.low != null).sort((a, b) => a.low - b.low), b = pr[0], cslot = h("div", {}), v = h("div", { class: "v" }); countUp(v, b?.low);
     const tbl = routeTable(pr.length ? pr : rs, false, (r) => showDetail(cslot, r, m.id));
     const card = h("div", { class: "card rise", style: `--i:${Math.min(i + 2, 8)}` },
-      h("div", { class: "head" }, h("span", { class: "name" }, m.name), h("span", { class: "chip " + (m.status === "active" ? "ok" : "warn") }, { active: "監控中", paused: "已暫停", pending: "待確認 EMAIL" }[m.status]), m.mine ? h("span", { class: "chip pri" }, "我的") : null,
-        h("span", { class: "chip" }, `${m.keys.length} 條航線`), h("span", { class: "sp" }), h("button", { class: "btn", onclick: () => openPanel(m.mine ? { id: m.id } : { copy: m.id }) }, m.mine ? "編輯設定" : "複製一份")),
+      h("div", { class: "head" }, h("span", { class: "name" }, m.name), h("span", { class: "chip " + (m.status === "active" ? "ok" : "warn") }, { active: "監控中", paused: "已暫停", pending: "待確認 EMAIL" }[m.status]), h("span", { class: "chip" }, `${m.keys.length} 條航線`), h("span", { class: "sp" }), h("button", { class: "btn", onclick: () => openPanel({ id: m.id }) }, "編輯設定")),
       m.status === "pending" ? h("div", { class: "note", style: "display:flex;align-items:center;gap:12px;flex-wrap:wrap" }, h("span", { style: "flex:1;min-width:200px" }, "請到信箱點確認信裡的「確認並開始監控」，確認後約 30 分鐘內完成第一次查價。"),
         h("button", { class: "btn", onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await api(`/api/modules/${m.id}/resend`, { method: "POST", id: m.id }); toast("確認信已重新寄出。"); } catch (er) { toast(er.message, true); } b.disabled = false; } }, "重寄確認信")) : null,
       h("div", { class: "body", tabindex: 0, role: "button", onkeydown: (e) => { if (e.key === "Enter") e.currentTarget.click(); }, onclick: () => { const open = card.classList.toggle("sel"); if (open && !cslot.firstChild && b) { tbl.querySelector("tbody tr")?.classList.add("sel"); showDetail(cslot, b, m.id); } } },
-        h("div", { class: "low" }, h("div", { class: "k" }, "目前最低"), v, h("div", { class: "d" }, b ? [`${b.country}　${routeText(b.spec)}　${md(b.low_dep)} 出發　`, diffEl(b)] : h("span", { class: "muted" }, m.status === "pending" ? "確認 Email 後開始查價" : "第一次查價進行中，約 30 分鐘內完成"))), b ? spark(b.prices) : h("span", {})),
+        h("div", { class: "low" }, h("div", { class: "k" }, "目前最低"), v, h("div", { class: "d" }, b ? [`${b.place}　${routeText(b.spec)}　${md(b.low_dep)} 出發　`, diffEl(b)] : h("span", { class: "muted" }, m.status === "pending" ? "確認 Email 後開始查價" : "第一次查價進行中，約 30 分鐘內完成"))), b ? spark(b.prices) : h("span", {})),
       h("div", { class: "fold-x" }, h("div", {}, h("div", { class: "sec" }, "航線明細"), tbl, cslot)));
     return card;
   });
-  $app.replaceChildren(h("div", { class: "kpis" }, tile("今日最便宜", best ? best.low : "-", best ? `${best.country} ${routeText(best.spec)}・${md(best.low_dep)} 出發` : "尚無價格資料", 0),
-    tile("比平均便宜最多", deep ? `▼ ${Math.abs(diffOf(deep)).toFixed(1)}%` : "-", deep ? `${deep.country} ${routeText(deep.spec)}・${money(deep.low)}` : "尚無價格資料", 1),
+  $app.replaceChildren(h("div", { class: "kpis" }, tile("今日最便宜", best ? best.low : "-", best ? `${best.place} ${routeText(best.spec)}・${md(best.low_dep)} 出發` : "尚無價格資料", 0),
+    tile("比平均便宜最多", deep ? `▼ ${Math.abs(diffOf(deep)).toFixed(1)}%` : "-", deep ? `${deep.place} ${routeText(deep.spec)}・${money(deep.low)}` : "尚無價格資料", 1),
     tile("監控中的航線", `${routes.length} 條`, `${mods.length} 個監控`, 2), tile("下次查價", nextRun(), "每天 09:07、21:07 自動查價", 3)),
-    rank, h("div", { class: "sec" }, "監控清單"), ...(cards.length ? cards : [h("div", { class: "empty" }, h("b", {}, "你還沒有自己的監控"), "按右上角「新增監控」建立一個。")]));
+    rank, h("div", { class: "sec" }, "監控清單"), ...cards);
 }
 
 // ---------- create / edit panel ----------
 function closePanel() { document.body.classList.remove("open"); }
-async function openPanel({ id, copy } = {}) {
+async function openPanel({ id } = {}) {
   const mt = await meta();
   let cur = { name: "", emails: { to: [], cc: [], bcc: [] }, config: {}, mail: mt.default_mail, status: null };
   try {
     if (id) cur = await api(`/api/modules/${id}`, { id });
-    else if (copy) { const d = await api(`/api/modules/${copy}/data`); cur.config = d.module.config; cur.name = d.module.name; }
   } catch (e) { return toast(e.message, true); }
   const c = cur.config, ml = { ...mt.default_mail, ...cur.mail }, edit = !!id;
   const inp = (value, a = {}) => h("input", { class: "in", value: value ?? "", ...a });
   const row = (t, el) => h("div", { class: "row" }, h("span", {}, t), el);
   const counter = h("span", { class: "count" }), errBox = h("div", {});
-  const dests = inp((c.dests || []).join("、"), { placeholder: "國家或機場代碼，例如：斯里蘭卡、TAS", oninput: () => count(), list: "fw-countries" });
+  // destinations: chosen cities shown as chips; type to search, or pick a country and tick its cities
+  const codeOf = {}; for (const list of Object.values(mt.places)) for (const [city, code] of list) codeOf[city] = code;
+  let sel = [...(c.dests || [])];
+  const picked = h("div", { class: "chips", style: "margin-bottom:8px" }), cityBox = h("div", { class: "chips", style: "margin-top:8px" });
+  const dests = inp("", { placeholder: "輸入城市，例如：大阪、福岡、曼谷", list: "fw-cities", onchange: () => addDest(), onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); addDest(); } } });
+  const country = h("select", { class: "in", onchange: () => drawCities() }, h("option", { value: "" }, "依國家挑選城市"), Object.keys(mt.places).map((n) => h("option", { value: n }, n)));
+  function drawPicked() { picked.replaceChildren(...sel.map((d) => h("span", { class: "chip pri", title: "點一下移除", onclick: () => { sel = sel.filter((x) => x !== d); drawPicked(); drawCities(); count(); } }, `${d}${codeOf[d] ? " " + codeOf[d] : ""} ✕`))); picked.style.display = sel.length ? "" : "none"; }
+  function drawCities() { cityBox.replaceChildren(...(mt.places[country.value] || []).map(([city, code]) => h("span", { class: "chip" + (sel.includes(city) ? " pri" : ""), onclick: () => { sel = sel.includes(city) ? sel.filter((x) => x !== city) : [...sel, city]; drawPicked(); drawCities(); count(); } }, `${city} ${code}`))); }
+  function addDest() { for (const v of dests.value.split(/[\s,，、;]+/).filter(Boolean)) { const name = mt.places[v] ? mt.places[v][0][0] : /^[A-Za-z]{3}$/.test(v) ? v.toUpperCase() : v; if (!sel.includes(name)) sel.push(name); } dests.value = ""; drawPicked(); drawCities(); count(); }
+  drawPicked();
   const stdO = ["TPE", "KHH", "TSA", "RMQ"], curO = c.origins || ["TPE"];
   const origins = seg(stdO.map((o) => [o, o]), curO.filter((o) => stdO.includes(o)).length ? curO.filter((o) => stdO.includes(o)) : ["TPE"], true, () => count());
   const jaw = seg([["1", "包含"], ["0", "不含"]], c.open_jaw ? "1" : "0", false, () => count());
@@ -203,7 +210,7 @@ async function openPanel({ id, copy } = {}) {
   const fields = h("div", { class: "chips" }, order.map((f) => h("span", { class: "chip" + (ml.fields.includes(f) ? " pri" : ""), "data-v": f, onclick: (e) => e.currentTarget.classList.toggle("pri") }, mt.fields[f])));
   const split = (v) => v.split(/[\s,，、;]+/).filter(Boolean);
   const read = () => ({ name: name.value.trim(), emails: { to: split(email.value), cc: split(cc.value), bcc: split(bcc.value) },
-    config: { dests: split(dests.value), origins: origins.get(), open_jaw: jaw.get() === "1", days: [...days.get(), ...split(moreDays.value)], time: time.get(), stops: stops.get(), cabin: cabin.get(), weekdays: wd.get().map(Number),
+    config: { dests: [...sel, ...split(dests.value)], origins: origins.get(), open_jaw: jaw.get() === "1", days: [...days.get(), ...split(moreDays.value)], time: time.get(), stops: stops.get(), cabin: cabin.get(), weekdays: wd.get().map(Number),
       adults: adults.value, date_from: from.value, date_to: to.value, target: target.value, cap: cap.value, rules: { z: z.value, pct: pct.value, renotify: ren.value } },
     mail: { sender_name: sender.value, subject: subject.value, sort_by: sort.get(), max_items: maxItems.value, layout: layout.get(), fields: [...fields.querySelectorAll(".pri")].map((x) => x.dataset.v) } });
   function count() { const b = read().config, d = b.dests.length, o = b.origins.length; let n = 0; for (const p of b.days) { const m = String(p).match(/^(\d+)\s*[-–~]\s*(\d+)$/); n += m ? Math.max(0, +m[2] - +m[1] + 1) : 1; }
@@ -217,10 +224,12 @@ async function openPanel({ id, copy } = {}) {
     await refresh(); } catch (e) { fail(e); } finally { save.disabled = false; } } }, edit ? "儲存設定" : "建立監控");
   let sure = false;
   $panel.replaceChildren(
-    h("datalist", { id: "fw-countries" }, Object.keys(mt.countries).map((n) => h("option", { value: n }))),
+    h("datalist", { id: "fw-cities" }, Object.entries(mt.places).flatMap(([cn, list]) => list.map(([city, code]) => h("option", { value: city }, `${cn}　${code}`)))),
     h("div", { class: "ph" }, h("b", {}, edit ? "編輯設定" : "新增監控"), h("button", { class: "btn ico", onclick: closePanel, "aria-label": "關閉" }, "✕")),
     h("div", { class: "pb" },
-      h("div", { class: "fld" }, h("label", {}, "想去哪裡"), dests, h("div", { class: "tags" }, Object.entries(mt.templates).map(([t, l]) => h("span", { class: "chip", onclick: () => { dests.value = l.join("、"); count(); } }, t))), h("div", { class: "hint" }, "可填多個。填國家會查該國的主要機場，要指定機場請填 3 碼代碼。")),
+      h("div", { class: "fld" }, h("label", {}, "想去哪裡"), picked, h("div", { class: "grid2" }, dests, country), cityBox,
+        h("div", { class: "tags" }, h("span", { class: "muted", style: "font-size:12px;align-self:center" }, "快速帶入"), Object.entries(mt.templates).map(([t, l]) => h("span", { class: "chip", onclick: () => { sel = [...l]; drawPicked(); drawCities(); count(); } }, t))),
+        h("div", { class: "hint" }, "可選多個城市。清單沒有的機場，直接輸入 3 碼代碼。")),
       h("div", { class: "fld" }, h("label", {}, "從哪裡出發"), origins, h("div", { style: "display:grid;grid-template-columns:1fr 150px;gap:8px;align-items:center;margin-top:8px" }, h("span", { class: "hint", style: "margin:0" }, "不同機場進出（台北去、高雄回）"), jaw)),
       h("div", { class: "fld" }, h("label", {}, "去幾天"), days, h("div", { class: "hint" }, `最多選 ${mt.limits.days} 種。`)),
       h("div", { class: "fld" }, h("label", {}, "通知寄到"), email, h("div", { class: "hint" }, edit ? "新增的 Email 會收到確認信，點確認後才會收到通知。" : "建立後會寄一封確認信，點確認才開始監控。")),
@@ -251,6 +260,15 @@ function actionPage(title, text, btn, run, done) {
   const b = h("button", { class: "btn pri", onclick: async () => { b.disabled = true; try { const r = await run(); box.replaceChildren(h("h1", {}, done(r)), h("p", {}, ""), h("a", { class: "btn", href: "/" }, "回到機票監控")); } catch (e) { b.disabled = false; toast(e.message, true); } } }, btn);
   box.append(b); $app.replaceChildren(box);
 }
+function claimDialog() {
+  const box = h("div", { class: "modal on", style: "max-width:392px;height:max-content;inset:0" }), shut = () => { box.remove(); bg.remove(); }, bg = h("div", { class: "mask", style: "opacity:1;visibility:visible;z-index:30", onclick: () => shut() });
+  const email = h("input", { class: "in", placeholder: "you@example.com", inputmode: "email" });
+  const go = h("button", { class: "btn pri", onclick: async () => { go.disabled = true; try { await api("/api/claim", { method: "POST", body: { email: email.value } }); shut(); toast("如果這個 Email 建立過監控，連結已寄到信箱。"); } catch (e) { go.disabled = false; toast(e.message, true); } } }, "寄送連結");
+  box.append(h("div", { class: "ph" }, h("b", { style: "font-size:15px" }, "找回監控"), h("button", { class: "btn ico", onclick: shut, "aria-label": "關閉" }, "✕")),
+    h("div", { style: "padding:16px" }, h("div", { class: "hint", style: "text-transform:none;color:var(--text-muted);margin-bottom:10px" }, "監控是記在建立時的瀏覽器裡。換裝置或換瀏覽器時，輸入當初填的 Email，我們會寄一個連結讓你在這裡開啟。"), email,
+      h("div", { style: "display:flex;justify-content:flex-end;gap:8px;margin-top:14px" }, h("button", { class: "btn", onclick: shut }, "取消"), go)));
+  document.body.append(bg, box); email.focus();
+}
 async function refresh() { await load(); home(); }
 async function start() {
   const u = new URL(location.href), q = u.searchParams, hm = location.hash.match(/^#m=([0-9a-f]{16})\.([0-9a-f]{64})$/);
@@ -258,7 +276,9 @@ async function start() {
   if (u.pathname === "/confirm") return actionPage("確認 EMAIL", "按下按鈕後，就會開始監控機票並寄通知到你的信箱。", "確認並開始監控", () => api("/api/confirm", { method: "POST", body: { t: q.get("t") } }), (r) => `已確認，「${r.name || "監控"}」開始監控。`);
   if (u.pathname === "/quick") { const del = q.get("a") === "delete"; return actionPage(del ? "刪除監控" : "暫停監控", del ? "刪除後不會再收到通知，而且無法復原。" : "暫停後不會再收到通知，之後可以在網站恢復。", del ? "確認刪除" : "確認暫停",
     () => api("/api/quick", { method: "POST", body: { id: q.get("id"), a: q.get("a"), s: q.get("s") } }), () => (del ? "監控已刪除。" : "監控已暫停。")); }
-  slide(document.getElementById("scope"), (v) => { SCOPE = v; home(); });
+  const hc = location.hash.match(/^#c=([0-9a-f]{48})$/);
+  if (hc) { history.replaceState({}, "", "/"); try { const r = await api("/api/claim/use", { method: "POST", body: { t: hc[1] } }); for (const m of r.mods) store.add(m.id, m.token); toast(r.mods.length ? `已開啟 ${r.mods.length} 個監控。` : "這個 Email 沒有監控。"); } catch (e) { toast(e.message, true); } }
+  document.getElementById("claim").addEventListener("click", claimDialog);
   document.getElementById("add").addEventListener("click", () => openPanel());
   document.getElementById("mask").addEventListener("click", closePanel);
   addEventListener("keydown", (e) => { if (e.key === "Escape") closePanel(); });

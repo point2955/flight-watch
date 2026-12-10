@@ -55,8 +55,12 @@ def judge_key(today, slot, q, res, subs, st):
             if v["s"] != "ok" or d not in allowed:
                 continue
             a, b = st["s60"].get(d), st["s30"].get(d)
-            hs = {"n60": a["n"] if a else 0, "m60": a["m"] if a else None, "sd60": hist_stats(a["n"], a["m"], a["ss"]) if a else 0,
-                  "n30": b["n"] if b else 0, "min30": b["mn"] if b else None}
+            g = v.get("g") or {}
+            if g.get("n", 0) >= cfg["z_min_samples"]:   # Google's own daily history for this exact trip: usable from day one
+                hs = {"n60": g["n"], "m60": g["m"], "sd60": g["sd"], "n30": g["n30"], "min30": g["mn30"]}
+            else:
+                hs = {"n60": a["n"] if a else 0, "m60": a["m"] if a else None, "sd60": hist_stats(a["n"], a["m"], a["ss"]) if a else 0,
+                      "n30": b["n"] if b else 0, "min30": b["mn"] if b else None}
             last = st["alerts"].get((sub["module"], d))
             rules, status = evaluate(v["p"], hs, p20, med, last, sub.get("target"), sub.get("cap"), cfg)
             if status == "suspicious":
