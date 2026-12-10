@@ -1,0 +1,139 @@
+"""Price scanner. Runs WITHOUT any secrets: reads a plan file, writes a results file.
+
+Usage: python -m runner.scan plan.json results.json [shard_index shard_count]
+Outcome per date: ok (priced) / none (page loaded, no matching flight) / fail (never loaded).
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import logging
+import sys
+import time
+
+from fli.models import Airport, DateSearchFilters, FlightSegment, PassengerInfo
+from fli.models.google_flights.base import MaxStops, SeatType, TimeRestrictions, TripType
+from fli.search._tfs import apply_client_side_filters, build_tfs, fetch_payload, page_url
+from fli.search.client import get_client
+from fli.search.dates import _flights_in
+
+logging.getLogger("fli").setLevel(logging.ERROR)
+
+GAP = 0.3            # seconds between requests
+BREAK_AFTER = 5      # consecutive failures before pausing
+PAUSE = 60           # seconds
+MAX_PAUSES = 3       # then this shard stops and leaves the rest as 'fail'
+RETRY_ROUNDS = 2
+STOPS = {0: MaxStops.NON_STOP, 1: MaxStops.ONE_STOP_OR_FEWER, 2: MaxStops.ANY}
+WINDOWS = {"morning": (6, 12), "afternoon": (12, 18)}
+
+
+def build(q: dict, dep: str):
+    """q: o (origin), d (destination), r (return-to airport), days (0 = one way), time, stops, cabin, adults, children, infants."""
+    tr = None
+    if q.get("time") in WINDOWS:
+        lo, hi = WINDOWS[q["time"]]
+        tr = TimeRestrictions(earliest_departure=lo, latest_departure=hi)
+    segs = [FlightSegment(departure_airport=[[Airport[q["o"]], 0]], arrival_airport=[[Airport[q["d"]], 0]],
+                          travel_date=dep, time_restrictions=tr)]
+    dates = [dep]
+    days = int(q.get("days") or 0)
+    if days:
+        ret = (dt.date.fromisoformat(dep) + dt.timedelta(days=days)).isoformat()
+        segs.append(FlightSegment(departure_airport=[[Airport[q["d"]], 0]],
+                                  arrival_airport=[[Airport[q.get("r") or q["o"]], 0]], travel_date=ret))
+        dates.append(ret)
+    f = DateSearchFilters(
+        trip_type=TripType.ROUND_TRIP if days else TripType.ONE_WAY,
+        passenger_info=PassengerInfo(adults=q.get("adults", 1), children=q.get("children", 0),
+                                     infants_on_lap=q.get("infants", 0)),
+        stops=STOPS[q.get("stops", 1)], seat_type=SeatType[q.get("cabin", "ECONOMY")],
+        flight_segments=segs, from_date=dep, to_date=dep, duration=days or None)
+    return f, dates
+
+
+def flight_info(fl) -> dict:
+    legs = fl.legs or []
+    return {
+        "airline": fl.primary_airline_name or (legs[0].airline.name if legs and legs[0].airline else ""),
+        "flights": [f"{l.airline.name if l.airline else ''}{l.flight_number or ''}" for l in legs],
+        "dep": legs[0].departure_datetime.isoformat() if legs else None,
+        "arr": legs[-1].arrival_datetime.isoformat() if legs else None,
+        "via": [l.arrival_airport.name for l in legs[:-1]],
+        "stops": fl.stops, "duration": fl.duration,
+    }
+
+
+def fetch_one(q: dict, dep: str, detail: bool = False) -> dict:
+    try:
+        f, dates = build(q, dep)
+        url = page_url(build_tfs(f, travel_dates=dates), q.get("currency", "TWD"), None, None)
+        payload = fetch_payload(get_client(), url)
+        if payload is None:
+            return {"s": "fail"}
+        flights = [x for x in apply_client_side_filters(_flights_in(payload), f) if x.price]
+    except KeyError as e:          # unknown airport code: a plan error, not a network one
+        return {"s": "none", "err": f"bad code {e}"}
+    except Exception:              # noqa: BLE001
+        return {"s": "fail"}
+    if not flights:
+        return {"s": "none"}
+    best = min(flights, key=lambda x: x.price)
+    out = {"s": "ok", "p": round(best.price)}
+    if detail:
+        out["f"] = flight_info(best)
+        out["url"] = url
+    return out
+
+
+def scan(queries: list[dict]) -> dict:
+    results = {q["key"]: {} for q in queries}
+    todo = [(q, d) for q in queries for d in q["dates"]]
+    pauses = 0
+    for rnd in range(RETRY_ROUNDS + 1):
+        failed, streak = [], 0
+        for i, (q, d) in enumerate(todo):
+            if pauses >= MAX_PAUSES:
+                failed += todo[i:]
+                break
+            r = fetch_one(q, d, q.get("detail", False))
+            results[q["key"]][d] = r
+            if r["s"] == "fail":
+                failed.append((q, d))
+                streak += 1
+                if streak >= BREAK_AFTER:
+                    pauses += 1
+                    streak = 0
+                    print(f"paused ({pauses}/{MAX_PAUSES})", flush=True)
+                    time.sleep(PAUSE)
+            else:
+                streak = 0
+            time.sleep(GAP)
+        for q, d in failed:
+            results[q["key"]].setdefault(d, {"s": "fail"})
+        print(f"round {rnd}: tried {len(todo)}, failed {len(failed)}", flush=True)
+        todo = failed
+        if not todo or pauses >= MAX_PAUSES:
+            break
+        time.sleep(20)
+    return results
+
+
+def main(argv):
+    plan = json.load(open(argv[1]))
+    queries = plan["queries"]
+    if len(argv) > 4:
+        i, n = int(argv[3]), int(argv[4])
+        queries = [q for k, q in enumerate(queries) if k % n == i]
+    t0 = time.time()
+    results = scan(queries)
+    json.dump({"run": plan.get("run"), "results": results}, open(argv[2], "w"))
+    for key, r in results.items():
+        c = {s: sum(1 for v in r.values() if v["s"] == s) for s in ("ok", "none", "fail")}
+        prices = [v["p"] for v in r.values() if v["s"] == "ok"]
+        print(f"{key}: {c} min={min(prices) if prices else None}")
+    print(f"secs={round(time.time() - t0)}")
+
+
+if __name__ == "__main__":
+    main(sys.argv)
