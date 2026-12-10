@@ -326,7 +326,7 @@ async function runner(request, env, url) {
   }
   if (p === "/runner/prices") {
     const rows = Object.entries(b.results || {}).map(([d, v]) => ({ d, s: v.s, p: v.p ?? null, x: (b.susp || []).includes(d) ? 1 : 0, lo: v.g?.lo ?? null, hi: v.g?.hi ?? null }));
-    const j = JSON.stringify(rows), back = new Date(Date.parse(b.day) - 90 * 864e5).toISOString().slice(0, 10);
+    const j = JSON.stringify(rows), ago = (n) => new Date(Date.parse(b.day) - n * 864e5).toISOString().slice(0, 10);
     const st = [
       db.prepare("INSERT OR REPLACE INTO prices (key, dep, obs_day, slot, price) SELECT ?1, j.value->>'d', ?2, ?3, j.value->>'p' FROM json_each(?4) j WHERE j.value->>'s' = 'ok'").bind(b.key, b.day, b.slot, j),
       db.prepare(`INSERT INTO latest (key, dep, state, price, seen_day, suspicious, typ_lo, typ_hi) SELECT ?1, j.value->>'d', j.value->>'s', j.value->>'p', ?2, j.value->>'x', j.value->>'lo', j.value->>'hi' FROM json_each(?3) j WHERE true
@@ -334,7 +334,8 @@ async function runner(request, env, url) {
           typ_lo = COALESCE(excluded.typ_lo, latest.typ_lo), typ_hi = COALESCE(excluded.typ_hi, latest.typ_hi),
           price = CASE WHEN excluded.state = 'ok' THEN excluded.price ELSE latest.price END,
           seen_day = CASE WHEN excluded.state = 'fail' THEN latest.seen_day ELSE excluded.seen_day END`).bind(b.key, b.day, j),
-      db.prepare("DELETE FROM prices WHERE key = ?1 AND obs_day < ?2").bind(b.key, back),
+      // history is kept for 400 days; after 90 days only the morning price of each day is kept
+      db.prepare("DELETE FROM prices WHERE key = ?1 AND (obs_day < ?2 OR (obs_day < ?3 AND slot = 'pm'))").bind(b.key, ago(400), ago(90)),
       db.prepare("DELETE FROM latest WHERE key = ?1 AND dep <= ?2").bind(b.key, b.day),
     ];
     if (b.split) st.push(db.prepare("UPDATE queries SET split = 1 WHERE key = ?1").bind(b.key));
