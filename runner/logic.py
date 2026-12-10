@@ -5,7 +5,7 @@ No network and no secrets here, so everything is unit-testable.
 from __future__ import annotations
 
 import datetime as dt
-from statistics import mean, median, stdev
+from statistics import median
 
 CFG = {
     "near_days": 45, "mid_days": 180, "window": 300,
@@ -105,22 +105,23 @@ def plan_dates(today, mode, latest, last_seen, alerted=(), missing=(),
     return {"grid": grid, "watch": watch, "rotate": rotate}
 
 
-def evaluate(price, hist, p20, grid_median, last_alert=None, target=None, cap=None, cfg=CFG):
-    """Decide whether a price triggers. hist: [(days_ago, price)], one per day, before this run.
+def evaluate(price, st, p20, grid_median, last_alert=None, target=None, cap=None, cfg=CFG):
+    """Decide whether a price triggers.
 
+    st: history aggregates for this departure date, taken before this run:
+        n60 / m60 / sd60 (one morning price per day, last 60 days), n30 / min30 (all observations, last 30 days).
     Returns (rules, status): status is None (alert candidate), or a reason it is held back.
     """
+    st = st or {}
     if cap and price > cap:
         return [], "over_cap"
     rules = []
-    h = [p for a, p in hist if a <= cfg["z_window"]]
-    if len(h) >= cfg["z_min_samples"]:
-        m = mean(h)
-        sd = max(stdev(h), cfg["sd_floor"] * m)
+    if st.get("n60", 0) >= cfg["z_min_samples"]:
+        m = st["m60"]
+        sd = max(st.get("sd60") or 0, cfg["sd_floor"] * m)
         if price <= m - cfg["z"] * sd and price <= m * (1 - cfg["min_drop"]):
             rules.append("A")
-    h30 = [p for a, p in hist if a <= cfg["low_window"]]
-    if p20 is not None and price <= p20 and len(h30) >= cfg["low_min_samples"] and price < min(h30):
+    if p20 is not None and price <= p20 and st.get("n30", 0) >= cfg["low_min_samples"] and price < st["min30"]:
         rules.append("B")
     if target and price <= target:
         rules.append("C")
@@ -131,6 +132,13 @@ def evaluate(price, hist, p20, grid_median, last_alert=None, target=None, cap=No
     if grid_median and price < cfg["suspicious_ratio"] * grid_median:
         return rules, "suspicious"
     return rules, None
+
+
+def hist_stats(n, m, ss):
+    """Sample standard deviation from count, mean and sum of squares (as SQL returns them)."""
+    if not n or n < 2:
+        return 0.0
+    return max(0.0, (ss - n * m * m) / (n - 1)) ** 0.5
 
 
 def confirmed(first, second, cfg=CFG):

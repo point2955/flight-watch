@@ -41,15 +41,17 @@ def test_plan_watch_and_rotate():
 
 
 def test_rules():
-    hist = [(i, 20000 + (i % 3) * 100) for i in range(1, 10)]
-    assert L.evaluate(18000, hist, 19000, 20000) == (["A", "B"], None)
-    assert L.evaluate(19950, hist, 19000, 20000) == ([], None)          # tiny dip: sd floor + min drop
-    assert L.evaluate(18000, hist[:2], 19000, 20000) == ([], None)      # cold start: no flood
-    assert L.evaluate(18000, hist, 19000, 20000, last_alert=18200) == ([], "renotify")
-    assert L.evaluate(17000, hist, 19000, 20000, last_alert=18200)[1] is None
-    assert L.evaluate(9000, hist, 19000, 20000) == (["A", "B"], "suspicious")
-    assert L.evaluate(21000, [], None, None, target=22000) == (["C"], None)
-    assert L.evaluate(21000, [], None, None, target=22000, cap=20000) == ([], "over_cap")
+    st = {"n60": 9, "m60": 20100, "sd60": 87, "n30": 9, "min30": 20000}
+    assert L.evaluate(18000, st, 19000, 20000) == (["A", "B"], None)
+    assert L.evaluate(19950, st, 19000, 20000) == ([], None)            # tiny dip: sd floor + min drop
+    assert L.evaluate(18000, {"n60": 2, "m60": 20000, "sd60": 0, "n30": 2, "min30": 20000}, 19000, 20000) == ([], None)  # cold start
+    assert L.evaluate(18000, None, 19000, 20000) == ([], None)
+    assert L.evaluate(18000, st, 19000, 20000, last_alert=18200) == ([], "renotify")
+    assert L.evaluate(17000, st, 19000, 20000, last_alert=18200)[1] is None
+    assert L.evaluate(9000, st, 19000, 20000) == (["A", "B"], "suspicious")
+    assert L.evaluate(21000, None, None, None, target=22000) == (["C"], None)
+    assert L.evaluate(21000, None, None, None, target=22000, cap=20000) == ([], "over_cap")
+    assert abs(L.hist_stats(3, 2.0, 14.0) - 1.0) < 1e-9                  # values 1, 2, 3
 
 
 def test_confirm_valid_merge():
@@ -59,3 +61,34 @@ def test_confirm_valid_merge():
     items = [{"key": "k", "date": D(i), "price": 100, "rules": ["B"]} for i in (1, 2, 3, 7)]
     m = L.merge_adjacent(items)
     assert [(x["date"], x["date_to"]) for x in m] == [(D(1), D(3)), (D(7), D(7))]
+
+
+def test_judge_and_notify_pipeline():
+    from runner.judge import judge_key
+    from runner.notify import final_items
+    a = L.allowed_dates(T)
+    g = L.grid_dates(T, a)
+    q = {"key": "TPE-CMB-TPE|7", "o": "TPE", "d": "CMB", "r": "TPE", "days": 7, "dates": [d.isoformat() for d in g]}
+    res = {d.isoformat(): {"s": "ok", "p": 20000 + i * 10} for i, d in enumerate(g)}
+    d1, d2 = g[60], g[61]
+    res[d1.isoformat()]["p"] = res[d2.isoformat()]["p"] = 15000
+    hist = {d: {"n": 9, "m": 20500.0, "ss": 9 * 20500.0 ** 2 + 8 * 100 ** 2} for d in g}
+    st = {"latest": {}, "susp": set(), "alerts": {}, "s60": hist, "s30": {d: {"n": 9, "mn": 20000} for d in g}}
+    sub = {"module": "m1", "baseline": 0, "rules": {"z": 2, "pct": 20, "renotify": 3}}
+    c, b, susp, split, counts = judge_key(T, "am", q, res, [sub], st)
+    assert not split and counts["ok"] == len(g) and len(b) == 3
+    assert {x["dep"] for x in c} == {d1.isoformat(), d2.isoformat()} and c[0]["rules"] == ["A", "B"]
+    # already alerted at a similar price -> silent
+    st2 = {**st, "alerts": {("m1", d1): 15100, ("m1", d2): 15100}}
+    assert judge_key(T, "am", q, res, [sub], st2)[0] == []
+    # too many failures -> stored but not judged
+    bad = {k: ({"s": "fail"} if i % 2 else v) for i, (k, v) in enumerate(res.items())}
+    assert judge_key(T, "am", q, bad, [sub], st)[0] == []
+    # nothing priced at all on a round trip -> switch to two one-way tickets
+    none = {k: {"s": "none"} for k in res}
+    assert judge_key(T, "am", q, none, [sub], st)[3] is True
+    conf = {q["key"]: {d1.isoformat(): {"s": "ok", "p": 15100, "f": {"airline": "X"}}, d2.isoformat(): {"s": "ok", "p": 15100}}}
+    items = final_items(c, conf)["m1"]
+    if (d2 - d1).days == 1:
+        assert len(items) == 1 and items[0]["deps"] == [d1.isoformat(), d2.isoformat()] and items[0]["price"] == 15100
+    assert final_items(c, {q["key"]: {d1.isoformat(): {"s": "ok", "p": 17000}}}) == {}

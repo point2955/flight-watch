@@ -64,6 +64,15 @@ def flight_info(fl) -> dict:
 
 
 def fetch_one(q: dict, dep: str, detail: bool = False) -> dict:
+    if q.get("split") and q.get("days"):
+        ret = (dt.date.fromisoformat(dep) + dt.timedelta(days=int(q["days"]))).isoformat()
+        out = fetch_one({**q, "split": 0, "days": 0}, dep, detail)
+        if out["s"] != "ok":
+            return out
+        back = fetch_one({**q, "split": 0, "days": 0, "o": q["d"], "d": q.get("r") or q["o"], "time": "any"}, ret, False)
+        if back["s"] != "ok":
+            return {"s": back["s"]}
+        return {**out, "p": out["p"] + back["p"]}
     try:
         f, dates = build(q, dep)
         url = page_url(build_tfs(f, travel_dates=dates), q.get("currency", "TWD"), None, None)

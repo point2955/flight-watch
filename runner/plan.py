@@ -1,0 +1,62 @@
+"""Job 'plan' (has the secret, no third-party code): decide which dates each route is scanned for.
+
+Usage: python -m runner.plan <am|pm|auto> plan.json
+"""
+import datetime as dt
+import json
+import math
+import os
+import sys
+from urllib.parse import quote
+
+from runner import api
+from runner.logic import plan_dates
+
+PER_SHARD = 350
+MAX_SHARDS = 20
+
+
+def slot_now(arg):
+    if arg in ("am", "pm"):
+        return arg
+    return "am" if (dt.datetime.utcnow() + dt.timedelta(hours=8)).hour < 15 else "pm"
+
+
+def load_state(key, day, slot):
+    st = api.call("GET", f"/runner/state?key={quote(key, safe='')}&day={day}&slot={slot}")
+    D = dt.date.fromisoformat
+    return {
+        "latest": {D(r["dep"]): r["price"] for r in st["latest"] if r["state"] == "ok" and r["price"] is not None},
+        "last_seen": {D(r["dep"]): D(r["seen_day"]) for r in st["latest"]},
+        "missing": {D(r["dep"]) for r in st["latest"] if r["state"] == "fail"},
+        "susp": {D(r["dep"]) for r in st["latest"] if r["suspicious"]},
+        "s60": {D(r["dep"]): r for r in st["s60"]},
+        "s30": {D(r["dep"]): r for r in st["s30"]},
+        "alerts": {(r["module_id"], D(r["dep"])): r["price"] for r in st["alerts"]},
+    }
+
+
+def main(argv):
+    slot = slot_now(argv[1])
+    info = api.call("GET", "/runner/keys")
+    day = info["day"]
+    today = dt.date.fromisoformat(day)
+    queries, total = [], 0
+    for k in info["keys"]:
+        st = load_state(k["key"], day, slot)
+        p = plan_dates(today, "full" if slot == "am" else "near", st["latest"], st["last_seen"],
+                       alerted={d for (_, d) in st["alerts"]}, missing=st["missing"])
+        dates = [d.isoformat() for d in p["grid"] + p["watch"] + p["rotate"]]
+        queries.append({**k["spec"], "key": k["key"], "dates": dates})
+        total += len(dates) * (2 if k["spec"].get("split") else 1)
+    json.dump({"run": {"day": day, "slot": slot}, "queries": queries}, open(argv[2], "w"))
+    shards = min(MAX_SHARDS, max(1, math.ceil(total / PER_SHARD)))
+    print(f"slot={slot} keys={len(queries)} requests={total} shards={shards}")
+    out = os.environ.get("GITHUB_OUTPUT")
+    if out:
+        with open(out, "a") as f:
+            f.write(f"shards={json.dumps(list(range(shards)))}\ncount={shards}\nslot={slot}\n")
+
+
+if __name__ == "__main__":
+    main(sys.argv)

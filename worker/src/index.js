@@ -1,20 +1,325 @@
-// Flight Watch — skeleton. Full API and pages follow spec.md.
-const SECURITY_HEADERS = {
-  "content-security-policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
-  "x-content-type-options": "nosniff",
-  "referrer-policy": "no-referrer",
-};
+import { COUNTRIES, TEMPLATES, resolveDests, countryOf } from "./airports.js";
+import { DEFAULT_MAIL, FIELDS, SAMPLE_ITEMS, renderMail, sendMail, subjectOf } from "./mail.js";
+import { allow, esc, fail, hmac, json, nowIso, randHex, safeEq, sha256, taipeiDay } from "./util.js";
+
+const LIMITS = { keys: 24, dests: 6, days: 3, origins: 3, emails: 5, perEmail: 5, createPerHour: 5, confirmPerDay: 3, testPerDay: 3 };
+const EMAIL = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[A-Za-z]{2,}$/;
+const DEFAULT_RULES = { z: 2, pct: 20, renotify: 3 };
+const str = (v, max) => String(v ?? "").replace(/[\r\n\t]+/g, " ").trim().slice(0, max);
+const int = (v, lo, hi, d) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
+const emails = (v) => [...new Set((Array.isArray(v) ? v : String(v ?? "").split(/[\s,;]+/)).map((s) => String(s).trim().toLowerCase()).filter(Boolean))];
+
+/** Validate and normalise a module submitted by the browser. Throws {status, error}. */
+function normalise(b) {
+  const bad = (error, extra) => { throw { status: 400, error, ...extra }; };
+  const name = str(b.name, 40);
+  if (!name) bad("請填寫模組名稱");
+  const em = { to: emails(b.emails?.to), cc: emails(b.emails?.cc), bcc: emails(b.emails?.bcc) };
+  if (!em.to.length) bad("請填寫至少一個 Email");
+  for (const k of ["to", "cc", "bcc"]) {
+    if (em[k].length > LIMITS.emails) bad(`每一欄最多 ${LIMITS.emails} 個 Email`);
+    for (const e of em[k]) if (!EMAIL.test(e) || e.length > 100) bad(`Email 格式不正確：${e}`);
+  }
+  const c = b.config || {};
+  const destsRaw = (Array.isArray(c.dests) ? c.dests : String(c.dests ?? "").split(/[\s,，、;]+/)).map((s) => str(s, 20)).filter(Boolean);
+  const { codes, unknown } = resolveDests(destsRaw);
+  if (unknown.length) bad(`無法辨識的目的地：${unknown.join("、")}`);
+  if (!codes.length) bad("請填寫至少一個目的地");
+  if (codes.length > LIMITS.dests) bad(`目的地最多 ${LIMITS.dests} 個機場`);
+  const origins = [...new Set((Array.isArray(c.origins) ? c.origins : String(c.origins ?? "TPE").split(/[\s,，、;]+/)).map((s) => String(s).trim().toUpperCase()).filter(Boolean))];
+  if (!origins.length || origins.some((o) => !/^[A-Z]{3}$/.test(o))) bad("出發機場請填 3 碼代碼，例如 TPE");
+  if (origins.length > LIMITS.origins) bad(`出發機場最多 ${LIMITS.origins} 個`);
+  let days = [];
+  for (const part of (Array.isArray(c.days) ? c.days : String(c.days ?? "7").split(/[\s,，、;]+/))) {
+    const m = String(part).match(/^(\d+)\s*[-–~]\s*(\d+)$/);
+    if (m) for (let d = +m[1]; d <= +m[2] && d - +m[1] < 10; d++) days.push(d);
+    else if (String(part).trim() !== "") days.push(Number(part));
+  }
+  days = [...new Set(days)];
+  if (!days.length || days.some((d) => !Number.isInteger(d) || d < 0 || d > 60)) bad("旅行天數請填 0–60 的整數（0 代表單程）");
+  if (days.length > LIMITS.days) bad(`旅行天數最多 ${LIMITS.days} 種`);
+  const weekdays = [...new Set((c.weekdays || []).map(Number).filter((n) => n >= 0 && n <= 6))].sort();
+  const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || "");
+  const config = {
+    dests: destsRaw, airports: codes, origins, open_jaw: !!c.open_jaw && origins.length > 1, days,
+    window: int(c.window, 14, 300, 300), date_from: isDate(c.date_from) ? c.date_from : null, date_to: isDate(c.date_to) ? c.date_to : null,
+    weekdays: weekdays.length === 7 ? [] : weekdays,
+    time: ["morning", "afternoon"].includes(c.time) ? c.time : "any", stops: int(c.stops, 0, 2, 1),
+    cabin: ["ECONOMY", "PREMIUM_ECONOMY", "BUSINESS", "FIRST"].includes(c.cabin) ? c.cabin : "ECONOMY",
+    adults: int(c.adults, 1, 6, 1), children: int(c.children, 0, 4, 0), infants: int(c.infants, 0, 2, 0),
+    target: c.target ? int(c.target, 1, 9999999, null) : null, cap: c.cap ? int(c.cap, 1, 9999999, null) : null,
+    rules: { z: Math.min(4, Math.max(1, Number(c.rules?.z) || DEFAULT_RULES.z)), pct: int(c.rules?.pct, 5, 50, DEFAULT_RULES.pct), renotify: int(c.rules?.renotify, 1, 20, DEFAULT_RULES.renotify) },
+  };
+  const keys = [];
+  for (const d of codes) for (const o of origins) for (const r of origins) for (const n of days) {
+    if (o === d) continue;
+    if (n === 0 && r !== o) continue;
+    if (r !== o && !config.open_jaw) continue;
+    const spec = { o, d, r: n ? r : null, days: n, time: config.time, stops: config.stops, cabin: config.cabin, adults: config.adults, children: config.children, infants: config.infants, currency: "TWD" };
+    keys.push({ key: `${o}-${d}-${n ? r : ""}|${n}|${spec.time}|${spec.stops}|${spec.cabin}|${spec.adults}.${spec.children}.${spec.infants}|TWD`, spec });
+  }
+  if (!keys.length) bad("沒有可查詢的航線組合");
+  if (keys.length > LIMITS.keys) bad(`這個設定會產生 ${keys.length} 條航線組合，上限是 ${LIMITS.keys} 條。請減少目的地、出發機場或天數，或拆成多個模組。`);
+  const mi = b.mail || {};
+  const mail = {
+    sender_name: str(mi.sender_name, 30).replace(/[<>"]/g, "") || DEFAULT_MAIL.sender_name,
+    subject: str(mi.subject, 120) || DEFAULT_MAIL.subject,
+    fields: Array.isArray(mi.fields) && mi.fields.some((f) => FIELDS[f]) ? [...new Set(mi.fields.filter((f) => FIELDS[f]))] : DEFAULT_MAIL.fields,
+    sort_by: ["price", "change", "date", "country"].includes(mi.sort_by) ? mi.sort_by : "price",
+    max_items: int(mi.max_items, 1, 50, 20), layout: ["standard", "compact", "table"].includes(mi.layout) ? mi.layout : "standard",
+  };
+  return { name, emails: em, config, mail, is_public: b.is_public ? 1 : 0, keys };
+}
+
+async function saveQueries(db, id, keys) {
+  const now = nowIso();
+  await db.batch([
+    db.prepare("INSERT OR IGNORE INTO queries (key, spec, created_at) SELECT j.value->>'key', j.value->>'spec', ?2 FROM json_each(?1) j").bind(JSON.stringify(keys.map((k) => ({ key: k.key, spec: JSON.stringify(k.spec) }))), now),
+    db.prepare("DELETE FROM module_queries WHERE module_id = ?1").bind(id),
+    db.prepare("INSERT INTO module_queries (module_id, key) SELECT ?1, j.value FROM json_each(?2) j").bind(id, JSON.stringify(keys.map((k) => k.key))),
+  ]);
+}
+
+/** Send confirmation mails to addresses of this module that are not confirmed yet. */
+async function sendConfirms(env, origin, mod, token) {
+  const db = env.DB, day = taipeiDay();
+  const have = await db.prepare("SELECT email, confirmed_at FROM confirms WHERE module_id = ?1").bind(mod.id).all();
+  const done = new Set(have.results.map((r) => r.email));
+  let sent = 0;
+  for (const email of [...mod.emails.to, ...mod.emails.cc, ...mod.emails.bcc]) {
+    if (done.has(email)) continue;
+    if (!(await allow(db, `cm:${email}:${day}`, LIMITS.confirmPerDay))) continue;
+    const t = randHex(24);
+    await db.prepare("INSERT INTO confirms (token_hash, module_id, email, sent_at) VALUES (?1, ?2, ?3, ?4)").bind(await sha256(t), mod.id, email, nowIso()).run();
+    const manage = token && email === mod.emails.to[0] ? `<p>管理連結（請保存，換裝置時用它來修改或刪除這個模組）：<br><a href="${origin}/#m=${mod.id}.${token}">${origin}/#m=${mod.id}.${token.slice(0, 6)}…</a></p>` : "";
+    const html = renderMail({ mail: mod.mail, name: mod.name, items: [], type: "請確認 Email",
+      intro: `有人用這個 Email 在機票監控建立了模組「${esc(mod.name)}」。確認後才會開始查價並寄送降價通知。<p><a href="${origin}/confirm?t=${t}" style="display:inline-block;background:#2563eb;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">確認並開始監控</a></p>${manage}`,
+      footer: "如果不是你本人建立的，直接忽略這封信即可，不會再收到通知。" });
+    await sendMail(env, { to: [email], subject: `請確認 Email：機票監控「${mod.name}」`, html, fromName: mod.mail.sender_name });
+    sent++;
+  }
+  return sent;
+}
+
+const publicView = (m) => ({ id: m.id, name: m.name, config: JSON.parse(m.config), is_public: m.is_public, status: m.status, created_at: m.created_at });
+async function authed(request, env, id) {
+  const m = await env.DB.prepare("SELECT * FROM modules WHERE id = ?1").bind(id).first();
+  if (!m) return { m: null, ok: false };
+  const tok = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  return { m, ok: !!tok && safeEq(await sha256(tok), m.token_hash) };
+}
+
+async function api(request, env, url) {
+  const db = env.DB, p = url.pathname, method = request.method, origin = url.origin;
+  const body = ["POST", "PUT"].includes(method) ? await request.json().catch(() => ({})) : {};
+  const ip = request.headers.get("cf-connecting-ip") || "local";
+
+  if (p === "/api/health") return json({ ok: true });
+  if (p === "/api/meta") return json({ countries: COUNTRIES, templates: TEMPLATES, fields: FIELDS, default_mail: DEFAULT_MAIL, limits: LIMITS });
+
+  if (p === "/api/preview" && method === "POST") {
+    let n; try { n = normalise({ name: body.name || "範例模組", emails: { to: ["a@example.com"] }, config: { dests: ["CMB"] }, mail: body.mail }); } catch (e) { return fail(400, e.error); }
+    return json({ subject: subjectOf(n.mail, SAMPLE_ITEMS, n.name, "降價通知", taipeiDay()),
+      html: renderMail({ mail: n.mail, name: n.name, items: SAMPLE_ITEMS, type: "降價通知（範例）", intro: `找到 ${SAMPLE_ITEMS.length} 筆降價機票。`, footer: "這是預覽，內容為範例資料。" }) });
+  }
+
+  if (p === "/api/board") {
+    const day = taipeiDay();
+    const r = await db.prepare(`SELECT m.id, m.name, m.config, (SELECT MIN(l.price) FROM module_queries mq JOIN latest l ON l.key = mq.key WHERE mq.module_id = m.id AND l.state = 'ok' AND l.dep > ?1) AS low
+      FROM modules m WHERE m.is_public = 1 AND m.status = 'active' ORDER BY m.created_at DESC LIMIT 100`).bind(day).all();
+    return json({ modules: r.results.map((m) => { const c = JSON.parse(m.config); return { id: m.id, name: m.name, dests: c.dests, origins: c.origins, days: c.days, low: m.low }; }) });
+  }
+
+  if (p === "/api/modules" && method === "POST") {
+    let n; try { n = normalise(body); } catch (e) { return fail(e.status || 400, e.error); }
+    if (!(await allow(db, `create:${await sha256(ip)}:${nowIso().slice(0, 13)}`, LIMITS.createPerHour))) return fail(429, "建立次數太頻繁，請一小時後再試");
+    const cnt = await db.prepare("SELECT COUNT(*) AS n FROM modules m, json_each(m.emails, '$.to') j WHERE j.value = ?1").bind(n.emails.to[0]).first();
+    if (cnt.n >= LIMITS.perEmail) return fail(400, `同一個 Email 最多建立 ${LIMITS.perEmail} 個模組`);
+    const id = randHex(8), token = randHex(32), now = nowIso();
+    await db.prepare("INSERT INTO modules (id, name, emails, config, mail, is_public, status, token_hash, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'pending', ?7, ?8, ?8)")
+      .bind(id, n.name, JSON.stringify(n.emails), JSON.stringify(n.config), JSON.stringify(n.mail), n.is_public, await sha256(token), now).run();
+    await saveQueries(db, id, n.keys);
+    let mailed = true;
+    try { await sendConfirms(env, origin, { id, ...n }, token); } catch (e) { mailed = false; console.log("confirm mail failed:", e.message); }
+    return json({ id, token, keys: n.keys.length, mailed });
+  }
+
+  let m = p.match(/^\/api\/modules\/([0-9a-f]{16})(\/\w+)?$/);
+  if (m) {
+    const id = m[1], sub = m[2] || "";
+    const a = await authed(request, env, id);
+    if (!a.m) return fail(404, "找不到這個模組");
+    const mod = a.m;
+    if (sub === "/data" && method === "GET") {
+      if (!a.ok && !(mod.is_public && mod.status === "active")) return fail(403, "沒有權限");
+      const day = taipeiDay(), key = url.searchParams.get("key");
+      if (key) {
+        const own = await db.prepare("SELECT 1 FROM module_queries WHERE module_id = ?1 AND key = ?2").bind(id, key).first();
+        if (!own) return fail(404, "找不到這條航線");
+        const curve = await db.prepare("SELECT dep, price, seen_day FROM latest WHERE key = ?1 AND state = 'ok' AND dep > ?2 ORDER BY dep").bind(key, day).all();
+        const al = await db.prepare("SELECT dep, price, sent_at FROM alerts WHERE module_id = ?1 AND key = ?2 ORDER BY id DESC LIMIT 50").bind(id, key).all();
+        return json({ curve: curve.results, alerts: al.results });
+      }
+      const keys = await db.prepare(`SELECT q.key, q.spec, q.split, COUNT(l.dep) AS n, MIN(l.price) AS low, MAX(l.seen_day) AS seen,
+        (SELECT dep FROM latest WHERE key = q.key AND state = 'ok' AND dep > ?2 ORDER BY price, dep LIMIT 1) AS low_dep
+        FROM module_queries mq JOIN queries q ON q.key = mq.key LEFT JOIN latest l ON l.key = q.key AND l.state = 'ok' AND l.dep > ?2
+        WHERE mq.module_id = ?1 GROUP BY q.key`).bind(id, day).all();
+      const al = a.ok ? await db.prepare("SELECT key, dep, price, rules, sent_at FROM alerts WHERE module_id = ?1 ORDER BY id DESC LIMIT 30").bind(id).all() : { results: [] };
+      return json({ module: publicView(mod), keys: keys.results.map((k) => ({ ...k, spec: JSON.parse(k.spec), country: countryOf(JSON.parse(k.spec).d) })), alerts: al.results });
+    }
+    if (!a.ok) return fail(403, "沒有權限，請用管理連結開啟");
+    if (sub === "" && method === "GET") {
+      const cf = await db.prepare("SELECT email, confirmed_at FROM confirms WHERE module_id = ?1").bind(id).all();
+      return json({ ...publicView(mod), emails: JSON.parse(mod.emails), mail: JSON.parse(mod.mail), confirmed: cf.results.filter((r) => r.confirmed_at).map((r) => r.email) });
+    }
+    if (sub === "" && method === "PUT") {
+      let n; try { n = normalise(body); } catch (e) { return fail(e.status || 400, e.error); }
+      await db.prepare("UPDATE modules SET name = ?2, emails = ?3, config = ?4, mail = ?5, is_public = ?6, updated_at = ?7 WHERE id = ?1")
+        .bind(id, n.name, JSON.stringify(n.emails), JSON.stringify(n.config), JSON.stringify(n.mail), n.is_public, nowIso()).run();
+      await saveQueries(db, id, n.keys);
+      const all = [...n.emails.to, ...n.emails.cc, ...n.emails.bcc];
+      await db.prepare("DELETE FROM confirms WHERE module_id = ?1 AND email NOT IN (SELECT value FROM json_each(?2))").bind(id, JSON.stringify(all)).run();
+      try { await sendConfirms(env, origin, { id, ...n }, null); } catch (e) { console.log("confirm mail failed:", e.message); }
+      return json({ ok: true, keys: n.keys.length });
+    }
+    if (sub === "" && method === "DELETE") {
+      await db.batch(["modules WHERE id", "module_queries WHERE module_id", "confirms WHERE module_id", "alerts WHERE module_id"].map((t) => db.prepare(`DELETE FROM ${t} = ?1`).bind(id)));
+      return json({ ok: true });
+    }
+    if (sub === "/status" && method === "POST") {
+      if (mod.status === "pending") return fail(400, "請先完成 Email 確認");
+      await db.prepare("UPDATE modules SET status = ?2, updated_at = ?3 WHERE id = ?1").bind(id, body.status === "paused" ? "paused" : "active", nowIso()).run();
+      return json({ ok: true });
+    }
+    if (sub === "/testmail" && method === "POST") {
+      if (!(await allow(db, `test:${id}:${taipeiDay()}`, LIMITS.testPerDay))) return fail(429, `測試信每天最多 ${LIMITS.testPerDay} 封`);
+      const cf = await db.prepare("SELECT email FROM confirms WHERE module_id = ?1 AND confirmed_at IS NOT NULL").bind(id).all();
+      const ok = new Set(cf.results.map((r) => r.email)), em = JSON.parse(mod.emails), mail = JSON.parse(mod.mail);
+      const to = em.to.filter((e) => ok.has(e));
+      if (!to.length) return fail(400, "還沒有已確認的 Email");
+      try {
+        await sendMail(env, { to, subject: "[測試] " + subjectOf(mail, SAMPLE_ITEMS, mod.name, "降價通知", taipeiDay()), fromName: mail.sender_name,
+          html: renderMail({ mail, name: mod.name, items: SAMPLE_ITEMS, type: "測試信（範例資料）", intro: "這是測試信，內容為範例資料。" }) });
+      } catch (e) { return fail(502, "寄信失敗：" + e.message); }
+      return json({ ok: true });
+    }
+  }
+
+  if (p === "/api/confirm" && method === "POST") {
+    const h = await sha256(String(body.t || ""));
+    const c = await db.prepare("SELECT module_id, email FROM confirms WHERE token_hash = ?1").bind(h).first();
+    if (!c) return fail(404, "連結無效或已過期");
+    await db.batch([
+      db.prepare("UPDATE confirms SET confirmed_at = COALESCE(confirmed_at, ?2) WHERE token_hash = ?1").bind(h, nowIso()),
+      db.prepare("UPDATE modules SET status = 'active' WHERE id = ?1 AND status = 'pending' AND EXISTS (SELECT 1 FROM json_each(modules.emails, '$.to') WHERE value = ?2)").bind(c.module_id, c.email),
+    ]);
+    const mod = await db.prepare("SELECT name FROM modules WHERE id = ?1").bind(c.module_id).first();
+    return json({ ok: true, name: mod?.name, id: c.module_id });
+  }
+
+  if (p === "/api/quick" && method === "POST") {
+    const id = String(body.id || ""), act = body.a === "delete" ? "delete" : "pause";
+    if (!/^[0-9a-f]{16}$/.test(id) || !safeEq(await hmac(env.RUNNER_SECRET, `${id}:${act}`), String(body.s || ""))) return fail(403, "連結無效");
+    if (act === "pause") await db.prepare("UPDATE modules SET status = 'paused' WHERE id = ?1 AND status = 'active'").bind(id).run();
+    else await db.batch(["modules WHERE id", "module_queries WHERE module_id", "confirms WHERE module_id", "alerts WHERE module_id"].map((t) => db.prepare(`DELETE FROM ${t} = ?1`).bind(id)));
+    return json({ ok: true });
+  }
+  return fail(404, "not found");
+}
+
+async function runner(request, env, url) {
+  const db = env.DB, p = url.pathname, raw = await request.text();
+  const ts = request.headers.get("x-ts") || "", sig = request.headers.get("x-sig") || "";
+  if (!env.RUNNER_SECRET || Math.abs(Date.now() / 1000 - Number(ts)) > 300) return fail(401, "stale");
+  if (!safeEq(await hmac(env.RUNNER_SECRET, `${ts}\n${request.method}\n${p}${url.search}\n${await sha256(raw)}`), sig)) return fail(401, "bad signature");
+  const b = raw ? JSON.parse(raw) : {};
+
+  if (p === "/runner/keys") {
+    const r = await db.prepare(`SELECT q.key, q.spec, q.split, m.id, m.config, m.baseline_sent FROM modules m
+      JOIN module_queries mq ON mq.module_id = m.id JOIN queries q ON q.key = mq.key WHERE m.status = 'active'`).all();
+    const keys = {};
+    for (const row of r.results) {
+      const c = JSON.parse(row.config);
+      (keys[row.key] ||= { key: row.key, spec: { ...JSON.parse(row.spec), split: row.split }, subs: [] }).subs.push({
+        module: row.id, baseline: row.baseline_sent, weekdays: c.weekdays, date_from: c.date_from, date_to: c.date_to, window: c.window, target: c.target, cap: c.cap, rules: c.rules });
+    }
+    return json({ day: taipeiDay(), keys: Object.values(keys) });
+  }
+  if (p === "/runner/state") {
+    const key = url.searchParams.get("key"), day = url.searchParams.get("day"), slot = url.searchParams.get("slot");
+    const back = (n) => new Date(Date.parse(day) - n * 864e5).toISOString().slice(0, 10);
+    const [latest, s60, s30, al] = await db.batch([
+      db.prepare("SELECT dep, state, price, seen_day, suspicious FROM latest WHERE key = ?1 AND dep > ?2").bind(key, day),
+      db.prepare(`SELECT dep, COUNT(*) AS n, AVG(price) AS m, SUM(1.0 * price * price) AS ss FROM prices WHERE key = ?1 AND slot = 'am' AND obs_day >= ?2 AND obs_day ${slot === "am" ? "<" : "<="} ?3 AND dep > ?3 GROUP BY dep`).bind(key, back(60), day),
+      db.prepare("SELECT dep, COUNT(DISTINCT obs_day) AS n, MIN(price) AS mn FROM prices WHERE key = ?1 AND obs_day >= ?2 AND NOT (obs_day = ?3 AND slot = ?4) AND dep > ?3 GROUP BY dep").bind(key, back(30), day, slot),
+      db.prepare("SELECT module_id, dep, price FROM alerts a WHERE key = ?1 AND dep > ?2 AND id = (SELECT MAX(id) FROM alerts WHERE module_id = a.module_id AND key = a.key AND dep = a.dep)").bind(key, day),
+    ]);
+    return json({ latest: latest.results, s60: s60.results, s30: s30.results, alerts: al.results });
+  }
+  if (p === "/runner/prices") {
+    const rows = Object.entries(b.results || {}).map(([d, v]) => ({ d, s: v.s, p: v.p ?? null, x: (b.susp || []).includes(d) ? 1 : 0 }));
+    const j = JSON.stringify(rows), back = new Date(Date.parse(b.day) - 90 * 864e5).toISOString().slice(0, 10);
+    const st = [
+      db.prepare("INSERT OR REPLACE INTO prices (key, dep, obs_day, slot, price) SELECT ?1, j.value->>'d', ?2, ?3, j.value->>'p' FROM json_each(?4) j WHERE j.value->>'s' = 'ok'").bind(b.key, b.day, b.slot, j),
+      db.prepare(`INSERT INTO latest (key, dep, state, price, seen_day, suspicious) SELECT ?1, j.value->>'d', j.value->>'s', j.value->>'p', ?2, j.value->>'x' FROM json_each(?3) j WHERE true
+        ON CONFLICT(key, dep) DO UPDATE SET state = excluded.state, suspicious = excluded.suspicious,
+          price = CASE WHEN excluded.state = 'ok' THEN excluded.price ELSE latest.price END,
+          seen_day = CASE WHEN excluded.state = 'fail' THEN latest.seen_day ELSE excluded.seen_day END`).bind(b.key, b.day, j),
+      db.prepare("DELETE FROM prices WHERE key = ?1 AND obs_day < ?2").bind(b.key, back),
+      db.prepare("DELETE FROM latest WHERE key = ?1 AND dep <= ?2").bind(b.key, b.day),
+    ];
+    if (b.split) st.push(db.prepare("UPDATE queries SET split = 1 WHERE key = ?1").bind(b.key));
+    await db.batch(st);
+    return json({ ok: true, rows: rows.length });
+  }
+  if (p === "/runner/notify") {
+    const mod = await db.prepare("SELECT * FROM modules WHERE id = ?1 AND status = 'active'").bind(b.module).first();
+    if (!mod) return json({ sent: false, reason: "inactive" });
+    const [cf, qs] = await db.batch([
+      db.prepare("SELECT email FROM confirms WHERE module_id = ?1 AND confirmed_at IS NOT NULL").bind(mod.id),
+      db.prepare("SELECT q.key, q.spec, q.split FROM module_queries mq JOIN queries q ON q.key = mq.key WHERE mq.module_id = ?1").bind(mod.id),
+    ]);
+    const ok = new Set(cf.results.map((r) => r.email)), em = JSON.parse(mod.emails), mail = JSON.parse(mod.mail);
+    const pick = (l) => l.filter((e) => ok.has(e));
+    const specs = Object.fromEntries(qs.results.map((q) => [q.key, { ...JSON.parse(q.spec), split: q.split }]));
+    const items = (b.items || []).filter((i) => specs[i.key]).map((i) => ({ ...i, spec: specs[i.key] }));
+    if (!pick(em.to).length || !items.length) return json({ sent: false, reason: "nothing to send" });
+    const baseline = b.type === "baseline", type = baseline ? "基準報告" : "降價通知", o = url.origin;
+    const q = async (a) => `${o}/quick?id=${mod.id}&a=${a}&s=${await hmac(env.RUNNER_SECRET, `${mod.id}:${a}`)}`;
+    const html = renderMail({ mail, name: mod.name, items, type,
+      intro: baseline ? "模組已開始監控。以下是目前各航線最便宜的出發日，之後出現更低的價格時會再通知你。" : `找到 ${items.length} 筆降價機票。`,
+      footer: `<a href="${o}/?m=${mod.id}" style="color:#2563eb">查看價格走勢</a>　｜　<a href="${await q("pause")}" style="color:#6b7280">暫停這個模組</a>　｜　<a href="${await q("delete")}" style="color:#6b7280">刪除這個模組</a>` });
+    try {
+      await sendMail(env, { to: pick(em.to), cc: pick(em.cc), bcc: pick(em.bcc), fromName: mail.sender_name, html,
+        subject: baseline ? `【基準報告】${mod.name}：目前最便宜的出發日` : subjectOf(mail, items, mod.name, type, b.day) });
+    } catch (e) { return fail(502, "mail: " + e.message); }
+    if (baseline) await db.prepare("UPDATE modules SET baseline_sent = 1 WHERE id = ?1").bind(mod.id).run();
+    else {
+      const rows = items.flatMap((i) => (i.deps || [i.dep]).map((d) => ({ k: i.key, d, p: i.price, r: (i.rules || []).join(""), x: JSON.stringify(i.detail || null) })));
+      await db.prepare("INSERT INTO alerts (module_id, key, dep, price, rules, detail, sent_at) SELECT ?1, j.value->>'k', j.value->>'d', j.value->>'p', j.value->>'r', j.value->>'x', ?2 FROM json_each(?3) j").bind(mod.id, nowIso(), JSON.stringify(rows)).run();
+    }
+    return json({ sent: true });
+  }
+  if (p === "/runner/run") {
+    await db.prepare("INSERT INTO runs (started_at, slot, stats) VALUES (?1, ?2, ?3)").bind(nowIso(), String(b.slot), JSON.stringify(b.stats || {})).run();
+    if (b.alert_admin && env.GMAIL_USER) {
+      try { await sendMail(env, { to: [env.GMAIL_USER], subject: "【機票監控】查價失敗率過高", html: `<p>${esc(b.day)} ${esc(b.slot)} 這次執行的失敗率偏高。</p><pre>${esc(JSON.stringify(b.stats, null, 1))}</pre>` }); } catch {}
+    }
+    return json({ ok: true });
+  }
+  return fail(404, "not found");
+}
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === "/api/health") {
-      const row = await env.DB.prepare("SELECT count(*) AS n FROM modules").first();
-      return Response.json({ ok: true, modules: row.n }, { headers: SECURITY_HEADERS });
+    try {
+      if (url.pathname.startsWith("/runner/")) return await runner(request, env, url);
+      if (url.pathname.startsWith("/api/")) return await api(request, env, url);
+      return env.ASSETS.fetch(request);
+    } catch (e) {
+      console.log("error:", e.message);
+      return fail(500, "系統錯誤，請稍後再試");
     }
-    const html = `<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>機票監控</title><body style="font-family:'Segoe UI','Microsoft JhengHei',sans-serif;background:#fff;color:#1f2937;max-width:640px;margin:80px auto;padding:0 20px">
-<h1 style="font-size:22px">機票監控</h1><p>系統建置中。</p></body></html>`;
-    return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", ...SECURITY_HEADERS } });
   },
 };
