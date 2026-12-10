@@ -78,7 +78,7 @@ function bigChart(c, alerts) {
       s("polyline", { points: line, fill: "none", stroke: "#0071e3", "stroke-width": 1.8, "stroke-linejoin": "round", pathLength: 1, class: "draw" }));
     for (const a of alerts) if (+D(a.dep) >= t0 && +D(a.dep) <= t1) svg.append(s("circle", { cx: X(a.dep), cy: Y(Math.min(hi, Math.max(lo, a.price))), r: 4, fill: "#fff", stroke: "#8a6d00", "stroke-width": 2 }));
     const low = c.find((x) => x.price === lo);
-    svg.append(s("circle", { cx: X(low.dep), cy: Y(lo), r: 5, fill: "#1a9c48", class: "pulse" }), s("circle", { cx: X(low.dep), cy: Y(lo), r: 5, fill: "#1a9c48", stroke: "#fff", "stroke-width": 2 }));
+    svg.append(s("circle", { cx: X(low.dep), cy: Y(lo), r: 5, fill: "#1a9c48", stroke: "#fff", "stroke-width": 2 }));
     const vl = s("line", { y1: T, y2: H - B, stroke: "#1d1d1f", "stroke-width": 1, opacity: 0 }), dot = s("circle", { r: 4.5, fill: "#fff", stroke: "#0071e3", "stroke-width": 2, opacity: 0 });
     svg.append(vl, dot);
     svg.addEventListener("mousemove", (e) => { const mx = e.clientX - svg.getBoundingClientRect().left; let x = c[0]; for (const k of c) if (Math.abs(X(k.dep) - mx) < Math.abs(X(x.dep) - mx)) x = k;
@@ -100,7 +100,7 @@ function calendar(c) {
     const g = h("div", { class: "g" }), dim = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
     for (let k = 0; k < (m.getDay() + 6) % 7; k++) g.append(h("span", {}));
     for (let d = 1; d <= dim; d++) { const iso = `${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`, p = by[iso];
-      const cell = h("i", p != null ? { "data-p": p, class: "rise" + (p === lo ? " best" : ""), style: `background:${col(p)};--i:${(n++ / 10) | 0}` } : { style: "background:#f3f4f6" });
+      const cell = h("i", p != null ? { "data-p": p, class: p === lo ? "best" : "", style: `background:${col(p)}` } : { style: "background:#f3f4f6" });
       if (p != null) { cell.addEventListener("mouseenter", () => { tip.textContent = `${mdw(iso)}${money(p)}`; tip.style.left = cell.offsetLeft + 7 + "px"; tip.style.top = cell.offsetTop + "px"; tip.classList.add("on"); }); cell.addEventListener("mouseleave", () => tip.classList.remove("on")); }
       g.append(cell); }
     cal.append(h("div", {}, h("div", { class: "m" }, `${m.getMonth() + 1} 月`), g));
@@ -119,7 +119,7 @@ async function showDetail(slot, r, modId) {
 }
 function routeTable(rows, withMod, onPick) {
   return h("div", { class: "tw" }, h("table", {}, h("thead", {}, h("tr", {}, [withMod ? "#" : null, "國家", "航線", "天數", "最低價出發日", "目前最低", "比全年平均", "全年走勢", withMod ? "監控" : null].filter(Boolean).map((t) => h("th", {}, t)))),
-    h("tbody", {}, rows.map((r, i) => h("tr", { class: "pick rise", style: `--i:${Math.min(i, 12)}`, onclick: (e) => { const tr = e.currentTarget; tr.parentNode.querySelectorAll("tr").forEach((x) => x.classList.toggle("sel", x === tr)); onPick(r); } },
+    h("tbody", {}, rows.map((r, i) => h("tr", { class: "pick rise", tabindex: 0, style: `--i:${Math.min(i, 8)}`, onkeydown: (e) => { if (e.key === "Enter") e.currentTarget.click(); }, onclick: (e) => { const tr = e.currentTarget; tr.parentNode.querySelectorAll("tr").forEach((x) => x.classList.toggle("sel", x === tr)); onPick(r); } },
       withMod ? h("td", {}, i + 1) : null, h("td", {}, r.country), h("td", {}, routeText(r.spec)), h("td", {}, daysText(r.spec)), h("td", {}, mdw(r.low_dep)), h("td", { class: "price" }, money(r.low)), h("td", {}, diffEl(r)),
       h("td", { style: "width:180px;padding:2px 10px" }, spark(r.prices, "spark sm")), withMod ? h("td", { style: "text-transform:none" }, r.mods.map((m) => m.name).join("、")) : null)))));
 }
@@ -154,11 +154,11 @@ function home() {
   const cards = mods.map((m, i) => {
     const rs = m.keys.map((k) => DATA.routes[k]).filter(Boolean), pr = rs.filter((r) => r.low != null).sort((a, b) => a.low - b.low), b = pr[0], cslot = h("div", {}), v = h("div", { class: "v" }); countUp(v, b?.low);
     const tbl = routeTable(pr.length ? pr : rs, false, (r) => showDetail(cslot, r, m.id));
-    const card = h("div", { class: "card rise", style: `--i:${Math.min(i + 2, 12)}` },
+    const card = h("div", { class: "card rise", style: `--i:${Math.min(i + 2, 8)}` },
       h("div", { class: "head" }, h("span", { class: "name" }, m.name), h("span", { class: "chip " + (m.status === "active" ? "ok" : "warn") }, { active: "監控中", paused: "已暫停", pending: "待確認 EMAIL" }[m.status]), m.mine ? h("span", { class: "chip pri" }, "我的") : null,
         h("span", { class: "chip" }, `${m.keys.length} 條航線`), h("span", { class: "sp" }), h("button", { class: "btn", onclick: () => openPanel(m.mine ? { id: m.id } : { copy: m.id }) }, m.mine ? "編輯設定" : "複製一份")),
       m.status === "pending" ? h("div", { class: "note" }, "確認信已寄出。請到信箱點「確認並開始監控」，確認後才會開始查價。") : null,
-      h("div", { class: "body", onclick: () => { const open = card.classList.toggle("sel"); if (open && !cslot.firstChild && b) { tbl.querySelector("tbody tr")?.classList.add("sel"); showDetail(cslot, b, m.id); } } },
+      h("div", { class: "body", tabindex: 0, role: "button", onkeydown: (e) => { if (e.key === "Enter") e.currentTarget.click(); }, onclick: () => { const open = card.classList.toggle("sel"); if (open && !cslot.firstChild && b) { tbl.querySelector("tbody tr")?.classList.add("sel"); showDetail(cslot, b, m.id); } } },
         h("div", { class: "low" }, h("div", { class: "k" }, "目前最低"), v, h("div", { class: "d" }, b ? [`${b.country}　${routeText(b.spec)}　${md(b.low_dep)} 出發　`, diffEl(b)] : h("span", { class: "muted" }, `尚未查價，下次查價 ${nextRun()}`))), b ? spark(b.prices) : h("span", {})),
       h("div", { class: "fold-x" }, h("div", {}, h("div", { class: "sec" }, "航線明細"), tbl, cslot)));
     return card;

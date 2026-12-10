@@ -46,7 +46,7 @@ function bigChart(r) {
     svg.append(s("polygon", { points: `${L},${H - B} ${line} ${W - Rr},${H - B}`, fill: "rgba(0,113,227,.07)", class: "rise" }));
     svg.append(s("polyline", { points: line, fill: "none", stroke: "#0071e3", "stroke-width": 1.8, "stroke-linejoin": "round", pathLength: 1, class: "draw" }));
     const li = c.indexOf(r.low);
-    svg.append(s("circle", { cx: X(li), cy: Y(lo), r: 5, fill: "#1a9c48", class: "pulse" }), s("circle", { cx: X(li), cy: Y(lo), r: 5, fill: "#1a9c48", stroke: "#fff", "stroke-width": 2 }));
+    svg.append(s("circle", { cx: X(li), cy: Y(lo), r: 5, fill: "#1a9c48", stroke: "#fff", "stroke-width": 2 }));
     const vl = s("line", { y1: T, y2: H - B, stroke: "#1d1d1f", "stroke-width": 1, opacity: 0 }), dot = s("circle", { r: 4.5, fill: "#fff", stroke: "#0071e3", "stroke-width": 2, opacity: 0 });
     svg.append(vl, dot);
     svg.addEventListener("mousemove", (e) => { const b = svg.getBoundingClientRect(), i = Math.max(0, Math.min(c.length - 1, Math.round(((e.clientX - b.left - L) / (W - L - Rr)) * (c.length - 1)))), x = c[i];
@@ -67,7 +67,7 @@ function calendar(r) {
   let n = 0;
   for (const list of Object.values(months).slice(0, 10)) {
     const g = h("div", { class: "g" }); for (let k = 0; k < (list[0].d.getDay() + 6) % 7; k++) g.append(h("span", {}));
-    for (const x of list) { const c = h("i", { "data-p": x.p, class: "rise" + (x === r.low ? " best" : ""), style: `background:${col(x.p)};--i:${(n++ / 12) | 0}` });
+    for (const x of list) { const c = h("i", { "data-p": x.p, class: x === r.low ? "best" : "", style: `background:${col(x.p)}` });
       c.addEventListener("mouseenter", () => { tip.textContent = `${md(x.d)}（${WD[x.d.getDay()]}）${money(x.p)}`; tip.style.left = c.offsetLeft + 7 + "px"; tip.style.top = c.offsetTop + "px"; tip.classList.add("on"); });
       c.addEventListener("mouseleave", () => tip.classList.remove("on")); g.append(c); }
     cal.append(h("div", {}, h("div", { class: "m" }, `${list[0].d.getMonth() + 1} 月`), g));
