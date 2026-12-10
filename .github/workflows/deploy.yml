@@ -1,0 +1,39 @@
+name: deploy
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["worker/**", ".github/workflows/deploy.yml"]
+permissions:
+  contents: read
+concurrency: deploy
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      WRANGLER: npx --yes wrangler@4
+    defaults:
+      run:
+        working-directory: worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - name: Find or create the D1 database
+        run: |
+          id=$($WRANGLER d1 list --json | jq -r '.[] | select(.name=="flight-watch") | .uuid')
+          if [ -z "$id" ]; then
+            $WRANGLER d1 create flight-watch > /dev/null
+            id=$($WRANGLER d1 list --json | jq -r '.[] | select(.name=="flight-watch") | .uuid')
+          fi
+          test -n "$id"
+          sed -i "s/__D1_ID__/$id/" wrangler.toml
+      - name: Apply migrations
+        run: $WRANGLER d1 migrations apply flight-watch --remote
+      - name: Deploy
+        run: $WRANGLER deploy
+      - name: Set runner secret (derived, never printed)
+        run: |
+          printf '%s' "flight-watch-runner" | openssl dgst -sha256 -hmac "$CLOUDFLARE_API_TOKEN" -r | cut -d' ' -f1 | $WRANGLER secret put RUNNER_SECRET > /dev/null
