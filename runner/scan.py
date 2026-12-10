@@ -21,8 +21,7 @@ logging.getLogger("fli").setLevel(logging.ERROR)
 
 GAP = 0.3            # seconds between requests
 BREAK_AFTER = 5      # consecutive failures before pausing
-PAUSE = 60           # seconds
-MAX_PAUSES = 3       # then this shard stops and leaves the rest as 'fail'
+PAUSES = [60, 120, 180, 240, 300, 300]  # escalating waits; after the last one this shard stops
 RETRY_ROUNDS = 2
 STOPS = {0: MaxStops.NON_STOP, 1: MaxStops.ONE_STOP_OR_FEWER, 2: MaxStops.ANY}
 WINDOWS = {"morning": (6, 12), "afternoon": (12, 18)}
@@ -93,7 +92,7 @@ def scan(queries: list[dict]) -> dict:
     for rnd in range(RETRY_ROUNDS + 1):
         failed, streak = [], 0
         for i, (q, d) in enumerate(todo):
-            if pauses >= MAX_PAUSES:
+            if pauses >= len(PAUSES):
                 failed += todo[i:]
                 break
             r = fetch_one(q, d, q.get("detail", False))
@@ -102,10 +101,10 @@ def scan(queries: list[dict]) -> dict:
                 failed.append((q, d))
                 streak += 1
                 if streak >= BREAK_AFTER:
-                    pauses += 1
                     streak = 0
-                    print(f"paused ({pauses}/{MAX_PAUSES})", flush=True)
-                    time.sleep(PAUSE)
+                    print(f"pause {PAUSES[pauses]}s ({pauses + 1}/{len(PAUSES)})", flush=True)
+                    time.sleep(PAUSES[pauses])
+                    pauses += 1
             else:
                 streak = 0
             time.sleep(GAP)
@@ -113,7 +112,7 @@ def scan(queries: list[dict]) -> dict:
             results[q["key"]].setdefault(d, {"s": "fail"})
         print(f"round {rnd}: tried {len(todo)}, failed {len(failed)}", flush=True)
         todo = failed
-        if not todo or pauses >= MAX_PAUSES:
+        if not todo or pauses >= len(PAUSES):
             break
         time.sleep(20)
     return results
