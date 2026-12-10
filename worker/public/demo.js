@@ -106,7 +106,7 @@ function cardsView() {
 }
 function rankView() {
   const slot = h("div", {}), only = h("div", { class: "seg slide", style: "width:220px" }, h("button", { class: "on" }, "全部"), h("button", {}, "只看我的")), body = h("div", { style: "margin-top:8px" });
-  const fill = () => { const mine = only.children[1].classList.contains("on"); body.replaceChildren(routeTable(all().filter((r) => !mine || MODS.find((m) => m.name === r.mod).mine).sort((a, b) => a.low.p - b.low.p), true, picker(slot))); slot.replaceChildren(); };
+  const fill = () => { const mine = only.querySelectorAll("button")[1].classList.contains("on"); body.replaceChildren(routeTable(all().filter((r) => !mine || MODS.find((m) => m.name === r.mod).mine).sort((a, b) => a.low.p - b.low.p), true, picker(slot))); slot.replaceChildren(); };
   slide(only, fill); fill();
   return [h("div", { class: "card rise", style: "--i:1" }, h("div", { class: "head" }, h("span", { class: "name" }, "現在最便宜"), h("span", { class: "chip" }, "點任一列看全年走勢與價格日曆"), h("span", { class: "sp" }), only), body, slot)];
 }
