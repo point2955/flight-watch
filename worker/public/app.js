@@ -66,6 +66,19 @@ function weekly(curve) {
   for (const x of curve) { const d = D(x.dep), k = Math.floor((d.getTime() / 864e5 + 3) / 7), last = out.at(-1); if (last && last.k === k) { if (x.price < last.price) Object.assign(last, x); } else out.push({ ...x, k }); }
   return out;
 }
+/** One tinted tile per route: price, monthly-low bars, cheapest date, vs average. */
+function routeTile(r, best, onPick) {
+  const name = h("div", { class: "g-name" }, h("b", {}, r.place), h("span", {}, `${routeText(r.spec)}・${daysText(r.spec)}`));
+  if (r.low == null) return h("div", { class: "g-col" }, name, h("div", { class: "g-tile", style: "border-radius:14px" }, h("div", { class: "g-k" }, "目前最低"), h("div", { class: "g-v muted", style: "font-size:18px;font-weight:600;margin-top:6px" }, "查價中"), h("div", { class: "g-bars" }, Array.from({ length: 11 }, (_, k) => h("div", { class: "g-b" }, h("i", { class: "wait", style: `height:${24 + ((k * 37) % 40)}%` }))))));
+  const mon = []; r.prices.forEach((p, k) => { const d = D(r.deps[k]), key = d.getFullYear() * 12 + d.getMonth(), l = mon.at(-1); if (l && l.key === key) { if (p < l.p) { l.p = p; l.dep = r.deps[k]; } } else mon.push({ key, p, dep: r.deps[k], m: d.getMonth() + 1 }); });
+  const lo = r.low, hi = Math.max(...mon.map((x) => x.p)), H = (v) => 16 + ((v - lo) / (hi - lo || 1)) * 84, off = ((r.low - r.avg) / r.avg) * 100;
+  const col = h("div", { class: "g-col pick", tabindex: 0, role: "button", onkeydown: (e) => { if (e.key === "Enter") col.click(); }, onclick: () => { col.parentNode.querySelectorAll(".g-col").forEach((x) => x.classList.toggle("sel", x === col)); onPick(r); } }, name,
+    h("div", { class: "g-tile" + (best ? " best" : "") }, h("div", { class: "g-k" }, "目前最低"), h("div", { class: "g-v" }, money(lo)),
+      h("div", { class: "g-bars" }, mon.map((x) => h("div", { class: "g-b" }, h("i", { class: x.p === lo ? "min" : "", style: `height:${H(x.p)}%`, title: `${x.m} 月最低　${money(x.p)}　${fd(x.dep)} 出發` }), h("em", {}, x.m))))),
+    h("div", { class: "g-sub" }, h("div", { class: "g-k" }, "最低價出發日"), h("div", { class: "g-s" }, mdw(r.low_dep))),
+    h("div", { class: "g-sub dark" }, h("div", { class: "g-k" }, "比全年平均"), h("div", { class: "g-s" + (off < 0 ? " pos" : "") }, `${off < 0 ? "▼" : "▲"} ${Math.abs(off).toFixed(1)}%`, h("small", {}, `平均 ${money(r.avg)}`))));
+  return col;
+}
 /** Card chart, stock style: price line by departure date with high, low and average marked. */
 function miniChart(prices, deps) {
   const holder = h("div", { class: "mini" });
@@ -151,9 +164,16 @@ async function showDetail(slot, r, modId) {
     const ps = d.curve.map((x) => x.price), lo = Math.min(...ps), hi = Math.max(...ps), avg = ps.reduce((a, b) => a + b, 0) / ps.length, lowDay = d.curve.find((x) => x.price === lo);
     const stat = (k, v, sub, cls = "") => h("div", { class: "kpi" }, h("div", { class: "k" }, k), h("div", { class: "v " + cls }, v), h("div", { class: "s" }, sub));
     const level = r.typ_lo && r.typ_hi ? (lo < r.typ_lo ? ["低於一般價位", "pos"] : lo > r.typ_hi ? ["高於一般價位", "neg"] : ["一般價位", ""]) : null;
-    slot.append(...[h("div", { class: "kpis", style: "margin:4px 0 0" }, stat("最低", money(lo), `${mdw(lowDay.dep)}出發`, "pos"), stat("平均", money(avg), `未來 ${d.curve.length} 個出發日`), stat("最高", money(hi), `${mdw(d.curve.find((x) => x.price === hi).dep)}出發`),
-      stat("買點參考", money(pctl(ps, 0.2)), "低於這個價格，就落在全年最便宜的 20%", "pos")),
-      level ? h("div", { class: "muted", style: "font-size:12.5px;margin-top:8px;text-transform:none" }, "GOOGLE 判定：最低價", h("b", { class: level[1], style: "margin:0 4px" }, level[0]), `這趟行程過去的一般價位是 ${money(r.typ_lo)}–${money(r.typ_hi)}`) : null,
+    const p20 = pctl(ps, 0.2), off = ((avg - lo) / avg) * 100, good = level ? level[1] === "pos" : off >= 15;
+    const buy = h("div", { class: "buy" + (good ? "" : " wait") }, h("div", { class: "v" }, good ? "價格偏低，可以考慮買" : "目前不算便宜，可以再等"), h("div", { class: "p" }, money(lo)),
+      h("div", { style: "font-size:13px;font-weight:600;margin-top:2px;text-transform:none" }, `${mdw(lowDay.dep)}出發`),
+      h("div", { class: "s" }, `未來一年最便宜的出發日，比全年平均便宜 ${off.toFixed(1)}%。低於 ${money(p20)} 就落在全年最便宜的 20%。`));
+    let scale = null;
+    if (r.typ_lo && r.typ_hi) { const pos = lo < r.typ_lo ? Math.max(6, 29 - ((r.typ_lo - lo) / r.typ_lo) * 120) : lo > r.typ_hi ? Math.min(94, 71 + ((lo - r.typ_hi) / r.typ_hi) * 120) : 29 + ((lo - r.typ_lo) / (r.typ_hi - r.typ_lo)) * 42;
+      scale = h("div", {}, h("div", { class: "scale" }, h("span", { class: "lo" }), h("span", { class: "mid" }), h("span", { class: "hi" }), h("div", { class: "pin", style: `left:${pos}%` }, `${money(lo)}　${level[0]}`)),
+        h("div", { class: "scale-l" }, h("span", {}, "偏低"), h("span", {}, `一般價位 ${money(r.typ_lo)}–${money(r.typ_hi)}`), h("span", {}, "偏高")), h("div", { class: "muted", style: "font-size:11.5px;margin-top:6px;text-transform:none" }, "一般價位來自 Google 對這趟行程過去 60 天的統計")); }
+    const strip = h("div", { class: "strip" }, [["全年平均", money(avg), `未來 ${d.curve.length} 個出發日`], ["全年最高", money(hi), `${mdw(d.curve.find((x) => x.price === hi).dep)}出發`], ["買點參考", money(p20), "低於就算便宜"]].map(([k, v, sub]) => h("div", {}, h("div", { class: "k" }, k), h("div", { class: "v" }, v), h("div", { class: "s" }, sub))));
+    slot.append(...[h("div", { class: "d-top" }, buy, h("div", {}, strip, scale)),
       h("div", { class: "viz" }, bigChart(d.curve, d.alerts), calendar(d.curve)), r.split ? h("div", { class: "note" }, "這條航線查不到來回票，價格為去程與回程兩張單程票相加。") : null].filter(Boolean));
   } catch (e) { slot.lastChild.textContent = e.message; }
 }
@@ -188,20 +208,19 @@ function home() {
     priced.length ? h("div", { style: "margin-top:8px" }, routeTable(priced, true, (r) => showDetail(slot, r, r.mods[0].id))) : h("div", { class: "empty", style: "margin-top:8px" }, h("b", {}, "尚無價格資料"), "新的監控在確認 Email 後約 30 分鐘內完成第一次查價，查完就會出現在這裡。"), slot);
   const cards = mods.map((m, i) => {
     const rs = m.keys.map((k) => DATA.routes[k]).filter(Boolean), pr = rs.filter((r) => r.low != null).sort((a, b) => a.low - b.low), b = pr[0], cslot = h("div", {}), v = h("div", { class: "v" }); countUp(v, b?.low);
-    const tbl = routeTable([...pr, ...rs.filter((r) => r.low == null)], false, (r) => showDetail(cslot, r, m.id));
+    const tiles = h("div", { class: "g-row" }, [...pr, ...rs.filter((r) => r.low == null)].map((r) => routeTile(r, r === b, (x) => showDetail(cslot, x, m.id))));
     const card = h("div", { class: "card rise", style: `--i:${Math.min(i + 2, 8)}` },
       h("div", { class: "head" }, h("span", { class: "name" }, m.name), h("span", { class: "chip " + (m.status === "active" ? "ok" : "warn") }, { active: "監控中", paused: "已暫停", pending: "待確認 EMAIL" }[m.status]), h("span", { class: "chip" }, `${m.keys.length} 條航線`), h("span", { class: "sp" }), h("button", { class: "btn", onclick: () => openPanel({ id: m.id }) }, "編輯設定"),
         h("button", { class: "btn danger", style: "margin-left:8px", onclick: async (e) => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "再按一次確認刪除"; setTimeout(() => { delete b.dataset.sure; b.textContent = "刪除"; }, 4000); return; } try { await api(`/api/modules/${m.id}`, { method: "DELETE", id: m.id }); store.remove(m.id); toast("已刪除。"); await refresh(); } catch (err) { toast(err.message, true); } } }, "刪除")),
       m.status === "pending" ? h("div", { class: "note", style: "display:flex;align-items:center;gap:12px;flex-wrap:wrap" }, h("span", { style: "flex:1;min-width:200px" }, "請到信箱點確認信裡的「確認並開始監控」，確認後約 30 分鐘內完成第一次查價。"),
         h("button", { class: "btn", onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await api(`/api/modules/${m.id}/resend`, { method: "POST", id: m.id }); toast("確認信已重新寄出。"); } catch (er) { toast(er.message, true); } b.disabled = false; } }, "重寄確認信")) : null,
-      h("div", { class: "body", tabindex: 0, role: "button", onkeydown: (e) => { if (e.key === "Enter") e.currentTarget.click(); }, onclick: () => { const open = card.classList.toggle("sel"); if (open && !cslot.firstChild && b) { tbl.querySelector("tbody tr")?.classList.add("sel"); showDetail(cslot, b, m.id); } } },
-        h("div", { class: "low" }, h("div", { class: "k" }, "目前最低"), v, h("div", { class: "d" }, b ? [`${b.place}　${routeText(b.spec)}　${fd(b.low_dep)} 出發　`, diffEl(b), "　比全年平均"] : h("span", { class: "muted" }, m.status === "pending" ? "確認 Email 後開始查價" : "第一次查價進行中，約 30 分鐘內完成"))), b ? miniChart(b.prices, b.deps) : h("span", {})),
-      h("div", { class: "fold-x" }, h("div", {}, h("div", { class: "sec" }, "航線明細"), tbl, cslot)));
+      !rs.some((r) => r.low != null) && m.status !== "pending" ? h("div", { class: "muted", style: "margin-top:10px;font-size:12.5px;text-transform:none" }, "第一次查價進行中，查完會自動出現價格。") : null,
+      tiles, cslot);
     return card;
   });
   document.getElementById("sum").textContent = `${mods.length} 個監控・${routes.length} 條航線・下次查價 ${nextRun()}`;
   $app.replaceChildren(h("div", { class: "sec" }, "監控清單"), ...cards, ...(priced.length >= 2 && mods.length >= 2 ? [rank] : []));
-  if (cards.length === 1) cards[0].querySelector(".body")?.click();
+  if (cards.length === 1) cards[0].querySelector(".g-col.pick")?.click();
 }
 
 // ---------- create / edit panel ----------

@@ -250,3 +250,15 @@ tbody tr.sel td{background:rgba(0,113,227,.06)}
 .rng2 .tk span{position:absolute;top:46px;transform:translateX(-50%);font-size:11px;color:var(--text-muted,#86868b)}
 .rng2 .fill{display:none}
 .rng2 .fl{position:absolute;top:15px;height:10px;background:var(--primary,#0071e3);opacity:.35}
+
+/* real cards: tiles are pickable; detail header */
+.g-col.pick{cursor:pointer;border-radius:16px;outline:2px solid transparent;outline-offset:5px;transition:outline-color .15s,transform .15s}
+.g-col.pick:hover{transform:translateY(-2px)}.g-col.pick.sel{outline-color:var(--primary,#0071e3)}
+.g-col.pick:focus-visible{outline-color:rgba(0,113,227,.5)}
+.g-b i.wait{background:rgba(29,29,31,.07);animation:fwpulse 1.4s ease-in-out infinite}
+@keyframes fwpulse{50%{opacity:.4}}
+.d-top{display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:16px;margin-top:18px;align-items:start}
+.buy.wait{background:#eef1f5}.buy.wait .v{color:#1d1d1f}
+@media (max-width:720px){.d-top{grid-template-columns:1fr}.g-row{grid-template-columns:1fr 1fr}}
+.d-top .strip{grid-template-columns:repeat(3,1fr);margin-top:0}
+[hidden]{display:none!important}
