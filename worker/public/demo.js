@@ -38,7 +38,7 @@ function bigChart(r) {
     const X = (i) => L + (i / (c.length - 1)) * (W - L - Rr), Y = (p) => T + (1 - (p - lo + pad) / (hi - lo + 2 * pad)) * (H - T - B);
     const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, class: "big" });
     for (let k = 0; k <= 3; k++) { const p = lo + ((hi - lo) * k) / 3; svg.append(s("line", { x1: L, x2: W - Rr, y1: Y(p), y2: Y(p), stroke: "#eef0f3" }), s("text", { x: L - 8, y: Y(p) + 4, "text-anchor": "end" }, Math.round(p).toLocaleString("en-US"))); }
-    let lastM = -1; c.forEach((x, i) => { if (x.d.getDate() === 1 && x.d.getMonth() !== lastM) { lastM = x.d.getMonth(); svg.append(s("text", { x: X(i), y: H - 8, "text-anchor": "middle" }, `${x.d.getMonth() + 1} 月`)); } });
+    let lastM = -1; c.forEach((x, i) => { if (x.d.getDate() === 1 && x.d.getMonth() !== lastM) { lastM = x.d.getMonth(); if (W >= 520 || x.d.getMonth() % 2 === 0) svg.append(s("text", { x: X(i), y: H - 8, "text-anchor": "middle" }, `${x.d.getMonth() + 1} 月`)); } });
     const line = c.map((x, i) => `${X(i).toFixed(1)},${Y(x.p).toFixed(1)}`).join(" ");
     svg.append(s("rect", { x: L, y: Y(r.p20), width: W - L - Rr, height: H - B - Y(r.p20), fill: "rgba(26,156,72,.07)" }));
     svg.append(s("line", { x1: L, x2: W - Rr, y1: Y(r.p20), y2: Y(r.p20), stroke: "#1a9c48", "stroke-dasharray": "4 4" }), s("text", { x: W - Rr - 4, y: Y(r.p20) - 5, "text-anchor": "end", style: "fill:#1a9c48" }, "便宜區（最便宜的 20%）"));
@@ -79,8 +79,8 @@ function calendar(r) {
 const detail = (r) => h("div", {}, h("div", { class: "viz" }, bigChart(r), calendar(r)));
 
 function routeTable(rows, withMod, onPick) {
-  return h("div", { class: "tw" }, h("table", {}, h("thead", {}, h("tr", {}, [withMod ? "#" : null, "國家", "航線", "天數", "最低價出發日", "目前最低", "比全年平均", "全年走勢", withMod ? "監控" : null].filter(Boolean).map((t) => h("th", {}, t)))),
-    h("tbody", {}, rows.map((r, i) => h("tr", { class: "pick rise", style: `--i:${i}`, onclick: (e) => onPick(r, e.currentTarget) }, withMod ? h("td", {}, i + 1) : null, h("td", {}, r.country), h("td", {}, r.route), h("td", {}, r.days + " 天"), h("td", {}, `${md(r.low.d)}（${WD[r.low.d.getDay()]}）`), h("td", { class: "price" }, money(r.low.p)),
+  return h("div", { class: "tw" }, h("table", {}, h("thead", {}, h("tr", {}, [withMod ? "#" : null, "國家", "航線", "天數", "目前最低", "最低價出發日", "比全年平均", "全年走勢", withMod ? "監控" : null].filter(Boolean).map((t) => h("th", {}, t)))),
+    h("tbody", {}, rows.map((r, i) => h("tr", { class: "pick rise", style: `--i:${i}`, onclick: (e) => onPick(r, e.currentTarget) }, withMod ? h("td", {}, i + 1) : null, h("td", {}, r.country), h("td", {}, r.route), h("td", {}, r.days + " 天"), h("td", { class: "price" }, money(r.low.p)), h("td", {}, `${md(r.low.d)}（${WD[r.low.d.getDay()]}）`),
       h("td", { class: "pos" }, `▼ ${Math.abs(diff(r)).toFixed(1)}%`), h("td", { style: "width:180px;padding:2px 10px" }, spark(r.c, "spark sm")), withMod ? h("td", { style: "text-transform:none" }, r.mod) : null)))));
 }
 function picker(slot) { return (r, tr) => { [...tr.parentNode.children].forEach((x) => x.classList.toggle("sel", x === tr)); slot.replaceChildren(h("div", { class: "sec" }, `${r.country}　${r.route}　${r.days} 天`), detail(r)); }; }

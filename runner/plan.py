@@ -37,6 +37,7 @@ def load_state(key, day, slot):
 
 
 def main(argv):
+    only_new = argv[1] == "new"      # first scan for newly added routes, between the two daily runs
     slot = slot_now(argv[1])
     info = api.call("GET", "/runner/keys")
     day = info["day"]
@@ -44,18 +45,21 @@ def main(argv):
     queries, total = [], 0
     for k in info["keys"]:
         st = load_state(k["key"], day, slot)
-        p = plan_dates(today, "full" if slot == "am" else "near", st["latest"], st["last_seen"],
+        if only_new and st["last_seen"]:
+            continue
+        p = plan_dates(today, "full" if slot == "am" or only_new else "near", st["latest"], st["last_seen"],
                        alerted={d for (_, d) in st["alerts"]}, missing=st["missing"])
         dates = [d.isoformat() for d in p["grid"] + p["watch"] + p["rotate"]]
         queries.append({**k["spec"], "key": k["key"], "dates": dates})
         total += len(dates) * (2 if k["spec"].get("split") else 1)
     json.dump({"run": {"day": day, "slot": slot}, "queries": queries}, open(argv[2], "w"))
     shards = min(MAX_SHARDS, max(1, math.ceil(total / PER_SHARD)))
+    work = 1 if queries else 0
     print(f"slot={slot} keys={len(queries)} requests={total} shards={shards}")
     out = os.environ.get("GITHUB_OUTPUT")
     if out:
         with open(out, "a") as f:
-            f.write(f"shards={json.dumps(list(range(shards)))}\ncount={shards}\nslot={slot}\n")
+            f.write(f"shards={json.dumps(list(range(shards)))}\ncount={shards}\nslot={slot}\nwork={work}\n")
 
 
 if __name__ == "__main__":

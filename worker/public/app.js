@@ -69,7 +69,7 @@ function bigChart(c, alerts) {
     const X = (iso) => L + ((+D(iso) - t0) / (t1 - t0 || 1)) * (W - L - R), Y = (p) => T + (1 - (p - lo + pad) / (hi - lo + 2 * pad)) * (H - T - B);
     const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, class: "big" });
     for (let k = 0; k <= 3; k++) { const p = lo + ((hi - lo) * k) / 3; svg.append(s("line", { x1: L, x2: W - R, y1: Y(p), y2: Y(p), stroke: "#eef0f3" }), s("text", { x: L - 8, y: Y(p) + 4, "text-anchor": "end" }, Math.round(p).toLocaleString("en-US"))); }
-    for (let d = new Date(t0); +d <= t1; d.setDate(d.getDate() + 1)) if (d.getDate() === 1) { const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`; svg.append(s("text", { x: X(iso), y: H - 8, "text-anchor": "middle" }, `${d.getMonth() + 1} 月`)); }
+    for (let d = new Date(t0); +d <= t1; d.setDate(d.getDate() + 1)) if (d.getDate() === 1) { const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`; if (W >= 520 || d.getMonth() % 2 === 0) svg.append(s("text", { x: X(iso), y: H - 8, "text-anchor": "middle" }, `${d.getMonth() + 1} 月`)); }
     const line = c.map((x) => `${X(x.dep).toFixed(1)},${Y(x.price).toFixed(1)}`).join(" ");
     svg.append(s("rect", { x: L, y: Y(p20), width: W - L - R, height: Math.max(0, H - B - Y(p20)), fill: "rgba(26,156,72,.07)" }),
       s("line", { x1: L, x2: W - R, y1: Y(p20), y2: Y(p20), stroke: "#1a9c48", "stroke-dasharray": "4 4" }), s("text", { x: W - R - 4, y: Y(p20) - 5, "text-anchor": "end", style: "fill:#1a9c48" }, "便宜區（最便宜的 20%）"),
@@ -118,9 +118,9 @@ async function showDetail(slot, r, modId) {
   } catch (e) { slot.lastChild.textContent = e.message; }
 }
 function routeTable(rows, withMod, onPick) {
-  return h("div", { class: "tw" }, h("table", {}, h("thead", {}, h("tr", {}, [withMod ? "#" : null, "國家", "航線", "天數", "最低價出發日", "目前最低", "比全年平均", "全年走勢", withMod ? "監控" : null].filter(Boolean).map((t) => h("th", {}, t)))),
+  return h("div", { class: "tw" }, h("table", {}, h("thead", {}, h("tr", {}, [withMod ? "#" : null, "國家", "航線", "天數", "目前最低", "最低價出發日", "比全年平均", "全年走勢", withMod ? "監控" : null].filter(Boolean).map((t) => h("th", {}, t)))),
     h("tbody", {}, rows.map((r, i) => h("tr", { class: "pick rise", tabindex: 0, style: `--i:${Math.min(i, 8)}`, onkeydown: (e) => { if (e.key === "Enter") e.currentTarget.click(); }, onclick: (e) => { const tr = e.currentTarget; tr.parentNode.querySelectorAll("tr").forEach((x) => x.classList.toggle("sel", x === tr)); onPick(r); } },
-      withMod ? h("td", {}, i + 1) : null, h("td", {}, r.country), h("td", {}, routeText(r.spec)), h("td", {}, daysText(r.spec)), h("td", {}, mdw(r.low_dep)), h("td", { class: "price" }, money(r.low)), h("td", {}, diffEl(r)),
+      withMod ? h("td", {}, i + 1) : null, h("td", {}, r.country), h("td", {}, routeText(r.spec)), h("td", {}, daysText(r.spec)), h("td", { class: "price" }, money(r.low)), h("td", {}, mdw(r.low_dep)), h("td", {}, diffEl(r)),
       h("td", { style: "width:180px;padding:2px 10px" }, spark(r.prices, "spark sm")), withMod ? h("td", { style: "text-transform:none" }, r.mods.map((m) => m.name).join("、")) : null)))));
 }
 
@@ -150,16 +150,17 @@ function home() {
   const best = priced[0], deep = priced.filter((r) => diffOf(r) != null).sort((a, b) => diffOf(a) - diffOf(b))[0];
   const slot = h("div", {});
   const rank = h("div", { class: "card rise", style: "--i:1" }, h("div", { class: "head" }, h("span", { class: "name" }, "現在最便宜"), h("span", { class: "chip" }, "點任一列看全年走勢與價格日曆")),
-    priced.length ? h("div", { style: "margin-top:8px" }, routeTable(priced, true, (r) => showDetail(slot, r, (r.mods.find((m) => m.mine) || r.mods[0]).id))) : h("div", { class: "empty", style: "margin-top:8px" }, h("b", {}, "尚無價格資料"), `下次查價時間 ${nextRun()}，查完就會出現在這裡。`), slot);
+    priced.length ? h("div", { style: "margin-top:8px" }, routeTable(priced, true, (r) => showDetail(slot, r, (r.mods.find((m) => m.mine) || r.mods[0]).id))) : h("div", { class: "empty", style: "margin-top:8px" }, h("b", {}, "尚無價格資料"), "新的監控在確認 Email 後約 30 分鐘內完成第一次查價，查完就會出現在這裡。"), slot);
   const cards = mods.map((m, i) => {
     const rs = m.keys.map((k) => DATA.routes[k]).filter(Boolean), pr = rs.filter((r) => r.low != null).sort((a, b) => a.low - b.low), b = pr[0], cslot = h("div", {}), v = h("div", { class: "v" }); countUp(v, b?.low);
     const tbl = routeTable(pr.length ? pr : rs, false, (r) => showDetail(cslot, r, m.id));
     const card = h("div", { class: "card rise", style: `--i:${Math.min(i + 2, 8)}` },
       h("div", { class: "head" }, h("span", { class: "name" }, m.name), h("span", { class: "chip " + (m.status === "active" ? "ok" : "warn") }, { active: "監控中", paused: "已暫停", pending: "待確認 EMAIL" }[m.status]), m.mine ? h("span", { class: "chip pri" }, "我的") : null,
         h("span", { class: "chip" }, `${m.keys.length} 條航線`), h("span", { class: "sp" }), h("button", { class: "btn", onclick: () => openPanel(m.mine ? { id: m.id } : { copy: m.id }) }, m.mine ? "編輯設定" : "複製一份")),
-      m.status === "pending" ? h("div", { class: "note" }, "確認信已寄出。請到信箱點「確認並開始監控」，確認後才會開始查價。") : null,
+      m.status === "pending" ? h("div", { class: "note", style: "display:flex;align-items:center;gap:12px;flex-wrap:wrap" }, h("span", { style: "flex:1;min-width:200px" }, "請到信箱點確認信裡的「確認並開始監控」，確認後約 30 分鐘內完成第一次查價。"),
+        h("button", { class: "btn", onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await api(`/api/modules/${m.id}/resend`, { method: "POST", id: m.id }); toast("確認信已重新寄出。"); } catch (er) { toast(er.message, true); } b.disabled = false; } }, "重寄確認信")) : null,
       h("div", { class: "body", tabindex: 0, role: "button", onkeydown: (e) => { if (e.key === "Enter") e.currentTarget.click(); }, onclick: () => { const open = card.classList.toggle("sel"); if (open && !cslot.firstChild && b) { tbl.querySelector("tbody tr")?.classList.add("sel"); showDetail(cslot, b, m.id); } } },
-        h("div", { class: "low" }, h("div", { class: "k" }, "目前最低"), v, h("div", { class: "d" }, b ? [`${b.country}　${routeText(b.spec)}　${md(b.low_dep)} 出發　`, diffEl(b)] : h("span", { class: "muted" }, `尚未查價，下次查價 ${nextRun()}`))), b ? spark(b.prices) : h("span", {})),
+        h("div", { class: "low" }, h("div", { class: "k" }, "目前最低"), v, h("div", { class: "d" }, b ? [`${b.country}　${routeText(b.spec)}　${md(b.low_dep)} 出發　`, diffEl(b)] : h("span", { class: "muted" }, m.status === "pending" ? "確認 Email 後開始查價" : "第一次查價進行中，約 30 分鐘內完成"))), b ? spark(b.prices) : h("span", {})),
       h("div", { class: "fold-x" }, h("div", {}, h("div", { class: "sec" }, "航線明細"), tbl, cslot)));
     return card;
   });
@@ -212,7 +213,7 @@ async function openPanel({ id, copy } = {}) {
   const act = async (fn, okText) => { try { await fn(); closePanel(); toast(okText); await refresh(); } catch (e) { fail(e); } };
   const save = h("button", { class: "btn pri", onclick: async () => { save.disabled = true; try {
     if (edit) { await api(`/api/modules/${id}`, { method: "PUT", id, body: read() }); closePanel(); toast("已儲存。"); }
-    else { const r = await api("/api/modules", { method: "POST", body: read() }); store.add(r.id, r.token); closePanel(); toast(r.mailed ? "已建立。請到信箱點確認信，確認後開始監控。" : "已建立，但確認信寄送失敗，請稍後在編輯設定裡重存一次。", !r.mailed); }
+    else { const r = await api("/api/modules", { method: "POST", body: read() }); store.add(r.id, r.token); closePanel(); toast(r.mailed ? "已建立。請到信箱點確認信，確認後開始監控。" : "已建立，但確認信寄送失敗。請稍後按「重寄確認信」。", !r.mailed); }
     await refresh(); } catch (e) { fail(e); } finally { save.disabled = false; } } }, edit ? "儲存設定" : "建立監控");
   let sure = false;
   $panel.replaceChildren(

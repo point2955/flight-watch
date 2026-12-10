@@ -2,7 +2,7 @@ import { COUNTRIES, TEMPLATES, resolveDests, countryOf } from "./airports.js";
 import { DEFAULT_MAIL, FIELDS, SAMPLE_ITEMS, renderMail, sendMail, subjectOf } from "./mail.js";
 import { allow, esc, fail, hmac, json, nowIso, randHex, safeEq, sha256, taipeiDay } from "./util.js";
 
-const LIMITS = { keys: 24, dests: 6, days: 3, origins: 3, emails: 5, perEmail: 5, createPerHour: 5, confirmPerDay: 3, testPerDay: 3 };
+const LIMITS = { keys: 24, dests: 6, days: 3, origins: 3, emails: 5, perEmail: 5, createPerHour: 5, confirmPerDay: 5, testPerDay: 3 };
 const EMAIL = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[A-Za-z]{2,}$/;
 const DEFAULT_RULES = { z: 2, pct: 20, renotify: 3 };
 const str = (v, max) => String(v ?? "").replace(/[\r\n\t]+/g, " ").trim().slice(0, max);
@@ -84,13 +84,17 @@ async function saveQueries(db, id, keys) {
 async function sendConfirms(env, origin, mod, token) {
   const db = env.DB, day = taipeiDay();
   const have = await db.prepare("SELECT email, confirmed_at FROM confirms WHERE module_id = ?1").bind(mod.id).all();
-  const done = new Set(have.results.map((r) => r.email));
+  const done = new Set(have.results.filter((r) => r.confirmed_at).map((r) => r.email));
   let sent = 0;
-  for (const email of [...mod.emails.to, ...mod.emails.cc, ...mod.emails.bcc]) {
+  for (const email of [...new Set([...mod.emails.to, ...mod.emails.cc, ...mod.emails.bcc])]) {
     if (done.has(email)) continue;
     if (!(await allow(db, `cm:${email}:${day}`, LIMITS.confirmPerDay))) continue;
     const t = randHex(24);
-    await db.prepare("INSERT INTO confirms (token_hash, module_id, email, sent_at) VALUES (?1, ?2, ?3, ?4)").bind(await sha256(t), mod.id, email, nowIso()).run();
+    // a fresh link replaces any earlier unconfirmed one for this address
+    await db.batch([
+      db.prepare("DELETE FROM confirms WHERE module_id = ?1 AND email = ?2 AND confirmed_at IS NULL").bind(mod.id, email),
+      db.prepare("INSERT INTO confirms (token_hash, module_id, email, sent_at) VALUES (?1, ?2, ?3, ?4)").bind(await sha256(t), mod.id, email, nowIso()),
+    ]);
     const manage = token && email === mod.emails.to[0] ? `<p>管理連結（請保存，換裝置時用它來修改或刪除這個監控）：<br><a href="${origin}/#m=${mod.id}.${token}">${origin}/#m=${mod.id}.${token.slice(0, 6)}…</a></p>` : "";
     const html = renderMail({ mail: mod.mail, name: mod.name, items: [], type: "請確認 Email",
       intro: `有人用這個 Email 在機票監控建立了監控「${esc(mod.name)}」。確認後才會開始查價並寄送降價通知。<p><a href="${origin}/confirm?t=${t}" style="display:inline-block;background:#2563eb;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">確認並開始監控</a></p>${manage}`,
@@ -202,6 +206,11 @@ async function api(request, env, url) {
     if (sub === "" && method === "DELETE") {
       await db.batch(["modules WHERE id", "module_queries WHERE module_id", "confirms WHERE module_id", "alerts WHERE module_id"].map((t) => db.prepare(`DELETE FROM ${t} = ?1`).bind(id)));
       return json({ ok: true });
+    }
+    if (sub === "/resend" && method === "POST") {
+      const m2 = { id, name: mod.name, emails: JSON.parse(mod.emails), mail: JSON.parse(mod.mail) };
+      let n; try { n = await sendConfirms(env, origin, m2, null); } catch (e) { return fail(502, e.message === "mail not configured" ? "寄信功能尚未開通，請稍後再試" : "寄信失敗，請稍後再試"); }
+      return n ? json({ ok: true, sent: n }) : fail(429, "今天的確認信已達上限，或所有 Email 都已確認");
     }
     if (sub === "/status" && method === "POST") {
       if (mod.status === "pending") return fail(400, "請先完成 Email 確認");
