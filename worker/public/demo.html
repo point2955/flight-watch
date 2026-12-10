@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>機票監控 DEMO</title>
+<link rel="stylesheet" href="/ui.css">
+</head>
+<body>
+<div class="hd">
+  <div class="logo"><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M21 3 3 10.5l6.5 2.5L12 19.5l3-5.5 5.5 3z"/></svg></div>
+  <div class="title">機票監控</div>
+  <div class="ver">DEMO・範例資料</div>
+</div>
+<div class="bar">
+  <span class="lbl">版面</span>
+  <div class="seg" id="ver" style="width:300px"><button data-v="A" class="on">A 監控卡片</button><button data-v="B">B 便宜排行</button><button data-v="C">C 兩者合併</button></div>
+  <span class="sp"></span>
+  <button class="btn pri" id="add">新增監控</button>
+</div>
+<main id="app"></main>
+<div class="mask" id="mask"></div>
+<aside class="panel" id="panel"></aside>
+<script src="/demo.js" type="module"></script>
+</body>
+</html>
