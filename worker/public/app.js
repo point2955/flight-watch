@@ -211,12 +211,13 @@ function home() {
     priced.length ? h("div", { style: "margin-top:8px" }, routeTable(priced, true, (r) => showDetail(slot, r, r.mods[0].id))) : h("div", { class: "empty", style: "margin-top:8px" }, h("b", {}, "尚無價格資料"), "新的監控在確認 Email 後約 30 分鐘內完成第一次查價，查完就會出現在這裡。"), slot);
   const cards = mods.map((m, i) => {
     const rs = m.keys.map((k) => DATA.routes[k]).filter(Boolean), pr = rs.filter((r) => r.low != null).sort((a, b) => a.low - b.low), b = pr[0], cslot = h("div", {}), v = h("div", { class: "v" }); countUp(v, b?.low);
-    const solo = rs.length === 1 && pr.length === 1;
-    const pickFn = (x) => (x ? showDetail(cslot, x, m.id, { bare: solo }) : cslot.replaceChildren());
-    const tileEls = [...pr, ...rs.filter((r) => r.low == null)].map((r) => routeTile(r, r === b, pickFn));
-    const tiles = solo ? h("div", { class: "g-solo" }, tileEls[0], h("div", {}, verdict(b), h("div", { class: "muted", style: "font-size:12.5px;margin-top:12px;text-transform:none" }, "點左邊的色磚，展開或收起全年走勢與價格日曆。"))) : h("div", { class: "g-row" }, tileEls);
+    const pickFn = (x) => (x ? showDetail(cslot, x, m.id) : cslot.replaceChildren());
+    const tiles = h("div", { class: "g-row" }, [...pr, ...rs.filter((r) => r.low == null)].map((r) => routeTile(r, r === b, pickFn)));
+    // one naming rule: a name made of destinations is shown as the city names of its routes
+    const cities = [...new Set(rs.map((r) => r.place.split(" ").pop()))], auto = rs.length && m.name.split("、").every((t) => rs.some((r) => r.place.includes(t)));
+    const title = auto ? cities.join("、") : m.name;
     const card = h("div", { class: "card rise", style: `--i:${Math.min(i + 2, 8)}` },
-      h("div", { class: "head" }, h("span", { class: "name" }, m.name), h("span", { class: "chip " + (m.status === "active" ? "ok" : "warn") }, { active: "監控中", paused: "已暫停", pending: "待確認 EMAIL" }[m.status]), h("span", { class: "chip" }, `${m.keys.length} 條航線`), h("span", { class: "sp" }), h("button", { class: "btn", onclick: () => openPanel({ id: m.id }) }, "編輯設定"),
+      h("div", { class: "head" }, h("span", { class: "name" }, title), h("span", { class: "chip " + (m.status === "active" ? "ok" : "warn") }, { active: "監控中", paused: "已暫停", pending: "待確認 EMAIL" }[m.status]), h("span", { class: "chip" }, `${m.keys.length} 條航線`), h("span", { class: "sp" }), h("button", { class: "btn", onclick: () => openPanel({ id: m.id }) }, "編輯設定"),
         h("button", { class: "btn danger", style: "margin-left:8px", onclick: async (e) => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "再按一次確認刪除"; setTimeout(() => { delete b.dataset.sure; b.textContent = "刪除"; }, 4000); return; } try { await api(`/api/modules/${m.id}`, { method: "DELETE", id: m.id }); store.remove(m.id); toast("已刪除。"); await refresh(); } catch (err) { toast(err.message, true); } } }, "刪除")),
       m.status === "pending" ? h("div", { class: "note", style: "display:flex;align-items:center;gap:12px;flex-wrap:wrap" }, h("span", { style: "flex:1;min-width:200px" }, "請到信箱點確認信裡的「確認並開始監控」，確認後約 30 分鐘內完成第一次查價。"),
         h("button", { class: "btn", onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await api(`/api/modules/${m.id}/resend`, { method: "POST", id: m.id }); toast("確認信已重新寄出。"); } catch (er) { toast(er.message, true); } b.disabled = false; } }, "重寄確認信")) : null,
@@ -225,7 +226,7 @@ function home() {
     return card;
   });
   document.getElementById("sum").textContent = `${mods.length} 個監控・${routes.length} 條航線・下次查價 ${nextRun()}`;
-  $app.replaceChildren(h("div", { class: "sec" }, "監控清單"), ...cards, ...(priced.length >= 2 && mods.length >= 2 ? [rank] : []));
+  $app.replaceChildren(h("div", { class: "sec" }, "總覽　點任一張小卡看細項，再點一次收起"), ...cards );
 
 }
 
