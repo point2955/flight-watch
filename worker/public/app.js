@@ -9,6 +9,18 @@ const md = (iso) => (iso ? `${iso.slice(5, 7)}/${iso.slice(8, 10)}` : "-");
 const fd = (iso) => (iso ? iso.slice(0, 10).replace(/-/g, "/") : "-");
 const mdw = (iso) => (iso ? `${fd(iso)}（${WD[D(iso).getDay()]}）` : "-");
 const routeText = (sp) => (sp.days ? (sp.r && sp.r !== sp.o ? `${sp.o} → ${sp.d} → ${sp.r}` : `${sp.o} ⇄ ${sp.d}`) : `${sp.o} → ${sp.d}`);
+const METRO = { TPE: "台北", TSA: "台北", NRT: "東京", HND: "東京", KIX: "大阪", UKB: "大阪", ICN: "首爾", GMP: "首爾", BKK: "曼谷", DMK: "曼谷", LHR: "倫敦", LGW: "倫敦", IST: "伊斯坦堡", SAW: "伊斯坦堡" };
+const metroOf = (c) => METRO[c] || c;
+/** Merge the routes of one monitor that differ only by airports of the same city into one card (cheapest per date). */
+function mergeRoutes(rs) {
+  const parts = rs[0].key.split("|"), sp0 = rs[0].spec, ap = (f) => [...new Set(rs.map((r) => r.spec[f]).filter(Boolean))];
+  const by = new Map();
+  for (const r of rs) r.deps.forEach((d, i) => { const p = r.prices[i], cur = by.get(d); if (p != null && (!cur || p < cur.p)) by.set(d, { p, k: r.key }); });
+  const deps = [...by.keys()].sort(), prices = deps.map((d) => by.get(d).p), best = rs.filter((r) => r.low != null).sort((a, b) => a.low - b.low)[0];
+  const low = prices.length ? Math.min(...prices) : null;
+  return { ...(best || rs[0]), key: "M:" + rs.map((r) => r.key).sort().join("+"), keys: rs.map((r) => r.key), group: rs, deps, prices, low, avg: prices.length ? prices.reduce((a, b) => a + b, 0) / prices.length : null,
+    low_dep: low != null ? deps[prices.indexOf(low)] : null, place: rs[0].place.replace(/\S+$/, "") + metroOf(sp0.d), spec: { ...sp0, o: ap("o").join("/"), d: ap("d").join("/"), r: sp0.r ? ap("r").join("/") : null }, parts };
+}
 const daysText = (sp) => (sp.days ? `${sp.days} 天` : "單程");
 const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
 const $app = document.getElementById("app"), $panel = document.getElementById("panel"), $toast = document.getElementById("toast");
@@ -155,15 +167,17 @@ function calendar(c, onPick) {
   return box;
 }
 /** The fare of one departure day: who flies it, when, and a link to book it. */
+const gfUrl = (sp, dep) => { const back = sp.days ? new Date(Date.parse(dep + "T00:00:00Z") + sp.days * 864e5).toISOString().slice(0, 10) : null;
+  return "https://www.google.com/travel/flights?hl=zh-TW&curr=TWD&q=" + encodeURIComponent(`Flights from ${sp.o} to ${sp.d} on ${dep}` + (back && (!sp.r || sp.r === sp.o) ? ` through ${back}` : sp.days ? "" : " one way")); };
 function ticket(r, x, isLow) {
-  const sp = r.spec, back = sp.days ? new Date(Date.parse(x.dep + "T00:00:00Z") + sp.days * 864e5).toISOString().slice(0, 10) : null;
+  const sp = x.spec || r.spec, back = sp.days ? new Date(Date.parse(x.dep + "T00:00:00Z") + sp.days * 864e5).toISOString().slice(0, 10) : null;
   let a = null; try { a = x.info ? JSON.parse(x.info) : null; } catch {}
   const q = `Flights from ${sp.o} to ${sp.d} on ${x.dep}` + (back && (!sp.r || sp.r === sp.o) ? ` through ${back}` : sp.days ? "" : " one way");
   const url = "https://www.google.com/travel/flights?hl=zh-TW&curr=TWD&q=" + encodeURIComponent(q);
   const row = (k, v) => h("div", { class: "tk-r" }, h("span", {}, k), h("b", {}, v));
   return h("div", { class: "ticket" }, h("div", { class: "tk-h" }, h("span", { class: "chip " + (isLow ? "ok" : "") }, isLow ? "全年最低" : "所選日期"), h("div", { class: "tk-p" }, money(x.price))),
     row("去程", mdw(x.dep) + (a?.t ? `　${a.t} 起飛` : "")), back ? row("回程", mdw(back)) : null,
-    row("航空公司", a?.n || "待下次查價更新"), a ? row("轉機", a.s ? `${a.s} 次` : "直飛") : null, a?.m ? row("去程飛行", `${Math.floor(a.m / 60)} 小時 ${a.m % 60} 分`) : null,
+    r.group ? row("機場", routeText(sp)) : null, row("航空公司", a?.n || "待下次查價更新"), a ? row("轉機", a.s ? `${a.s} 次` : "直飛") : null, a?.m ? row("去程飛行", `${Math.floor(a.m / 60)} 小時 ${a.m % 60} 分`) : null,
     h("a", { class: "btn pri", href: url, target: "_blank", rel: "noopener", style: "margin-top:12px;width:100%;justify-content:center;text-decoration:none" }, "前往 GOOGLE FLIGHTS 訂票"));
 }
 /** Buy-or-wait box and Google's usual-price scale, from the route summary. */
@@ -180,20 +194,30 @@ function verdict(r) {
       h("div", { class: "scale-l" }, h("span", {}, "偏低"), h("span", {}, `市場行情 ${money(r.typ_lo)}–${money(r.typ_hi)}`), h("span", {}, "偏高")))); }
   return box;
 }
-/** The cheapest departure days, each one tap away from its ticket. */
-function topDays(curve, onPick, n = 6) {
-  const box = h("div", { class: "vbox top" }, h("h4", {}, `最低價行程 TOP ${n}`, h("span", { class: "muted", style: "font-weight:500;font-size:12px;margin-left:8px;text-transform:none" }, TRIP_DAYS ? `來回票價・去回間隔 ${TRIP_DAYS} 天` : "單程票價")));
+/** The cheapest trips: dates, carrier, timing, how it compares, and a booking link. */
+function topDays(curve, onPick, n = 6, r = null) {
+  const avg = curve.reduce((a, b) => a + b.price, 0) / curve.length;
+  const box = h("div", { class: "vbox top" }, h("h4", {}, `最低價行程 TOP ${n}`, h("span", { class: "muted", style: "font-weight:500;font-size:12px;margin-left:8px;text-transform:none" }, TRIP_DAYS ? `來回票價・去回間隔 ${TRIP_DAYS} 天` : "單程票價")),
+    h("div", { class: "top-hd" }, h("span", {}), h("span", {}, "行程"), h("span", {}, "航班"), h("span", {}, "票價"), h("span", {})));
   const rows = [...curve].sort((a, b) => a.price - b.price || a.dep.localeCompare(b.dep)).slice(0, n);
   box.append(...rows.map((x, i) => { let a = null; try { a = x.info ? JSON.parse(x.info) : null; } catch {}
-    const row = h("button", { type: "button", class: "top-r", onclick: () => { box.querySelectorAll(".top-r").forEach((e) => e.classList.toggle("on", e === row)); onPick(x); } },
-      h("span", { class: "rk" }, i + 1), h("span", { class: "dt" }, trip(x.dep, TRIP_DAYS, true)), h("span", { class: "al" }, a?.n || "—"), h("b", {}, money(x.price)));
+    const sp = x.spec || r?.spec || {}, off = ((x.price - avg) / avg) * 100;
+    const fl = a ? [a.t ? `${a.t} 起飛` : null, a.s ? `轉機 ${a.s} 次` : "直飛", a.m ? `${Math.floor(a.m / 60)}h${String(a.m % 60).padStart(2, "0")}` : null].filter(Boolean).join("・") : "待下次查價更新";
+    const row = h("div", { class: "top-r", role: "button", tabindex: 0, onclick: (e) => { if (e.target.closest("a")) return; box.querySelectorAll(".top-r").forEach((el) => el.classList.toggle("on", el === row)); onPick(x); } },
+      h("span", { class: "rk" }, i + 1),
+      h("span", { class: "c1" }, h("b", {}, trip(x.dep, TRIP_DAYS, true)), h("small", {}, r?.group ? routeText(sp) : TRIP_DAYS ? `來回・${TRIP_DAYS} 天` : "單程")),
+      h("span", { class: "c2" }, h("b", {}, a?.n || "—"), h("small", {}, fl)),
+      h("span", { class: "c3" }, h("b", {}, money(x.price)), h("small", { class: off < 0 ? "pos" : "" }, `${off < 0 ? "▼" : "▲"} ${Math.abs(off).toFixed(0)}% 均價`)),
+      h("a", { class: "btn sm-book", href: gfUrl(sp, x.dep), target: "_blank", rel: "noopener", title: "前往 Google Flights 訂票" }, "訂票 ↗"));
     if (!i) row.classList.add("on"); return row; }));
   return box;
 }
 async function showDetail(slot, r, modId, opts = {}) {
   slot.replaceChildren(opts.bare ? h("span", {}) : h("div", { class: "sec" }, `${r.place}　${routeText(r.spec)}　${daysText(r.spec)}`), h("div", { class: "muted", style: "padding:8px 0" }, "LOADING"));
   try {
-    const d = await api(`/api/modules/${modId}/data?key=${encodeURIComponent(r.key)}`, { id: modId });
+    const keys = r.keys || [r.key], parts = await Promise.all(keys.map((k) => api(`/api/modules/${modId}/data?key=${encodeURIComponent(k)}`, { id: modId })));
+    const by = new Map(); parts.forEach((pt, i) => { const sp = (r.group ? r.group[i] : r).spec; for (const x of pt.curve) { const c = by.get(x.dep); if (!c || x.price < c.price) by.set(x.dep, { ...x, spec: sp }); } });
+    const d = { curve: [...by.values()].sort((a, b) => a.dep.localeCompare(b.dep)), alerts: parts.flatMap((p) => p.alerts) };
     slot.lastChild.remove();
     if (d.curve.length < 2) return slot.append(h("div", { class: "empty" }, h("b", {}, "尚無價格資料"), "下次查價後就會出現全年走勢。"));
     TRIP_DAYS = r.spec?.days || 0;
@@ -204,7 +228,7 @@ async function showDetail(slot, r, modId, opts = {}) {
     const stats = h("div", { class: "d-stats" }, stat("最低", money(lo), trip(lowDay.dep, TRIP_DAYS, true), "pos"), stat("平均", money(avg), `未來 ${d.curve.length} 個出發日`), stat("最高", money(hi), trip(hiDay.dep, TRIP_DAYS, true)), stat("建議買點", money(p20), "全年最低 20% 門檻", "pos"));
     const tslot = h("div", { class: "tslot" }), choose = (x) => tslot.replaceChildren(ticket(r, x, x.price === lo)); choose(lowDay);
     slot.append(...[h("div", { class: "d-head" }, verdict(r), stats, tslot),
-      h("div", { class: "viz" }, h("div", { class: "d-left" }, bigChart(d.curve, choose), topDays(d.curve, choose)), calendar(d.curve, choose)),
+      h("div", { class: "viz" }, h("div", { class: "d-left" }, bigChart(d.curve, choose), topDays(d.curve, choose, 6, r)), calendar(d.curve, choose)),
       r.split ? h("div", { class: "note" }, "此航線無來回票報價，價格為去程與回程兩張單程票合計。") : null].filter(Boolean));
   } catch (e) { slot.lastChild.textContent = e.message; }
 }
@@ -274,14 +298,22 @@ function sortable(grid) {
 function home() {
   const mods = DATA.modules, sum = document.getElementById("sum");
   // every route is one small card; a route belongs to the monitor that created it
-  const items = mods.flatMap((m) => m.keys.map((k) => DATA.routes[k]).filter(Boolean).map((r) => ({ r, m })));
+  const items = mods.flatMap((m) => {
+    const rs = m.keys.map((k) => DATA.routes[k]).filter(Boolean);
+    if (m.merge === false) return rs.map((r) => ({ r, m }));
+    const g = new Map(); for (const r of rs) { const [, ...rest] = r.key.split("|"), sp = r.spec, sig = `${metroOf(sp.o)}-${metroOf(sp.d)}-${sp.r ? metroOf(sp.r) : ""}|${rest.join("|")}`; (g.get(sig) || g.set(sig, []).get(sig)).push(r); }
+    return [...g.values()].map((list) => ({ r: list.length > 1 ? mergeRoutes(list) : list[0], m }));
+  });
   if (!DATA.modules.length) return $app.replaceChildren(h("div", { class: "empty rise", style: "margin-top:24px" }, h("b", {}, "尚未建立航線"), "新增航線並設定通知信箱後，系統每日自動查價，出現低價時即時通知。", (document.getElementById("sum").textContent = "", ""), h("div", { style: "margin-top:14px" }, h("button", { class: "btn", style: "display:inline-block", onclick: claimDialog }, "之前建立過？用 EMAIL 找回"))));
   const rank = {}; (DATA.order || []).forEach((k, i) => { if (!(k in rank)) rank[k] = i; }); const pos = (x) => rank[`${x.m.id}|${x.r.key}`] ?? 1e6;
   const priced = items.filter((x) => x.r.low != null).sort((a, b) => pos(a) - pos(b) || a.r.low - b.r.low), waiting = items.filter((x) => x.r.low == null).sort((a, b) => pos(a) - pos(b));
   const best = [...priced].sort((a, b) => a.r.low - b.r.low)[0]?.r;
   const slot = h("div", {}), grid = h("div", { class: "g-row" });
   // every card is its own route: split it out of a multi-route monitor before editing or deleting it
-  const own = async (m, key) => (m.keys.length > 1 ? (await api(`/api/modules/${m.id}/detach`, { method: "POST", body: { key } })).id : m.id);
+  const own = async (m, key) => {
+    if (key.startsWith("M:")) { const ks = key.slice(2).split("+"); if (ks.length >= m.keys.length) return m.id;
+      let id = m.id; for (const k of ks) id = (await api(`/api/modules/${m.id}/detach`, { method: "POST", body: { key: k } })).id; return id; }
+    return m.keys.length > 1 ? (await api(`/api/modules/${m.id}/detach`, { method: "POST", body: { key } })).id : m.id; };
   const del = (m, label, key) => h("button", { class: "btn danger", onclick: async () => { const r = DATA.routes[key];
     if (!(await confirmBox("刪除這條航線？", h("span", {}, h("b", { style: "color:#1d1d1f" }, r ? `${r.place}　${routeText(r.spec)}　${daysText(r.spec)}` : "這條航線"), h("br"), "刪除後將停止查價，通知設定一併移除，無法復原。")))) return;
     try { const id = await own(m, key); await api(`/api/modules/${id}`, { method: "DELETE", id }); toast("航線已刪除。"); await refresh(); } catch (err) { toast(err.message, true); } } }, label);
@@ -450,6 +482,7 @@ if (r === "沖繩") return [INSET[0][0] - 10, INSET[0][1] - 10, INSET[1][0] - IN
   drawPicked();
   const stdO = ["TPE", "TSA", "KHH", "RMQ"], oName = { TPE: "桃園", TSA: "松山", KHH: "高雄", RMQ: "台中" }, curO = c.origins || ["TPE"];
   const origins = seg(stdO.map((o) => [o, h("span", { class: "o2" }, oName[o], h("small", {}, o))]), curO.filter((o) => stdO.includes(o)).length ? curO.filter((o) => stdO.includes(o)) : ["TPE"], true, () => count());
+  const merge = toggleSw("同城市機場合併比價", "成田＋羽田、桃園＋松山等合為一張卡，取最低價", c.merge !== false, () => {});
   const jaw = toggleSw("去回程可不同機場", "例：桃園出發、松山返回，一併比價", !!c.open_jaw, () => count());
   // trip length: a grid of day counts. One click = that length; a second click = the range between the two.
   const d0 = (c.days || [7]).slice().sort((x, y) => x - y), DMAX = Math.max(30, d0.at(-1)), SPAN = mt.limits.days - 1;
@@ -530,7 +563,7 @@ if (r === "沖繩") return [INSET[0][0] - 10, INSET[0][1] - 10, INSET[1][0] - IN
   const fields = h("div", { class: "chips" }, order.map((f) => h("span", { class: "chip" + (ml.fields.includes(f) ? " pri" : ""), "data-v": f, onclick: (e) => e.currentTarget.classList.toggle("pri") }, mt.fields[f])));
   const split = (v) => v.split(/[\s,，、;]+/).filter(Boolean);
   const read = () => ({ name: edit && name.value.trim() === cur.name && sel.join() !== (c.destinations || []).join() ? "" : name.value.trim(), emails: { to: split(email.value), cc: split(cc.value), bcc: split(bcc.value) },
-    config: { dests: sel, origins: origins.get(), open_jaw: jaw.get(), days: dsel, time: time.get(), stops: stops.get(), cabin: cabin.get(), weekdays: wd.get().map(Number),
+    config: { dests: sel, origins: origins.get(), open_jaw: jaw.get(), merge: merge.get(), days: dsel, time: time.get(), stops: stops.get(), cabin: cabin.get(), weekdays: wd.get().map(Number),
       airline_mode: alGet()[0], airlines: alGet()[1], max_hours: maxH.value, adults: adults.value, date_from: from.value, date_to: to.value, target: target.value, cap: cap.value, rules: { z: z.value, pct: pct.value, renotify: ren.value } },
     mail: { sender_name: sender.value, subject: subject.value, sort_by: sort.get(), max_items: maxItems.value, layout: layout.get(), fields: [...fields.querySelectorAll(".pri")].map((x) => x.dataset.v) } });
   // spell out exactly which routes will be created, so multi-select origins or mixed airports are never a surprise
@@ -560,7 +593,7 @@ if (r === "沖繩") return [INSET[0][0] - 10, INSET[0][1] - 10, INSET[1][0] - IN
     h("div", { class: "pb" },
       h("div", { class: "fld" }, h("label", {}, "目的地"), picked, h("div", { style: "display:grid;grid-template-columns:1.5fr 1fr;gap:8px" }, h("div", { style: "position:relative" }, dests, menu), country), cityBox,
         h("div", { class: "tags" }, h("span", { class: "muted", style: "font-size:12px;align-self:center" }, "常用組合"), Object.entries(mt.templates).map(([t, l]) => h("span", { class: "chip", onclick: () => { sel = [...l]; drawPicked(); drawCities(); count(); } }, t))),),
-      h("div", { class: "fld" }, h("label", {}, "出發地"), origins, jaw),
+      h("div", { class: "fld" }, h("label", {}, "出發地"), origins, jaw, merge),
       h("div", { class: "fld" }, h("label", { style: "display:flex;align-items:baseline;justify-content:space-between" }, "旅遊天數", dLab), dBox),
       h("div", { class: "fld" }, h("label", {}, "航空公司"), alMode, alBox),
       h("div", { class: "fld" }, h("label", {}, "通知對象", h("span", { class: "muted", style: "font-weight:500;font-size:12px;margin-left:6px" }, "選填")), mailBox),

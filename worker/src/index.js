@@ -39,7 +39,7 @@ function normalise(b) {
   const weekdays = [...new Set((c.weekdays || []).map(Number).filter((n) => n >= 0 && n <= 6))].sort();
   const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || "");
   const config = {
-    dests: destsRaw, airports: codes, origins, open_jaw: !!c.open_jaw && origins.length > 1, days,
+    dests: destsRaw, airports: codes, origins, open_jaw: !!c.open_jaw && origins.length > 1, merge: c.merge !== false, days,
     window: int(c.window, 14, 360, 360), date_from: isDate(c.date_from) ? c.date_from : null, date_to: isDate(c.date_to) ? c.date_to : null,
     weekdays: weekdays.length === 7 ? [] : weekdays,
     time: ["morning", "afternoon"].includes(c.time) ? c.time : "any", stops: int(c.stops, 0, 2, 1),
@@ -170,7 +170,7 @@ async function api(request, env, url) {
     if (!ids.length) return json({ modules: [], routes: [], gone });
     const j = JSON.stringify(ids);
     const [mods, routes] = await db.batch([
-      db.prepare("SELECT m.id, m.name, m.status, mq.key FROM modules m JOIN module_queries mq ON mq.module_id = m.id WHERE m.id IN (SELECT value FROM json_each(?1)) ORDER BY m.created_at DESC").bind(j),
+      db.prepare("SELECT m.id, m.name, m.status, COALESCE(json_extract(m.config, '$.merge'), 1) AS merge, mq.key FROM modules m JOIN module_queries mq ON mq.module_id = m.id WHERE m.id IN (SELECT value FROM json_each(?1)) ORDER BY m.created_at DESC").bind(j),
       db.prepare(`SELECT q.key, q.spec, q.split, t.low, t.high, t.avg, t.n, t.spark, t.spark_d, b.dep AS low_dep, b.typ_lo, b.typ_hi
         FROM queries q LEFT JOIN (
           SELECT key, MIN(price) AS low, MAX(price) AS high, AVG(price) AS avg, COUNT(*) AS n, json_group_array(price) AS spark, json_group_array(dep) AS spark_d
@@ -180,7 +180,7 @@ async function api(request, env, url) {
         WHERE q.key IN (SELECT key FROM module_queries WHERE module_id IN (SELECT value FROM json_each(?1)))`).bind(j, day),
     ]);
     const ms = {};
-    for (const r of mods.results) (ms[r.id] ||= { id: r.id, name: r.name, status: r.status, keys: [] }).keys.push(r.key);
+    for (const r of mods.results) (ms[r.id] ||= { id: r.id, name: r.name, status: r.status, merge: r.merge !== 0, keys: [] }).keys.push(r.key);
     const ord = await db.prepare("SELECT v FROM settings WHERE k = 'order'").first();
     return json({ gone, order: ord ? JSON.parse(ord.v) : [], modules: Object.values(ms), routes: routes.results.map((r) => { const spec = JSON.parse(r.spec); return { ...r, spec, place: placeOf(spec.d) }; }) });
   }
