@@ -281,7 +281,7 @@ async function load() {
   for (const m of modules) for (const k of m.keys) routes[k]?.mods.push(m);
   DATA = { modules, routes, order: ov.order || [] };
 }
-function nextRun() { const now = new Date(Date.now() + 8 * 3600e3), mins = now.getUTCHours() * 60 + now.getUTCMinutes(); return mins < 547 ? "09:07" : mins < 1267 ? "21:07" : "明天 09:07"; }
+function nextRun() { const now = new Date(Date.now() + 8 * 3600e3), mins = now.getUTCHours() * 60 + now.getUTCMinutes(); return mins < 757 ? "12:37" : mins < 1267 ? "21:07" : "明天 12:37"; }
 
 /** A confirmation dialog; resolves true when the person confirms. */
 function confirmBox(title, body, ok = "刪除") {
