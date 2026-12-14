@@ -393,12 +393,12 @@ async function openPanel({ id } = {}) {
   const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
   function drawAl() {
     const mode = alMode.get(), on = mode !== "any";
-    const quick = (label, sub, m, list) => h("button", { type: "button", class: "alq" + (mode === m && same(als, list) ? " on" : ""), onclick: () => { als = [...list]; setMode(m); drawAl(); } }, h("b", {}, label), h("small", {}, sub));
-    alBox.replaceChildren(h("div", { class: "alqs" }, quick("只搭傳統航空", "含行李、餐點", "only", fsc), quick("排除廉價航空", "虎航、樂桃、酷航等", "exclude", lcc)),
+    const quick = (label, m, list) => h("button", { type: "button", class: "alq" + (mode === m && same(als, list) ? " on" : ""), onclick: () => { als = [...list]; setMode(m); drawAl(); } }, label);
+    alBox.replaceChildren(h("div", { class: "alqs" }, h("span", { class: "alq-l" }, "快速設定"), quick("僅限傳統航空", "only", fsc), quick("排除廉價航空", "exclude", lcc)),
       ...(on ? groups.map(([g, list]) => h("div", { class: "alg" }, h("div", { class: "alg-h" }, g), h("div", { class: "alg-l" }, list.filter(([c]) => alName[c]).map(([code, low]) =>
         h("button", { type: "button", class: "alc" + (als.includes(code) ? " on" : ""), onclick: () => { als = als.includes(code) ? als.filter((x) => x !== code) : [...als, code]; drawAl(); } },
           alName[code], h("em", {}, code), low ? h("i", {}, "廉航") : null))))) : []),
-      on ? h("div", { class: "alsum" }, als.length ? `${mode === "only" ? "只搭" : "排除"} ${als.length} 家航空` : (mode === "only" ? "請選擇要搭乘的航空公司" : "請選擇要排除的航空公司")) : null);
+      ...(on ? [h("div", { class: "alsum" }, als.length ? `已${mode === "only" ? "指定" : "排除"} ${als.length} 家` : `尚未選擇${mode === "only" ? "指定" : "排除"}航空`)] : []));
   }
   void known;
   drawAl();
