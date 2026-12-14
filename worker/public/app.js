@@ -409,20 +409,17 @@ if (r === "沖繩") return [INSET[0][0] - 10, INSET[0][1] - 10, INSET[1][0] - IN
         h("button", { class: "btn " + (on ? "" : "pri"), style: "width:100%;justify-content:center;margin-top:14px", onclick: () => { toggle(code); info(code); } }, on ? "移出目的地" : "加入目的地"),
         h("button", { class: "btn", style: "width:100%;justify-content:center;margin-top:8px", onclick: () => focus(a.r) }, `查看${a.r}所有機場`)); };
     // ---- DEMO options ----
-    const DEMO = new URLSearchParams(location.search).has("mapdemo"), opt = { price: DEMO, arc: DEMO, dark: false, search: DEMO };
-    const sample = (c) => { let h2 = 0; for (const ch of c) h2 = (h2 * 31 + ch.charCodeAt(0)) % 997; return 6500 + (h2 % 70) * 230; };
-    const priceOf = (c) => price(c) ?? (DEMO ? sample(c) : null);
+    const opt = { price: true, arc: true }, priceOf = price;
     const pg = sv("g", { class: "prices" }), ag = sv("g", { class: "arcs" }); svg.append(ag, pg);
     const O = M.ORIGIN || { x: -60, y: H + 40 };
     const drawExtras = () => {
       pg.replaceChildren(); ag.replaceChildren();
       if (opt.price) { const ps = codes.map(priceOf).filter((x) => x != null), lo = Math.min(...ps), hi = Math.max(...ps);
         for (const c of codes) { const p = priceOf(c); if (p == null) continue; const a = AIRPORTS[c], k = (p - lo) / (hi - lo || 1), g = sv("g", { class: "pz", transform: `translate(${a.x},${a.y})` });
-          const t = sv("text", { x: 0, y: 24, "text-anchor": "middle" }); t.textContent = `$${Math.round(p / 100) / 10}k`; g.style.setProperty("--k", k); g.append(t); pg.append(g); } }
+          const t = sv("text", { x: 0, y: 24, "text-anchor": "middle" }); t.textContent = `NT$${Math.round(p / 100) / 10}k`; g.style.setProperty("--k", k); g.append(t); pg.append(g); } }
       if (opt.arc) for (const c of codes) { if (!isOn(c)) continue; const a = AIRPORTS[c], mx = (O.x + a.x) / 2, my = Math.min(O.y, a.y) - Math.abs(a.x - O.x) * 0.25 - 40, d = `M${O.x},${O.y} Q${mx},${my} ${a.x},${a.y}`;
         const path = sv("path", { d, class: "arc" }), plane = sv("path", { d: "M-6,-2 L4,0 L-6,2 L-4,0 Z M-1,0 L-4,-5 L-2,-5 L2,0 L-2,5 L-4,5 Z", class: "plane" });
         const mo = sv("animateMotion", { dur: "2.6s", repeatCount: "indefinite", rotate: "auto", path: d }); plane.append(mo); ag.append(path, plane); }
-      box.classList.toggle("dark", opt.dark);
     };
     let foot = null;
     const paint = () => { drawExtras?.();
@@ -439,9 +436,7 @@ if (r === "沖繩") return [INSET[0][0] - 10, INSET[0][1] - 10, INSET[1][0] - IN
     bg.onclick = shut;
     const q = h("input", { class: "in msearch", placeholder: "搜尋機場", oninput: () => { const v = q.value.trim(); for (const [c, g] of Object.entries(dots)) g.classList.toggle("hit", !!v && (byCode[c].includes(v) || c.includes(v.toUpperCase()) || AIRPORTS[c].note.includes(v))); svg.classList.toggle("searching", !!v); },
       onkeydown: (e) => { if (e.key === "Enter") { const c = Object.keys(dots).find((k) => dots[k].classList.contains("hit")); if (c) { toggle(c); info(c); } } } });
-    const demoBar = DEMO ? h("div", { class: "mdemo" }, h("span", {}, "DEMO"), ...[["price", "票價標籤"], ["arc", "航線弧線"], ["search", "搜尋"], ["dark", "深色"]].map(([k, t]) => h("button", { type: "button", class: opt[k] ? "on" : "", onclick: (e) => { opt[k] = !opt[k]; e.currentTarget.classList.toggle("on", opt[k]); q.style.display = opt.search ? "" : "none"; paint(); } }, t))) : null;
-    q.style.display = opt.search ? "" : "none";
-    box.append(h("div", { class: "ph" }, h("b", { style: "font-size:15px" }, M.TITLE || "日本機場地圖"), crumb, q, demoBar, h("span", { class: "sp", style: "flex:1" }), h("button", { class: "btn ico", onclick: shut, "aria-label": "關閉" }, "✕")),
+    box.append(h("div", { class: "ph" }, h("b", { style: "font-size:15px" }, M.TITLE || "日本機場地圖"), crumb, q, h("span", { class: "sp", style: "flex:1" }), h("button", { class: "btn ico", onclick: shut, "aria-label": "關閉" }, "✕")),
       h("div", { class: "mbody" }, h("div", { class: "mwrap" }, svg), h("div", { class: "mcol" }, legend, side)),
       h("div", { class: "pf" }, h("div", { class: "fsel" }), h("button", { class: "btn pri", onclick: shut }, "完成")));
     foot = box.querySelector(".fsel");

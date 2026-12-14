@@ -588,14 +588,7 @@ tbody tr.sel td{background:rgba(0,113,227,.06)}
 .jpmap .arc{fill:none;stroke:var(--primary,#0071e3);stroke-width:calc(1.6px / var(--z,1));stroke-dasharray:5 5;opacity:.7;animation:fwdash 1s linear infinite}
 @keyframes fwdash{to{stroke-dashoffset:-10}}
 .jpmap .plane{fill:var(--primary,#0071e3);transform:scale(calc(1.3 / var(--z,1)))}
-.mapmodal.dark .mwrap{background:radial-gradient(120% 90% at 70% 20%,#1d2a3a 0,#111a26 70%)}
-.mapmodal.dark .jpmap .pref{fill:color-mix(in srgb,var(--c) 30%,#1f2b3b);stroke:#0f1722}
-.mapmodal.dark .jpmap .pref.sel{fill:color-mix(in srgb,var(--c) 80%,#1f2b3b)!important}
-.mapmodal.dark .jpmap .ctx{fill:#243244;stroke:#0f1722}
-.mapmodal.dark .jpmap .apt .albl{fill:#e7edf5;stroke:#0f1722}.mapmodal.dark .jpmap .apt.on .albl{fill:#fff}
-.mapmodal.dark .jpmap .inset{fill:rgba(255,255,255,.04);stroke:#3b4b60}.mapmodal.dark .jpmap .inset-t{fill:#8a98ab}
-.mapmodal.dark .jpmap rect[fill^="url"]{opacity:.08}
-.mapmodal.dark .jpmap .pz text{stroke:#0f1722}
+
 
 .modal.cfm{max-width:400px;height:max-content;inset:0;animation:fwpop .18s}
 .cfm-t{font-size:17px;font-weight:700}.cfm-b{font-size:13.5px;color:#5b6472;line-height:1.7;margin-top:8px;text-transform:none}
