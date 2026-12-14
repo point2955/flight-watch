@@ -236,21 +236,25 @@ function topDays(curve, onPick, n = 10, r = null, onN = null) {
   const box = h("div", { class: "vbox top" }, h("h4", {}, "最低價行程", h("span", { class: "muted", style: "font-weight:500;font-size:12px;margin-left:8px;text-transform:none" }, TRIP_DAYS ? `來回票價・去回間隔 ${TRIP_DAYS} 天` : "單程票價"),
       onN ? h("span", { class: "seg sm topn" }, [10, 20, 30].map((k) => h("button", { class: k === n ? "on" : "", onclick: () => onN(k) }, `TOP ${k}`))) : null),
     h("div", { class: "top-hd" }, h("span", {}), h("span", {}, "行程"), h("span", {}, "航班"), h("span", {}, "票價"), h("span", {})));
-  const rows = [...curve].sort((a, b) => a.price - b.price || a.dep.localeCompare(b.dep)).slice(0, n);
+  // consecutive departure days on the same flight at the same price are one entry
+  const fk = (x) => { try { const a = x.info ? JSON.parse(x.info) : null; return `${x.price}|${a?.n || ""}|${a?.t || ""}|${x.spec?.o || ""}${x.spec?.d || ""}`; } catch { return String(x.price); } };
+  const groups = []; for (const x of [...curve].sort((a, b) => a.dep.localeCompare(b.dep))) { const g = groups.at(-1);
+    if (g && fk(g) === fk(x) && (D(x.dep) - D(g.grp.at(-1))) / 864e5 === 1) g.grp.push(x.dep); else groups.push({ ...x, grp: [x.dep] }); }
+  const rows = groups.sort((a, b) => a.price - b.price || a.dep.localeCompare(b.dep)).slice(0, n), sd = (iso) => `${iso.slice(5, 7)}/${iso.slice(8, 10)}（${WD[D(iso).getDay()]}）`;
   const mk = (x, i) => { let a = null; try { a = x.info ? JSON.parse(x.info) : null; } catch {}
-    const sp = x.spec || r?.spec || {}, off = ((x.price - avg) / avg) * 100;
+    const sp = x.spec || r?.spec || {}, off = ((x.price - avg) / avg) * 100, many = (x.grp?.length || 1) > 1;
     const fl = a ? [a.t ? `${a.t} 起飛` : null, a.s ? `轉機 ${a.s} 次` : "直飛", a.m ? `${Math.floor(a.m / 60)}h${String(a.m % 60).padStart(2, "0")}` : null].filter(Boolean).join("・") : "待下次查價更新";
     const row = h("div", { class: "top-r", role: "button", tabindex: 0, onclick: (e) => { if (e.target.closest("a")) return; const open = row.classList.contains("open"); box.querySelectorAll(".top-r").forEach((el) => { el.classList.toggle("on", el === row); el.classList.remove("open"); }); box.querySelectorAll(".top-x").forEach((el) => el.remove());
-      if (!open) { row.classList.add("open"); row.after(h("div", { class: "top-x" }, legsView(a), h("div", { class: "xnote" }, "回程班機請於 Google Flights 選擇；票價為來回總價。"))); } onPick(x); } },
+      if (!open) { row.classList.add("open"); row.after(h("div", { class: "top-x" }, many ? h("div", { class: "grp" }, h("span", {}, "同價出發日"), x.grp.map((dp) => h("a", { class: "btn", href: gfUrl(sp, dp), target: "_blank", rel: "noopener" }, trip(dp, TRIP_DAYS, true)))) : null, legsView(a), h("div", { class: "xnote" }, "回程班機請於 Google Flights 選擇；票價為來回總價。"))); } onPick(x); } },
       h("span", { class: "rk" + (i == null ? " ex" : "") }, i == null ? "選" : i + 1),
-      h("span", { class: "c1" }, h("b", {}, trip(x.dep, TRIP_DAYS, true)), h("small", {}, r?.group ? routeText(sp) : TRIP_DAYS ? `來回・${TRIP_DAYS} 天` : "單程")),
+      h("span", { class: "c1" }, h("b", {}, many ? `${sd(x.grp[0])} – ${sd(x.grp.at(-1))} 出發` : trip(x.dep, TRIP_DAYS, true)), h("small", {}, [many ? `${x.grp.length} 個出發日同價` : null, r?.group ? routeText(sp) : TRIP_DAYS ? `來回・${TRIP_DAYS} 天` : "單程"].filter(Boolean).join("・"))),
       h("span", { class: "c2" }, h("b", {}, a?.n || "—"), h("small", {}, fl)),
       h("span", { class: "c3" }, h("b", {}, money(x.price)), h("small", { class: off < 0 ? "pos" : "" }, `${off < 0 ? "▼" : "▲"} ${Math.abs(off).toFixed(0)}% 均價`)),
       h("span", { class: "c4" }, h("a", { class: "btn sm-book", href: gfUrl(sp, x.dep), target: "_blank", rel: "noopener", title: "前往 Google Flights 訂票" }, "訂票 ↗"), h("i", { class: "chev" })));
     return row; };
   const list = rows.map(mk); list[0]?.classList.add("on"); box.append(...list);
   // a date picked on the calendar or chart: open its row, or add it above the ranking when it is not among the cheapest
-  box.pick = (x) => { box.querySelector(".top-r.extra")?.remove(); let row = list[rows.findIndex((y) => y.dep === x.dep)];
+  box.pick = (x) => { box.querySelector(".top-r.extra")?.remove(); let row = list[rows.findIndex((y) => y.grp.includes(x.dep))];
     if (!row) { row = mk(x, null); row.classList.add("extra"); box.querySelector(".top-hd").after(row); }
     if (!row.classList.contains("open")) row.click(); row.scrollIntoView({ block: "nearest", behavior: still ? "auto" : "smooth" }); };
 
