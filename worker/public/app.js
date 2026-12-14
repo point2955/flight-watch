@@ -405,21 +405,21 @@ async function openPanel({ id } = {}) {
   // airlines: any / only these / exclude these
   let als = [...(c.airlines || [])];
   const alBox = h("div", { class: "chips", style: "margin-top:8px" });
-  const alMode = seg([["any", "不限"], ["only", "指定航空"], ["exclude", "排除航空"]], c.airline_mode || "any", false, () => drawAl());
+  // airlines: all / full-service only / custom (fly with or avoid the ones picked)
   const alName = Object.fromEntries(mt.airlines), groups = mt.airline_groups || [["全部", mt.airlines.map(([c]) => [c])]];
-  const known = new Set(groups.flatMap(([, l]) => l.map(([c]) => c))), lcc = groups.flatMap(([, l]) => l.filter((x) => x[1]).map(([c]) => c)), fsc = groups.flatMap(([, l]) => l.filter((x) => !x[1]).map(([c]) => c));
-  const setMode = (v) => alMode.querySelector(`button[data-v="${v}"]`)?.click();
-  const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+  const lcc = groups.flatMap(([, l]) => l.filter((x) => x[1]).map(([c]) => c)), same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+  const m0 = c.airline_mode || "any", top0 = m0 === "any" ? "any" : m0 === "exclude" && same(als, lcc) ? "fsc" : "custom";
+  const alMode = seg([["any", "全部航空"], ["fsc", "傳統航空"], ["custom", "自訂"]], top0, false, () => drawAl());
+  const alSub = seg([["only", "只搭乘"], ["exclude", "不搭乘"]], m0 === "exclude" && top0 === "custom" ? "exclude" : "only", false, () => drawAl());
+  alSub.classList.add("sm");
+  const alGet = () => { const t = alMode.get(); return t === "any" ? ["any", []] : t === "fsc" ? ["exclude", lcc] : [alSub.get(), als]; };
   function drawAl() {
-    const mode = alMode.get(), on = mode !== "any";
-    const quick = (label, m, list) => h("button", { type: "button", class: "alq" + (mode === m && same(als, list) ? " on" : ""), onclick: () => { als = [...list]; setMode(m); drawAl(); } }, label);
-    alBox.replaceChildren(h("div", { class: "alqs" }, h("span", { class: "alq-l" }, "快速設定"), quick("僅限傳統航空", "only", fsc), quick("排除廉價航空", "exclude", lcc)),
-      ...(on ? groups.map(([g, list]) => h("div", { class: "alg" }, h("div", { class: "alg-h" }, g), h("div", { class: "alg-l" }, list.filter(([c]) => alName[c]).map(([code, low]) =>
-        h("button", { type: "button", class: "alc" + (als.includes(code) ? " on" : ""), onclick: () => { als = als.includes(code) ? als.filter((x) => x !== code) : [...als, code]; drawAl(); } },
-          alName[code], h("em", {}, code), low ? h("i", {}, "廉航") : null))))) : []),
-      ...(on ? [h("div", { class: "alsum" }, als.length ? `已${mode === "only" ? "指定" : "排除"} ${als.length} 家` : `尚未選擇${mode === "only" ? "指定" : "排除"}航空`)] : []));
+    const t = alMode.get();
+    if (t !== "custom") return alBox.replaceChildren(h("div", { class: "alsum" }, t === "fsc" ? `已排除虎航、樂桃、酷航等 ${lcc.length} 家廉價航空` : "所有航空公司皆納入比價"));
+    alBox.replaceChildren(alSub, ...groups.map(([g, list]) => h("div", { class: "alg" }, h("div", { class: "alg-h" }, g), h("div", { class: "alg-l" }, list.filter(([code]) => alName[code]).map(([code, low]) =>
+      h("button", { type: "button", class: "alc" + (als.includes(code) ? " on" : ""), onclick: () => { als = als.includes(code) ? als.filter((x) => x !== code) : [...als, code]; drawAl(); } }, alName[code], h("em", {}, low ? `${code}・廉航` : code)))))),
+      h("div", { class: "alsum" }, als.length ? `${alSub.get() === "only" ? "只搭乘" : "不搭乘"} ${als.length} 家` : "尚未選擇航空公司"));
   }
-  void known;
   drawAl();
   const maxH = inp(c.max_hours, { type: "number", min: 2, max: 72, placeholder: "選填，例如 20" });
   const time = seg([["any", "不限"], ["morning", "上午"], ["afternoon", "下午"]], c.time || "any"), stops = seg([[0, "直飛"], [1, "最多 1 次"], [2, "不限"]], c.stops ?? 1);
@@ -436,7 +436,7 @@ async function openPanel({ id } = {}) {
   const split = (v) => v.split(/[\s,，、;]+/).filter(Boolean);
   const read = () => ({ name: edit && name.value.trim() === cur.name && sel.join() !== (c.destinations || []).join() ? "" : name.value.trim(), emails: { to: split(email.value), cc: split(cc.value), bcc: split(bcc.value) },
     config: { dests: sel, origins: origins.get(), open_jaw: jaw.get(), days: dsel, time: time.get(), stops: stops.get(), cabin: cabin.get(), weekdays: wd.get().map(Number),
-      airline_mode: alMode.get(), airlines: als, max_hours: maxH.value, adults: adults.value, date_from: from.value, date_to: to.value, target: target.value, cap: cap.value, rules: { z: z.value, pct: pct.value, renotify: ren.value } },
+      airline_mode: alGet()[0], airlines: alGet()[1], max_hours: maxH.value, adults: adults.value, date_from: from.value, date_to: to.value, target: target.value, cap: cap.value, rules: { z: z.value, pct: pct.value, renotify: ren.value } },
     mail: { sender_name: sender.value, subject: subject.value, sort_by: sort.get(), max_items: maxItems.value, layout: layout.get(), fields: [...fields.querySelectorAll(".pri")].map((x) => x.dataset.v) } });
   function count() { const b = read().config, d = b.dests.length, o = b.origins.length; let n = 0; for (const p of b.days) { const m = String(p).match(/^(\d+)\s*[-–~]\s*(\d+)$/); n += m ? Math.max(0, +m[2] - +m[1] + 1) : 1; }
     const rt = b.days.filter((x) => String(x) !== "0").length ? 1 : 0, ow = b.days.some((x) => String(x) === "0") ? 1 : 0, k = d * ((b.open_jaw ? o * o : o) * (n - ow) * rt + o * ow);

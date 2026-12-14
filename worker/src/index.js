@@ -47,7 +47,7 @@ function normalise(b) {
     cabin: ["ECONOMY", "PREMIUM_ECONOMY", "BUSINESS", "FIRST"].includes(c.cabin) ? c.cabin : "ECONOMY",
     adults: int(c.adults, 1, 6, 1), children: int(c.children, 0, 4, 0), infants: int(c.infants, 0, 2, 0),
     airline_mode: ["only", "exclude"].includes(c.airline_mode) ? c.airline_mode : "any",
-    airlines: [...new Set((Array.isArray(c.airlines) ? c.airlines : String(c.airlines ?? "").split(/[\s,，、;]+/)).map((x) => String(x).trim().toUpperCase()).filter((x) => /^[A-Z0-9]{2}$/.test(x)))].sort().slice(0, 12),
+    airlines: [...new Set((Array.isArray(c.airlines) ? c.airlines : String(c.airlines ?? "").split(/[\s,，、;]+/)).map((x) => String(x).trim().toUpperCase()).filter((x) => /^[A-Z0-9]{2}$/.test(x)))].sort().slice(0, 24),
     max_hours: c.max_hours ? int(c.max_hours, 2, 72, null) : null,
     target: c.target ? int(c.target, 1, 9999999, null) : null, cap: c.cap ? int(c.cap, 1, 9999999, null) : null,
     rules: { z: Math.min(4, Math.max(1, Number(c.rules?.z) || DEFAULT_RULES.z)), pct: int(c.rules?.pct, 5, 50, DEFAULT_RULES.pct), renotify: int(c.rules?.renotify, 1, 20, DEFAULT_RULES.renotify) },

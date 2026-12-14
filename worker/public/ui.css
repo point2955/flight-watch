@@ -542,3 +542,8 @@ tbody tr.sel td{background:rgba(0,113,227,.06)}
 .fchip i{font-style:normal;font-size:11px;color:#86868b;width:16px;height:16px;display:grid;place-items:center;border-radius:4px}
 .fchip:hover i{background:rgba(0,0,0,.08);color:#1d1d1f}
 .alq{align-items:center;justify-content:center;line-height:1;padding:0 12px}.alqs{margin-top:10px}
+
+.seg.sm{margin-bottom:4px}.seg.sm button{height:28px;font-size:12.5px}
+.alc em{font-style:normal;font-size:10.5px;color:#86868b;font-weight:500}
+.alc i{display:none}
+.alsum{margin-top:8px;font-size:12.5px;color:#5b6472;line-height:1.6}
