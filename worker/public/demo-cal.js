@@ -10,31 +10,24 @@ function prep(R) { const ds = Object.keys(R.by).sort(), ps = ds.map((d) => R.by[
   const months = []; const a = new Date(ds[0] + "T00:00"), z = new Date(ds.at(-1) + "T00:00");
   for (let m = new Date(a.getFullYear(), a.getMonth(), 1); m <= z; m = new Date(m.getFullYear(), m.getMonth() + 1, 1)) { const n = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate(), days = []; for (let d = 1; d <= n; d++) { const s = iso(new Date(m.getFullYear(), m.getMonth(), d)); days.push({ s, d, p: R.by[s] ?? null }); } months.push({ m, days, lead: (m.getDay() + 6) % 7 }); }
   const top = new Set(ds.slice().sort((x, y) => R.by[x] - R.by[y] || x.localeCompare(y)).slice(0, 5));
-  return { months, lo: ps[0], hi: ps.at(-1), q20: q(.2), q40: q(.4), q60: q(.6), q80: q(.8), q10: q(.1), top }; }
+  const rank = new Map([...top].map((d, i) => [d, i + 1]));
+  return { rank, months, lo: ps[0], hi: ps.at(-1), q20: q(.2), q40: q(.4), q60: q(.6), q80: q(.8), q10: q(.1), top }; }
 const mName = (m) => `${m.getFullYear() !== new Date().getFullYear() && m.getMonth() === 0 ? m.getFullYear() + " 年 " : ""}${m.getMonth() + 1} 月`;
 
+const col = (S, p) => p <= S.q20 ? "#1a9c48" : p <= S.q40 ? "#8fd0a5" : p <= S.q60 ? "#dfe3ea" : p <= S.q80 ? "#f3c6c1" : "#e08a83";
+const heat = (S, pick, cell) => [h("div", { class: "heat" }, S.months.map((M) => h("div", {}, h("div", { class: "m" }, mName(M.m)), h("div", { class: "g" }, Array.from({ length: M.lead }, () => h("span")), M.days.map((x) => { if (x.p == null) return h("i"); const top = S.rank.get(x.s), c = cell(x, top);
+  return h("i", { "data-p": x.p, class: c.cls || "", style: `background:${c.bg || col(S, x.p)}`, title: `${x.s}　${money(x.p)}`, onclick: (e) => pick(x, e.currentTarget) }, c.txt || ""); }))))),
+  h("div", { class: "legend" }, "低", ...["#1a9c48", "#8fd0a5", "#dfe3ea", "#f3c6c1", "#e08a83"].map((c) => h("i", { style: `background:${c}` })), "高")];
 const V = {
-  A: { name: "A　分級色塊", desc: "維持現在的版面。顏色改依「排名」分五級（每級各占 20% 的日期），不再被少數高價日拉歪；白點只標最便宜的 5 天。",
-    draw(S, pick) { const col = (p) => p <= S.q20 ? "#1a9c48" : p <= S.q40 ? "#8fd0a5" : p <= S.q60 ? "#dfe3ea" : p <= S.q80 ? "#f3c6c1" : "#e08a83";
-      return [h("div", { class: "heat" }, S.months.map((M) => h("div", {}, h("div", { class: "m" }, mName(M.m)), h("div", { class: "g" }, Array.from({ length: M.lead }, () => h("span")), M.days.map((x) => x.p == null ? h("i") : h("i", { "data-p": x.p, class: S.top.has(x.s) ? "top" : "", style: `background:${col(x.p)}`, title: `${x.s}　${money(x.p)}`, onclick: (e) => pick(x, e.currentTarget) })))))),
-        h("div", { class: "legend" }, "低", ...["#1a9c48", "#8fd0a5", "#dfe3ea", "#f3c6c1", "#e08a83"].map((c) => h("i", { style: `background:${c}` })), "高　　白點：最便宜的 5 天")]; } },
-  B: { name: "B　只標低價", desc: "不用紅色。一般日期一律淺灰，只有最便宜的 20% 上綠色、最便宜的 5 天深綠，一眼只看到該買的日子。",
-    draw(S, pick) { const col = (x) => S.top.has(x.s) ? "#12813a" : x.p <= S.q10 ? "#1a9c48" : x.p <= S.q20 ? "#8fd0a5" : "#dfe3ea";
-      return [h("div", { class: "heat" }, S.months.map((M) => h("div", {}, h("div", { class: "m" }, mName(M.m)), h("div", { class: "g" }, Array.from({ length: M.lead }, () => h("span")), M.days.map((x) => x.p == null ? h("i") : h("i", { "data-p": x.p, style: `background:${col(x)}`, title: `${x.s}　${money(x.p)}`, onclick: (e) => pick(x, e.currentTarget) })))))),
-        h("div", { class: "legend" }, h("i", { style: "background:#12813a" }), "最便宜 5 天", h("i", { style: "background:#1a9c48;margin-left:10px" }), "最低 10%", h("i", { style: "background:#8fd0a5;margin-left:10px" }), "最低 20%", h("i", { style: "background:#dfe3ea;margin-left:10px" }), "一般")]; } },
-  C: { name: "C　月曆含價格", desc: "像訂票網站的月曆：每格直接寫日期與票價（千元），最低 20% 綠底、全年最低深綠。資訊最完整，版面較高。",
-    draw(S, pick) { return [h("div", { class: "num" }, S.months.map((M) => h("div", {}, h("div", { class: "m" }, mName(M.m)), h("div", { class: "g" }, ["一", "二", "三", "四", "五", "六", "日"].map((w) => h("div", { class: "wd" }, w)), Array.from({ length: M.lead }, () => h("span")),
-        M.days.map((x) => x.p == null ? h("div", { class: "c none" }, x.d) : h("div", { class: "c" + (x.p === S.lo ? " best" : x.p <= S.q20 ? " low" : ""), "data-p": x.p, onclick: (e) => pick(x, e.currentTarget) }, x.d, h("b", {}, (x.p / 1000).toFixed(1) + "k")))))))]; } },
-  D: { name: "D　每月一列", desc: "每個月一列長條，條越矮越便宜，右側直接列出該月最低價與日期。適合比較「哪個月便宜」。",
-    draw(S, pick) { const best = Math.min(...S.months.map((M) => Math.min(...M.days.filter((x) => x.p != null).map((x) => x.p), Infinity)));
-      return [h("div", { class: "rows" }, S.months.map((M) => { const ok = M.days.filter((x) => x.p != null), mn = ok.length ? ok.reduce((a, b) => (b.p < a.p ? b : a)) : null;
-        return h("div", { class: "r" + (mn && mn.p === best ? " bestm" : "") }, h("div", { class: "mm" }, mName(M.m)),
-          h("div", { class: "s" }, M.days.map((x) => x.p == null ? h("i", { class: "none" }) : h("i", { class: x.p === S.lo ? "best" : x.p <= S.q20 ? "low" : "", "data-p": x.p, style: `height:${10 + 90 * (x.p - S.lo) / (S.hi - S.lo || 1)}%`, title: `${x.s}　${money(x.p)}`, onclick: (e) => pick(x, e.currentTarget) }))),
-          h("div", { class: "mn" }, mn ? [h("b", {}, money(mn.p)), h("small", {}, label(mn.s, 0))] : h("small", {}, "尚無報價"))); })),
-        h("div", { class: "legend" }, h("i", { style: "background:#1a9c48" }), "全年最低", h("i", { style: "background:#7cc795;margin-left:10px" }), "最低 20%", h("i", { style: "background:#cfd5dd;margin-left:10px" }), "一般")]; } },
+  dot: { name: "現在　白點", desc: "目前的做法：最便宜的 5 天在格子中間加白點。", draw: (S, pick) => heat(S, pick, (x, top) => ({ cls: top ? "top" : "" })) },
+  num: { name: "1　名次數字", desc: "最便宜的 5 天直接寫 1–5 名，一眼知道哪天最便宜、哪天第二。", draw: (S, pick) => heat(S, pick, (x, top) => ({ cls: top ? "n" : "", txt: top || "", bg: top ? "#0b6b36" : null })) },
+  deep: { name: "2　加深顏色", desc: "不加任何記號，最便宜的 5 天用更深的墨綠，其餘照色階。最乾淨。", draw: (S, pick) => heat(S, pick, (x, top) => ({ bg: top ? "#07552a" : null })) },
+  ring: { name: "3　外框", desc: "最便宜的 5 天加一圈深色外框並略為放大，像被圈起來。", draw: (S, pick) => heat(S, pick, (x, top) => ({ cls: top ? "ring" : "" })) },
+  star: { name: "4　星號", desc: "最便宜的 5 天格內放白色星號，比圓點更有「推薦」的意思。", draw: (S, pick) => heat(S, pick, (x, top) => ({ cls: top ? "n" : "", txt: top ? "★" : "" })) },
+  one: { name: "5　只標第一名", desc: "只有全年最低那一天標記（皇冠色塊＋數字 1），其餘不標，畫面最單純。", draw: (S, pick) => heat(S, pick, (x, top) => ({ cls: top === 1 ? "n gold" : "", txt: top === 1 ? "1" : "" })) },
 };
 
-const routes = await load(); let ri = 0, vk = new URLSearchParams(location.search).get("v") || "A";
+const routes = await load(); let ri = 0, vk = new URLSearchParams(location.search).get("v") || "num";
 $("route").append(...routes.map((r, i) => h("option", { value: i }, r.name))); $("route").onchange = (e) => { ri = +e.target.value; draw(); };
 function draw() { const R = routes[ri], S = prep(R), out = h("div", { class: "pick" }, "點選日期可查看行程與票價");
   $("tabs").replaceChildren(...Object.entries(V).map(([k, v]) => h("button", { class: k === vk ? "on" : "", onclick: () => { vk = k; history.replaceState(0, "", "?v=" + k); draw(); } }, v.name)));
