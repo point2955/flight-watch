@@ -212,6 +212,8 @@ const bagText = (a) => { const c = alCode(a); if (!c) return null; const b = BAG
   if (!b[0]) return `不含託運，${b[1].replace("需加購", "可加購")}`; return b[0] === b[1] ? `含 ${b[0]}` : `最低票價含 ${b[0]}，較高票價含 ${b[1]}`; };
 const AP_NAME = { TPE: "桃園國際機場", TSA: "松山機場", KHH: "高雄國際機場", RMQ: "台中國際機場" }, CITYNAME = {};
 const apName = (c) => AP_NAME[c] || (CITYNAME[c] ? CITYNAME[c].replace(/（.*）/, "") : c);
+/** Legroom as reported ("31 inches", "79 cm") → centimetres. */
+const legCm = (t) => { const n = parseFloat(t); return !n ? t : /cm/i.test(t) ? `${Math.round(n)} 公分` : `${Math.round(n * 2.54)} 公分`; };
 /** One outbound itinerary, leg by leg, with the cabin details Google reports. */
 function legsView(a) {
   const L = a?.l || [];
@@ -222,7 +224,7 @@ function legsView(a) {
     h("div", { class: "leg" },
       h("div", { class: "tl" }, h("div", { class: "pt" }, h("b", {}, g.dt), `・${apName(g.o)}（${g.o}）`), h("div", { class: "du" }, `飛行時間 ${Math.floor(g.m / 60)} 小時 ${g.m % 60} 分`), h("div", { class: "pt" }, h("b", {}, g.at + (g.on ? " +1" : "")), `・${apName(g.d)}（${g.d}）`),
         h("div", { class: "meta" }, [g.c && g.f ? `${g.c} ${g.f}` : null, g.ac || null].filter(Boolean).join("・"))),
-      h("ul", { class: "am" }, !i && bagText(a) ? h("li", { class: "bag" }, `託運行李：${bagText(a)}`) : null, g.lr ? h("li", {}, `腿部空間 ${g.lr}`) : null, yes(g.tv, "座椅螢幕", "無座椅螢幕"), g.usb ? h("li", {}, "USB 充電") : yes(g.pw, "座位電源", "無座位電源"), yes(g.wf, "機上 Wi-Fi", "無 Wi-Fi"))),
+      h("ul", { class: "am" }, !i && bagText(a) ? h("li", { class: "bag" }, `託運行李：${bagText(a)}`) : null, g.lr ? h("li", {}, `腿部空間 ${legCm(g.lr)}`) : null, yes(g.tv, "座椅螢幕", "無座椅螢幕"), g.usb ? h("li", {}, "USB 充電") : yes(g.pw, "座位電源", "無座位電源"), yes(g.wf, "機上 Wi-Fi", "無 Wi-Fi"))),
   ]).flat());
 }
 /** The cheapest trips: dates, carrier, timing, how it compares, and a booking link. */
