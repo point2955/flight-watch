@@ -375,3 +375,10 @@
 - V 1.26.2：分頁標題改為「SKUMA FLIGHTS｜熊便宜」（使用者選定）。
 - V 1.26.3：查價時間改為整齊時刻：10:30、12:30（全面）、16:30、21:10（避開整點，GitHub 排程在整點最易延遲）。
 - V 1.26.4：頁首移除航線數、下次查價、每日查價次數摘要（使用者認為不需顯示）。
+
+## ADR-042　搬遷到個人 Cloudflare 帳號（V 1.27.0）
+
+- 原本部署在公司信箱（kenlu@91app.com）註冊的 Cloudflare 帳號；改到個人帳號 point2955@gmail.com，避免私人工具與朋友的信箱資料放在公司系統，也不受公司帳號權限異動影響。
+- 新網址：https://flight-watch.point2955.workers.dev（原本想用子網域 skuma，Cloudflare 回應衝突〈已被使用〉，沿用帳號建立時自動配發的 point2955）。
+- 搬遷方式：一次性 workflow 以舊權杖匯出 D1（不落地、不上傳），以新權杖建立資料庫並匯入，確認筆數（航線組 3、最新價 3,896、歷史價 4,583）後部署；完成後移除該 workflow。
+- GitHub Secrets：CLOUDFLARE_API_TOKEN 改為個人帳號權杖；CLOUDFLARE_API_TOKEN_OLD 為搬遷暫用，確認後刪除。舊帳號的 Worker、D1 與權杖於使用者確認後刪除。
