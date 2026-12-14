@@ -594,3 +594,5 @@ tbody tr.sel td{background:rgba(0,113,227,.06)}
 .cfm-t{font-size:17px;font-weight:700}.cfm-b{font-size:13.5px;color:#5b6472;line-height:1.7;margin-top:8px;text-transform:none}
 .cfm-f{display:flex;justify-content:flex-end;gap:8px;padding:14px 22px 20px}
 .btn.danger-solid{background:#d4443c;border-color:#d4443c;color:#fff}.btn.danger-solid:hover{background:#b9362f}
+.g-b i.none{height:6px;background:repeating-linear-gradient(90deg,#cfd5dd 0 3px,transparent 3px 6px)!important;border-radius:2px}
+.g-b{min-width:0}.g-b em{font-size:9.5px}

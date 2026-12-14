@@ -84,10 +84,14 @@ function routeTile(r, best, onPick) {
   const name = h("div", { class: "g-name" }, h("b", {}, r.place), h("span", {}, `${routeText(r.spec)}・${daysText(r.spec)}`), r.low == null ? null : h("i", { class: "chev", "aria-hidden": "true" }));
   if (r.low == null) return h("div", { class: "g-col" }, name, h("div", { class: "g-tile", style: "border-radius:14px" }, h("div", { class: "g-k" }, "目前最低"), h("div", { class: "g-v muted", style: "font-size:18px;font-weight:600;margin-top:6px" }, "查價中"), h("div", { class: "g-bars" }, Array.from({ length: 11 }, (_, k) => h("div", { class: "g-b" }, h("i", { class: "wait", style: `height:${24 + ((k * 37) % 40)}%` }))))));
   const mon = []; r.prices.forEach((p, k) => { const d = D(r.deps[k]), key = d.getFullYear() * 12 + d.getMonth(), l = mon.at(-1); if (l && l.key === key) { if (p < l.p) { l.p = p; l.dep = r.deps[k]; } } else mon.push({ key, p, dep: r.deps[k], m: d.getMonth() + 1 }); });
-  const lo = r.low, hi = Math.max(...mon.map((x) => x.p)), H = (v) => 16 + ((v - lo) / (hi - lo || 1)) * 84, off = ((r.low - r.avg) / r.avg) * 100;
+  // always show the next 12 months; a month without fares is a faint stub, so gaps are visible rather than hidden
+  { const now = new Date(Date.now() + 8 * 3600e3), have = new Map(mon.map((x) => [x.key, x])), all = [];
+    for (let i = 0; i < 12; i++) { const y = now.getUTCFullYear(), m0 = now.getUTCMonth() + i, key = y * 12 + m0; all.push(have.get(key) || { key, p: null, m: (m0 % 12) + 1 }); }
+    mon.splice(0, mon.length, ...all); }
+  const got = mon.filter((x) => x.p != null), lo = r.low, hi = Math.max(...got.map((x) => x.p)), H = (v) => 16 + ((v - lo) / (hi - lo || 1)) * 84, off = ((r.low - r.avg) / r.avg) * 100;
   const col = h("div", { class: "g-col pick", tabindex: 0, role: "button", onkeydown: (e) => { if (e.key === "Enter") col.click(); }, onclick: () => { const was = col.classList.contains("sel"); col.parentNode.querySelectorAll(".g-col").forEach((x) => { x.classList.toggle("sel", x === col && !was); x.setAttribute("aria-expanded", x === col && !was); }); onPick(was ? null : r); } }, name,
     h("div", { class: "g-tile" + (best ? " best" : "") }, h("div", { class: "g-k" }, "目前最低"), (() => { const v = h("div", { class: "g-v" }); countUp(v, lo); return v; })(),
-      h("div", { class: "g-bars" }, mon.map((x) => h("div", { class: "g-b" }, h("i", { class: x.p === lo ? "min" : "", style: `height:${H(x.p)}%`, title: `${x.m} 月最低　${money(x.p)}　${fd(x.dep)} 出發` }), h("em", {}, x.m))))),
+      h("div", { class: "g-bars" }, mon.map((x) => h("div", { class: "g-b" }, x.p == null ? h("i", { class: "none", title: `${x.m} 月目前沒有符合條件的報價` }) : h("i", { class: x.p === lo ? "min" : "", style: `height:${H(x.p)}%`, title: `${x.m} 月最低　${money(x.p)}　${trip(x.dep, r.spec.days, true)}` }), h("em", {}, x.m))))),
     h("div", { class: "g-sub" }, h("div", { class: "g-k" }, r.spec.days ? `最低價行程・${r.spec.days} 天` : "最低價出發日"), h("div", { class: "g-s", style: "font-size:15px" }, trip(r.low_dep, r.spec.days, true))),
     h("div", { class: "g-sub dark" }, h("div", { class: "g-k" }, "比全年平均"), h("div", { class: "g-s" + (off < 0 ? " pos" : "") }, `${off < 0 ? "▼" : "▲"} ${Math.abs(off).toFixed(1)}%`, h("small", {}, `平均 ${money(r.avg)}`))));
   return col;
