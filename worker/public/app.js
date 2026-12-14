@@ -40,6 +40,12 @@ function slide(el, onChange) {
   el.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; el.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); move(); onChange?.(b.dataset.v); });
   requestAnimationFrame(move); new ResizeObserver(move).observe(el); return el;
 }
+/** On/off switch with its state written next to it. */
+const toggleSw = (title, sub, on, onChange) => {
+  const st = h("span", { class: "sw-st" }), el = h("button", { type: "button", class: "swr", role: "switch" }, h("span", { class: "sw-t" }, h("b", {}, title), sub ? h("small", {}, sub) : null), h("span", { class: "sw-k" }, h("i"), st));
+  const set = (v) => { on = v; el.classList.toggle("on", on); el.setAttribute("aria-checked", on); st.textContent = on ? "啟用" : "停用"; };
+  el.onclick = () => { set(!on); onChange?.(); }; el.get = () => on; set(!!on); return el;
+};
 const seg = (opts, value, multi, onChange) => {
   const vals = multi ? value.map(String) : [String(value)];
   const el = h("div", { class: "seg" }, opts.map(([v, t]) => h("button", { type: "button", "data-v": v, class: vals.includes(String(v)) ? "on" : "" }, t)));
@@ -270,9 +276,9 @@ async function openPanel({ id } = {}) {
   function drawPicked() { picked.replaceChildren(...sel.map((d) => h("span", { class: "chip pri", title: "點一下移除", onclick: () => { sel = sel.filter((x) => x !== d); drawPicked(); drawCities(); count(); } }, `${d}${codeOf[d] ? " " + codeOf[d] : ""} ✕`))); picked.style.display = sel.length ? "" : "none"; }
   function drawCities() { cityBox.replaceChildren(...(mt.places[country.value] || []).map(([city, code]) => h("span", { class: "chip" + (sel.includes(city) ? " pri" : ""), onclick: () => { sel = sel.includes(city) ? sel.filter((x) => x !== city) : [...sel, city]; drawPicked(); drawCities(); count(); } }, `${city} ${code}`))); }
   drawPicked();
-  const stdO = ["TPE", "KHH", "TSA", "RMQ"], curO = c.origins || ["TPE"];
-  const origins = seg(stdO.map((o) => [o, o]), curO.filter((o) => stdO.includes(o)).length ? curO.filter((o) => stdO.includes(o)) : ["TPE"], true, () => count());
-  const jaw = seg([["1", "包含"], ["0", "不含"]], c.open_jaw ? "1" : "0", false, () => count());
+  const stdO = ["TPE", "TSA", "KHH", "RMQ"], oName = { TPE: "桃園", TSA: "松山", KHH: "高雄", RMQ: "台中" }, curO = c.origins || ["TPE"];
+  const origins = seg(stdO.map((o) => [o, h("span", { class: "o2" }, oName[o], h("small", {}, o))]), curO.filter((o) => stdO.includes(o)).length ? curO.filter((o) => stdO.includes(o)) : ["TPE"], true, () => count());
+  const jaw = toggleSw("去回程可不同機場", "例：桃園出發、松山返回，一併比價", !!c.open_jaw, () => count());
   // trip length: a grid of day counts. One click = that length; a second click = the range between the two.
   const d0 = (c.days || [7]).slice().sort((x, y) => x - y), DMAX = Math.max(30, d0.at(-1)), SPAN = mt.limits.days - 1;
   let lo = d0[0], hi = d0[0] === 0 ? 0 : Math.min(d0.at(-1), d0[0] + SPAN), dsel = [], fresh = true;
@@ -339,7 +345,7 @@ async function openPanel({ id } = {}) {
   const fields = h("div", { class: "chips" }, order.map((f) => h("span", { class: "chip" + (ml.fields.includes(f) ? " pri" : ""), "data-v": f, onclick: (e) => e.currentTarget.classList.toggle("pri") }, mt.fields[f])));
   const split = (v) => v.split(/[\s,，、;]+/).filter(Boolean);
   const read = () => ({ name: edit && name.value.trim() === cur.name && sel.join() !== (c.destinations || []).join() ? "" : name.value.trim(), emails: { to: split(email.value), cc: split(cc.value), bcc: split(bcc.value) },
-    config: { dests: sel, origins: origins.get(), open_jaw: jaw.get() === "1", days: dsel, time: time.get(), stops: stops.get(), cabin: cabin.get(), weekdays: wd.get().map(Number),
+    config: { dests: sel, origins: origins.get(), open_jaw: jaw.get(), days: dsel, time: time.get(), stops: stops.get(), cabin: cabin.get(), weekdays: wd.get().map(Number),
       airline_mode: alMode.get(), airlines: als, max_hours: maxH.value, adults: adults.value, date_from: from.value, date_to: to.value, target: target.value, cap: cap.value, rules: { z: z.value, pct: pct.value, renotify: ren.value } },
     mail: { sender_name: sender.value, subject: subject.value, sort_by: sort.get(), max_items: maxItems.value, layout: layout.get(), fields: [...fields.querySelectorAll(".pri")].map((x) => x.dataset.v) } });
   function count() { const b = read().config, d = b.dests.length, o = b.origins.length; let n = 0; for (const p of b.days) { const m = String(p).match(/^(\d+)\s*[-–~]\s*(\d+)$/); n += m ? Math.max(0, +m[2] - +m[1] + 1) : 1; }
@@ -358,7 +364,7 @@ async function openPanel({ id } = {}) {
     h("div", { class: "pb" },
       h("div", { class: "fld" }, h("label", {}, "目的地"), picked, h("div", { style: "display:grid;grid-template-columns:1.5fr 1fr;gap:8px" }, h("div", { style: "position:relative" }, dests, menu), country), cityBox,
         h("div", { class: "tags" }, h("span", { class: "muted", style: "font-size:12px;align-self:center" }, "常用組合"), Object.entries(mt.templates).map(([t, l]) => h("span", { class: "chip", onclick: () => { sel = [...l]; drawPicked(); drawCities(); count(); } }, t))),),
-      h("div", { class: "fld" }, h("label", {}, "出發地"), origins, h("div", { style: "display:grid;grid-template-columns:1fr 150px;gap:8px;align-items:center;margin-top:8px" }, h("span", { class: "hint", style: "margin:0" }, "允許不同機場去回"), jaw)),
+      h("div", { class: "fld" }, h("label", {}, "出發地"), origins, jaw),
       h("div", { class: "fld" }, h("label", { style: "display:flex;align-items:baseline;justify-content:space-between" }, "旅遊天數", dLab), dBox),
       h("div", { class: "fld" }, h("label", {}, "航空公司"), alMode, alBox),
       h("div", { class: "fld" }, h("label", {}, "通知對象"), mailBox),

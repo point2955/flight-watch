@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>機票監控 DEMO：目的地與出發地</title>
+<link rel="stylesheet" href="/ui.css">
+<link rel="stylesheet" href="/demo-pick.css">
+</head>
+<body>
+<div class="hd">
+  <div class="logo"><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M21 3 3 10.5l6.5 2.5L12 19.5l3-5.5 5.5 3z"/></svg></div>
+  <div class="title">機票監控</div>
+  <div class="ver">DEMO・目的地與出發地</div>
+</div>
+<div class="bar">
+  <span class="lbl">選擇方式</span>
+  <div class="seg" id="ver" style="width:720px;flex:none">
+    <button data-v="A" class="on">A 航線列</button><button data-v="B">B 國家分頁</button><button data-v="C">C 熱門卡片</button><button data-v="D">D 一句話</button>
+  </div>
+</div>
+<main id="app" style="display:grid;grid-template-columns:420px 1fr;gap:28px;align-items:start;padding-top:24px">
+  <div class="panel-demo" id="pane"></div>
+  <div><div class="sec">這個方案的重點</div><div class="card" id="why" style="margin-top:8px;line-height:1.8;font-size:14px"></div>
+    <div class="sec" style="margin-top:20px">目前選取的結果</div><div class="card" id="out" style="margin-top:8px;font-size:14px"></div></div>
+</main>
+<script src="/demo-pick.js" type="module"></script>
+</body>
+</html>
