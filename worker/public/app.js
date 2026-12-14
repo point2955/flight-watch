@@ -298,7 +298,7 @@ async function load() {
   for (const m of modules) for (const k of m.keys) routes[k]?.mods.push(m);
   DATA = { modules, routes, order: ov.order || [] };
 }
-function nextRun() { const now = new Date(Date.now() + 8 * 3600e3), mins = now.getUTCHours() * 60 + now.getUTCMinutes(), T = [[637, "10:37"], [757, "12:37"], [997, "16:37"], [1267, "21:07"]]; return (T.find(([m]) => mins < m) || [0, "明天 10:37"])[1]; }
+function nextRun() { const now = new Date(Date.now() + 8 * 3600e3), mins = now.getUTCHours() * 60 + now.getUTCMinutes(), T = [[630, "10:30"], [750, "12:30"], [990, "16:30"], [1270, "21:10"]]; return (T.find(([m]) => mins < m) || [0, "明天 10:30"])[1]; }
 
 /** A confirmation dialog; resolves true when the person confirms. */
 function confirmBox(title, body, ok = "刪除") {
