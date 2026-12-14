@@ -704,3 +704,51 @@ html[data-theme=sun]{--bg:#fffaf0;--surface:#fff;--surface-2:#fbf6ea;--border:#e
 @media (max-width:900px){.trip-legs.two{grid-template-columns:1fr}}
 .trip-legs.two .leg{grid-template-columns:1fr}
 .lg-t{font-size:12px;font-weight:700;color:var(--text-2);margin-bottom:8px;letter-spacing:.04em}
+/* ---------- detail header ---------- */
+.dcard>.head .name{display:flex;align-items:baseline;gap:10px;min-width:0}
+.dcard>.head .name b{font-size:16px;font-weight:700}.dcard>.head .name small{font-size:12.5px;color:var(--text-muted);text-transform:none}
+.dcard .head .sheet-back{display:none}
+/* ---------- phone ---------- */
+@media (max-width:720px){
+  main,#app{padding-left:12px;padding-right:12px}
+  .hd{padding:0 14px}
+  .viz{grid-template-columns:1fr}
+  .viz+.vbox{margin-top:12px}
+  body.sheet-open{overflow:hidden}
+  .card.sheet{position:fixed;inset:0;z-index:40;margin:0!important;border:0;border-radius:0;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--bg);padding:0 12px 32px;animation:sheetIn .26s cubic-bezier(.2,.9,.3,1)}
+  @keyframes sheetIn{from{transform:translateY(24px);opacity:0}}
+  .card.sheet>.head{position:sticky;top:0;z-index:3;margin:0 -12px 12px;padding:10px 12px;background:var(--surface);border-bottom:1px solid var(--line);flex-wrap:nowrap}
+  .card.sheet .head .sheet-back{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;font-size:22px;line-height:1;padding:0}
+  .dcard>.head .name{flex-direction:column;gap:0;flex:1}
+  .dcard>.head .name small{font-size:11.5px}
+  .dcard>.head .sp{display:none}
+  .dcard>.head .btn{height:32px;padding:0 10px;font-size:12.5px}
+  .d-head.one .buy{padding:14px;gap:12px}
+  .d-head.one .buy .bl{min-width:0;flex:1 1 100%}
+  .d-head.one .buy .v{font-size:18px}.d-head.one .buy .p{font-size:26px}
+  .d-head.one .buy .bks{grid-template-columns:1fr 1fr;flex:1 1 100%}
+  .vbox{padding:14px 12px}
+  /* ranking: two lines per trip */
+  .top-hd{display:none}
+  .top .top-r{grid-template-columns:24px minmax(0,1fr) auto;grid-template-areas:"rk c1 c3" "rk c2 c4";column-gap:10px;row-gap:4px;padding:10px 4px;min-height:0}
+  .top-r .rk{grid-area:rk;align-self:start;margin-top:1px}
+  .top-r .c1{grid-area:c1;align-items:flex-start!important;text-align:left!important}
+  .top-r .c2{grid-area:c2;align-items:flex-start!important;text-align:left!important}
+  .top-r .c3{grid-area:c3;align-items:flex-end!important;text-align:right!important}
+  .top-r .c4{grid-area:c4;justify-content:flex-end!important;gap:6px}
+  .top-r .c1 b{font-size:13px}.top-r .c2 b{font-size:12.5px;font-weight:600}
+  .top-r .sm-book{height:28px;padding:0 9px;font-size:12px}
+  .top-x{padding:12px 10px 14px}
+  .top-x .grp .btn{height:30px;font-size:12px}
+  .top h4{gap:6px}.top .topn{margin-left:auto}
+  /* calendar: two months a row, cells sized to the screen */
+  .cal{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px}
+  .cal .g{grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+  .cal i{width:auto;height:auto;aspect-ratio:1}
+  .cal i.star{font-size:9px}
+  .legend{flex-wrap:wrap;row-gap:6px}
+  /* route cards */
+  .g-row{grid-template-columns:1fr!important}
+  .g-add{min-height:96px}
+}
+@media (max-width:1100px){.viz{grid-template-columns:1fr}}

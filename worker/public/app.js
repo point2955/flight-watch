@@ -270,7 +270,7 @@ function topDays(curve, onPick, n = 10, r = null, onN = null) {
       if (!open) { row.classList.add("open"); row.after(h("div", { class: "top-x" }, many ? h("div", { class: "grp" }, h("span", {}, "同價出發日"), x.grp.map((dp) => h("a", { class: "btn", href: gfUrl(sp, dp), target: "_blank", rel: "noopener" }, trip(dp, TRIP_DAYS, true)))) : null, legsView(a), (a?.r?.length ? h("div", { class: "xnote" }, "票價為來回總價；座位排列依機型推估，實際以訂票頁為準。") : h("div", { class: "xnote" }, "回程班機於下次查價後提供；票價為來回總價。")))); } onPick(x); } },
       h("span", { class: "rk" + (i == null ? " ex" : "") }, i == null ? "選" : i + 1),
       h("span", { class: "c1" }, h("b", {}, many ? `${sd(x.grp[0])} – ${sd(x.grp.at(-1))} 出發` : trip(x.dep, TRIP_DAYS, true)), h("small", {}, [many ? `${x.grp.length} 個出發日同價` : null, r?.group ? routeText(sp) : TRIP_DAYS ? `來回・${TRIP_DAYS} 天` : "單程"].filter(Boolean).join("・"))),
-      h("span", { class: "c2" }, h("b", {}, a?.n || "—"), h("small", {}, fl)),
+      h("span", { class: "c2" + (a?.n ? "" : " none") }, a?.n ? h("b", {}, a.n) : null, h("small", {}, a?.n ? fl : "航班資訊待更新")),
       h("span", { class: "c3" }, h("b", {}, money(x.price)), h("small", { class: off < 0 ? "pos" : "" }, `${off < 0 ? "▼" : "▲"} ${Math.abs(off).toFixed(0)}% 均價`)),
       h("span", { class: "c4" }, h("a", { class: "btn sm-book", href: gfUrl(sp, x.dep), target: "_blank", rel: "noopener", title: "前往 Google Flights 訂票" }, "訂票 ↗"), h("i", { class: "chev" })));
     return row; };
@@ -287,7 +287,8 @@ async function showDetail(slot, r, modId, opts = {}) {
   try {
     const keys = r.keys || [r.key], parts = await Promise.all(keys.map((k) => api(`/api/modules/${modId}/data?key=${encodeURIComponent(k)}`, { id: modId })));
     const by = new Map(); parts.forEach((pt, i) => { const sp = (r.group ? r.group[i] : r).spec; for (const x of pt.curve) { const c = by.get(x.dep); if (!c || x.price < c.price) by.set(x.dep, { ...x, spec: sp }); } });
-    const d = { curve: [...by.values()].sort((a, b) => a.dep.localeCompare(b.dep)), alerts: parts.flatMap((p) => p.alerts) };
+    const all = [...by.values()].sort((a, b) => a.dep.localeCompare(b.dep)), cap = capOf(all.map((x) => x.price));
+    const d = { curve: all.filter((x) => x.price <= cap), alerts: parts.flatMap((p) => p.alerts) };
     slot.lastChild.remove();
     if (d.curve.length < 2) return slot.append(h("div", { class: "empty" }, h("b", {}, "尚無價格資料"), "下次查價後就會出現全年走勢。"));
     TRIP_DAYS = r.spec?.days || 0;
@@ -313,10 +314,18 @@ function routeTable(rows, withMod, onPick) {
 // ---------- data ----------
 let DATA = { modules: [], routes: {} }, META;
 const meta = async () => (META ||= await api("/api/meta"));
+/** A fare above 3× the route's median is a data glitch (a premium cabin or a broken itinerary), not a market price: it is left out of every figure. */
+const capOf = (ps) => { const v = ps.filter((x) => x != null).sort((a, b) => a - b); return v.length >= 8 ? v[v.length >> 1] * 3 : Infinity; };
+function cleanRoute(r) {
+  const cap = capOf(r.prices), keep = r.prices.map((p, i) => [p, r.deps[i]]).filter(([p]) => p != null && p <= cap);
+  if (keep.length === r.prices.length) return r;
+  const ps = keep.map((x) => x[0]);
+  return { ...r, prices: ps, deps: keep.map((x) => x[1]), avg: ps.length ? ps.reduce((a, b) => a + b, 0) / ps.length : r.avg, high: ps.length ? Math.max(...ps) : r.high };
+}
 async function load() {
   meta().then((m) => { for (const l of Object.values(m.places)) for (const [c, k] of l) CITYNAME[k] ||= c; }).catch(() => {});
   const ov = await api("/api/mine");
-  const routes = Object.fromEntries(ov.routes.map((r) => [r.key, { ...r, prices: r.spark ? JSON.parse(r.spark) : [], deps: r.spark_d ? JSON.parse(r.spark_d) : [], mods: [] }]));
+  const routes = Object.fromEntries(ov.routes.map((r) => [r.key, cleanRoute({ ...r, prices: r.spark ? JSON.parse(r.spark) : [], deps: r.spark_d ? JSON.parse(r.spark_d) : [], mods: [] })]));
   const modules = ov.modules.map((m) => ({ ...m, mine: true }));
   for (const m of modules) for (const k of m.keys) routes[k]?.mods.push(m);
   DATA = { modules, routes, order: ov.order || [] };
@@ -405,11 +414,15 @@ function home() {
   const edit = async (m, key) => { try { const id = await own(m, key); if (id !== m.id) await load(); openPanel({ id }); } catch (err) { toast(err.message, true); } };
   const open = ({ r, m }) => {
     const n = m.keys.length;
-    const bar = h("div", { class: "card", style: "margin-top:16px" }, h("div", { class: "head" }, h("span", { class: "name" }, `${r.place}　${routeText(r.spec)}　${daysText(r.spec)}`), h("span", { class: "sp" }),
+    const close = () => grid.querySelector(".g-col.pick.sel")?.click() ?? (slot.replaceChildren(), document.body.classList.remove("sheet-open"));
+    const bar = h("div", { class: "card dcard", style: "margin-top:16px" }, h("div", { class: "head" }, h("button", { class: "btn ico sheet-back", "aria-label": "返回", onclick: close }, "‹"), h("span", { class: "name" }, h("b", {}, r.place), h("small", {}, `${routeText(r.spec)}・${daysText(r.spec)}`)), h("span", { class: "sp" }),
       h("button", { class: "btn", onclick: () => edit(m, r.key) }, "編輯設定"), h("span", { style: "width:8px" }), del(m, "刪除", r.key)), h("div", {}));
-    slot.replaceChildren(bar); showDetail(bar.lastChild, r, m.id, { bare: true }); bar.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    slot.replaceChildren(bar); showDetail(bar.lastChild, r, m.id, { bare: true });
+    // on a phone the detail is its own full-screen page; on a wide screen it opens under the cards
+    if (matchMedia("(max-width:720px)").matches) { bar.classList.add("sheet"); document.body.classList.add("sheet-open"); bar.scrollTop = 0; }
+    else bar.scrollIntoView({ behavior: "smooth", block: "nearest" });
   };
-  for (const x of priced) { const t = routeTile(x.r, x.r === best, (r) => (r ? open(x) : slot.replaceChildren())); t.dataset.key = `${x.m.id}|${x.r.key}`; grid.append(t); }
+  for (const x of priced) { const t = routeTile(x.r, x.r === best, (r) => (r ? open(x) : (slot.replaceChildren(), document.body.classList.remove("sheet-open")))); t.dataset.key = `${x.m.id}|${x.r.key}`; grid.append(t); }
   for (const x of waiting) { const t = routeTile(x.r, false, () => {});
     t.append(h("div", { class: "g-sub dark", style: "border-radius:0 0 14px 14px;margin-top:2px" }, x.m.status === "pending"
       ? [h("div", { class: "g-k" }, "待信箱驗證"), h("div", { style: "display:flex;gap:6px;margin-top:6px" }, h("button", { class: "btn", style: "flex:1", onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await api(`/api/modules/${x.m.id}/resend`, { method: "POST", id: x.m.id }); toast("驗證信已重新寄出。"); } catch (er) { toast(er.message, true); } b.disabled = false; } }, "重寄驗證信"), del(x.m, "刪除", x.r.key))]
