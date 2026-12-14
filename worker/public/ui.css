@@ -443,3 +443,57 @@ tbody tr.sel td{background:rgba(0,113,227,.06)}
 .apt .albl{font-size:12.5px}
 .mapmodal .pf{display:flex;align-items:center;gap:8px;padding:12px 16px;border-top:1px solid #eceff3}
 .ctile small{min-height:14px}
+
+/* airline picker */
+.alqs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.alq{display:flex;flex-direction:column;align-items:flex-start;padding:9px 12px;border:1px solid var(--border,#cdd5e0);border-radius:10px;background:#fff;font:inherit;text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
+.alq b{font-size:13.5px}.alq small{font-size:11.5px;color:#86868b;margin-top:1px}
+.alq:hover{border-color:#9fb4cf}.alq.on{border-color:var(--primary,#0071e3);background:#f3f8ff}.alq.on b{color:var(--primary,#0071e3)}
+.alg{margin-top:12px}.alg-h{font-size:12px;font-weight:700;color:#5b6472;margin-bottom:6px}
+.alg-l{display:flex;flex-wrap:wrap;gap:6px}
+.alc{display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 10px;border:1px solid var(--border,#cdd5e0);border-radius:8px;background:#fff;font:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:border-color .15s,background .15s,transform .1s}
+.alc em{font-style:normal;font-size:10.5px;color:#86868b}.alc i{font-style:normal;font-size:10.5px;font-weight:600;color:#b35c00;background:#fff3e0;border-radius:4px;padding:1px 5px}
+.alc:hover{border-color:#9fb4cf}.alc:active{transform:scale(.96)}
+.alc.on{background:var(--primary,#0071e3);border-color:var(--primary,#0071e3);color:#fff}.alc.on em{color:rgba(255,255,255,.75)}.alc.on i{background:rgba(255,255,255,.2);color:#fff}
+.alsum{margin-top:10px;font-size:12.5px;color:#5b6472}
+
+/* map v2 */
+.mwrap{background:radial-gradient(120% 90% at 70% 20%,#f4f8fd 0,#e7eff8 60%,#dde8f4 100%)}
+.jpmap .inset{fill:rgba(255,255,255,.5);stroke:#b9c9dc;stroke-dasharray:5 5}
+.jpmap .pref{fill:color-mix(in srgb,var(--c) 10%,#fff);stroke:#fff;stroke-width:.9;stroke-linejoin:round;transition:fill .25s;animation:fwfade .5s backwards;pointer-events:none}
+@keyframes fwfade{from{opacity:0}}
+.jpmap[class*="has-"] .pref{fill:color-mix(in srgb,var(--c) 6%,#fff)}
+.jpmap.has-北海道 .r-北海道,.jpmap.has-東北 .r-東北,.jpmap.has-關東 .r-關東,.jpmap.has-中部 .r-中部,.jpmap.has-關西 .r-關西,.jpmap.has-中國 .r-中國,.jpmap.has-四國 .r-四國,.jpmap.has-九州 .r-九州,.jpmap.has-沖繩 .r-沖繩{fill:color-mix(in srgb,var(--c) 24%,#fff)}
+.jpmap.dim-北海道 .pref.r-北海道,.jpmap.dim-東北 .pref.r-東北,.jpmap.dim-關東 .pref.r-關東,.jpmap.dim-中部 .pref.r-中部,.jpmap.dim-關西 .pref.r-關西,.jpmap.dim-中國 .pref.r-中國,.jpmap.dim-四國 .pref.r-四國,.jpmap.dim-九州 .pref.r-九州,.jpmap.dim-沖繩 .pref.r-沖繩{fill:color-mix(in srgb,var(--c) 34%,#fff)}
+.jpmap[class*="dim-"] .apt{opacity:.3}
+.apt{animation:fwpin .45s cubic-bezier(.3,1.6,.5,1) backwards;animation-delay:calc(200ms + var(--d) * .6)}
+@keyframes fwpin{from{opacity:0;transform:translate(var(--tx,0),var(--ty,0)) scale(0)}}
+.apt .halo{opacity:0;transition:opacity .2s}
+.apt .dot{stroke:#fff;stroke-width:2.2;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.25))}
+.apt .albl{font-size:12px;font-weight:600;fill:#2f3640;stroke-width:4px}
+.apt:hover .halo{opacity:.18}
+.apt.on .halo{opacity:.25;animation:fwring 1.8s ease-out infinite;transform-origin:center;transform-box:fill-box}
+@keyframes fwring{0%{transform:scale(.7);opacity:.35}100%{transform:scale(1.6);opacity:0}}
+.apt.on .dot{r:8;stroke:#fff;stroke-width:3}
+.apt.on .albl{fill:#111;font-weight:800}
+.mhead{position:relative;padding-left:14px}.mhead::before{content:"";position:absolute;left:0;top:2px;bottom:2px;width:4px;border-radius:2px;background:var(--c)}
+.mreg{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--c)}.mreg i{display:none}
+.mcity{font-size:26px;letter-spacing:.01em}
+.mnote{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:#5b6472;margin-top:6px}
+.mnote span{background:#f1f3f6;border-radius:6px;padding:2px 8px;font-size:12px}
+.mprice{margin-top:16px;padding:14px;border-radius:12px;background:#f6f7f9;border:1px solid #eceff3}
+.mprice.has{background:#ecf7f0;border-color:#cdebd8}.mprice.has b{color:#1a9c48}
+.mprice b{display:block;font-size:22px;margin-top:2px}.mprice span{display:block;font-size:11.5px;color:#86868b;margin-top:2px}
+.mpeer{margin-top:16px}.mpeer small{display:block;font-size:11.5px;font-weight:700;color:#86868b;margin-bottom:6px}
+.mpeer div{display:flex;flex-wrap:wrap;gap:6px}
+.mpeer button{height:28px;padding:0 10px;border:1px solid #e3e7ed;border-radius:7px;background:#fff;font:inherit;font-size:12.5px;cursor:pointer}
+.mpeer button:hover{border-color:#9fb4cf}.mpeer button.on{border-color:var(--primary,#0071e3);color:var(--primary,#0071e3);font-weight:600}
+@media (prefers-reduced-motion:reduce){.apt,.jpmap .pref,.apt.on .halo{animation:none}}
+.mwrap{background:radial-gradient(120% 90% at 70% 20%,#eaf2fb 0,#dbe7f4 65%,#cfdeee 100%)}
+.jpmap .inset{fill:rgba(255,255,255,.28);stroke:#a9bdd4}
+.jpmap .pref{fill:color-mix(in srgb,var(--c) 16%,#fbfcfe);stroke:#fff;stroke-width:1}
+.jpmap[class*="has-"] .pref{fill:color-mix(in srgb,var(--c) 9%,#fbfcfe)}
+.jpmap.has-北海道 .r-北海道,.jpmap.has-東北 .r-東北,.jpmap.has-關東 .r-關東,.jpmap.has-中部 .r-中部,.jpmap.has-關西 .r-關西,.jpmap.has-中國 .r-中國,.jpmap.has-四國 .r-四國,.jpmap.has-九州 .r-九州,.jpmap.has-沖繩 .r-沖繩{fill:color-mix(in srgb,var(--c) 30%,#fff)}
+.jpmap .pref{fill:color-mix(in srgb,var(--c) 24%,#fbfcfe)}
+.jpmap[class*="has-"] .pref{fill:color-mix(in srgb,var(--c) 13%,#fbfcfe)}
+.jpmap.has-北海道 .r-北海道,.jpmap.has-東北 .r-東北,.jpmap.has-關東 .r-關東,.jpmap.has-中部 .r-中部,.jpmap.has-關西 .r-關西,.jpmap.has-中國 .r-中國,.jpmap.has-四國 .r-四國,.jpmap.has-九州 .r-九州,.jpmap.has-沖繩 .r-沖繩{fill:color-mix(in srgb,var(--c) 40%,#fff)}

@@ -1,4 +1,4 @@
-import { AIRLINES, ALIASES, PLACES, TEMPLATES, resolveDests, placeOf } from "./airports.js";
+import { AIRLINES, ALIASES, PLACES, TEMPLATES, resolveDests, placeOf, AIRLINE_GROUPS } from "./airports.js";
 import { DEFAULT_MAIL, FIELDS, SAMPLE_ITEMS, renderMail, sendMail, subjectOf } from "./mail.js";
 import { allow, esc, fail, hmac, json, nowIso, randHex, safeEq, sha256, taipeiDay } from "./util.js";
 
@@ -143,7 +143,7 @@ async function api(request, env, url) {
   const ip = request.headers.get("cf-connecting-ip") || "local";
 
   if (p === "/api/health") return json({ ok: true });
-  if (p === "/api/meta") return json({ places: PLACES, aliases: ALIASES, airlines: AIRLINES, templates: TEMPLATES, fields: FIELDS, default_mail: DEFAULT_MAIL, limits: LIMITS });
+  if (p === "/api/meta") return json({ places: PLACES, aliases: ALIASES, airlines: AIRLINES, airline_groups: AIRLINE_GROUPS, templates: TEMPLATES, fields: FIELDS, default_mail: DEFAULT_MAIL, limits: LIMITS });
 
   if (p === "/api/preview" && method === "POST") {
     let n; try { n = normalise({ name: body.name || "範例模組", emails: { to: ["a@example.com"] }, config: { dests: ["CMB"] }, mail: body.mail }); } catch (e) { return fail(400, e.error); }

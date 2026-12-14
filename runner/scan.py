@@ -177,7 +177,17 @@ def main(argv):
     queries = plan["queries"]
     if len(argv) > 4:
         i, n = int(argv[3]), int(argv[4])
-        queries = [q for k, q in enumerate(queries) if k % n == i]
+        # spread individual dates, so one long route is shared by every shard
+        out, k = [], 0
+        for q in queries:
+            mine = []
+            for d in q["dates"]:
+                if k % n == i:
+                    mine.append(d)
+                k += 1
+            if mine:
+                out.append({**q, "dates": mine})
+        queries = out
     t0 = time.time()
     results = scan(queries)
     json.dump({"run": plan.get("run"), "results": results}, open(argv[2], "w"))

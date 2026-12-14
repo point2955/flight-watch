@@ -13,6 +13,7 @@ from runner import api
 from runner.logic import plan_dates
 
 PER_SHARD = 350
+PER_SHARD_NEW = 30   # a new route is spread over several runners so its first prices arrive in minutes
 MAX_SHARDS = 20
 
 
@@ -53,7 +54,7 @@ def main(argv):
         queries.append({**k["spec"], "key": k["key"], "dates": dates})
         total += len(dates) * (2 if k["spec"].get("split") else 1)
     json.dump({"run": {"day": day, "slot": slot}, "queries": queries}, open(argv[2], "w"))
-    shards = min(MAX_SHARDS, max(1, math.ceil(total / PER_SHARD)))
+    shards = min(MAX_SHARDS, max(1, math.ceil(total / (PER_SHARD_NEW if only_new else PER_SHARD))))
     work = 1 if queries else 0
     print(f"slot={slot} keys={len(queries)} requests={total} shards={shards}")
     out = os.environ.get("GITHUB_OUTPUT")
