@@ -177,7 +177,7 @@ function ticket(r, x, isLow) {
   const row = (k, v) => h("div", { class: "tk-r" }, h("span", {}, k), h("b", {}, v));
   return h("div", { class: "ticket" }, h("div", { class: "tk-h" }, h("span", { class: "chip " + (isLow ? "ok" : "") }, isLow ? "全年最低" : "所選日期"), h("div", { class: "tk-p" }, money(x.price))),
     row("去程", mdw(x.dep) + (a?.t ? `　${a.t} 起飛` : "")), back ? row("回程", mdw(back)) : null,
-    r.group ? row("機場", routeText(sp)) : null, row("航空公司", a?.n || "待下次查價更新"), a ? row("轉機", a.s ? `${a.s} 次` : "直飛") : null, a?.m ? row("去程飛行", `${Math.floor(a.m / 60)} 小時 ${a.m % 60} 分`) : null,
+    r.group ? row("機場", routeText(sp)) : null, row("航空公司", a?.n || "待下次查價更新"), a?.l?.[0]?.f ? row("航班", a.l.map((g) => `${g.c} ${g.f}`).join("、")) : null, a?.l?.[0]?.ac ? row("機型", a.l[0].ac) : null, a ? row("轉機", a.s ? `${a.s} 次` : "直飛") : null, a?.m ? row("去程飛行", `${Math.floor(a.m / 60)} 小時 ${a.m % 60} 分`) : null,
     h("a", { class: "btn pri", href: url, target: "_blank", rel: "noopener", style: "margin-top:12px;width:100%;justify-content:center;text-decoration:none" }, "前往 GOOGLE FLIGHTS 訂票"));
 }
 /** Buy-or-wait box and Google's usual-price scale, from the route summary. */
@@ -194,6 +194,22 @@ function verdict(r) {
       h("div", { class: "scale-l" }, h("span", {}, "偏低"), h("span", {}, `市場行情 ${money(r.typ_lo)}–${money(r.typ_hi)}`), h("span", {}, "偏高")))); }
   return box;
 }
+const alBadge = (code, name) => { let hh = 0; for (const ch of code || name || "?") hh = (hh * 33 + ch.charCodeAt(0)) % 360; return h("span", { class: "alb", style: `--h:${hh}`, title: name || code }, (code || name || "?").slice(0, 2).toUpperCase()); };
+const AP_NAME = { TPE: "桃園國際機場", TSA: "松山機場", KHH: "高雄國際機場", RMQ: "台中國際機場" }, CITYNAME = {};
+const apName = (c) => AP_NAME[c] || (CITYNAME[c] ? CITYNAME[c].replace(/（.*）/, "") : c);
+/** One outbound itinerary, leg by leg, with the cabin details Google reports. */
+function legsView(a) {
+  const L = a?.l || [];
+  if (!L.length) return h("div", { class: "lg-empty" }, "航班明細將於下次查價後提供。");
+  const yes = (v, t, n) => (v == null ? null : h("li", { class: v ? "" : "no" }, v ? t : n));
+  return h("div", { class: "legs" }, ...L.map((g, i) => [
+    i ? h("div", { class: "lay" }, `${apName(g.o)}（${g.o}）轉機`) : null,
+    h("div", { class: "leg" },
+      h("div", { class: "tl" }, h("div", { class: "pt" }, h("b", {}, g.dt), `・${apName(g.o)}（${g.o}）`), h("div", { class: "du" }, `飛行時間 ${Math.floor(g.m / 60)} 小時 ${g.m % 60} 分`), h("div", { class: "pt" }, h("b", {}, g.at + (g.on ? " +1" : "")), `・${apName(g.d)}（${g.d}）`),
+        h("div", { class: "meta" }, [g.c && g.f ? `${g.c} ${g.f}` : null, g.ac || null].filter(Boolean).join("・"))),
+      h("ul", { class: "am" }, g.lr ? h("li", {}, `腿部空間 ${g.lr}`) : null, yes(g.tv, "座椅螢幕", "無座椅螢幕"), g.usb ? h("li", {}, "USB 充電") : yes(g.pw, "座位電源", "無座位電源"), yes(g.wf, "機上 Wi-Fi", "無 Wi-Fi"))),
+  ]).flat());
+}
 /** The cheapest trips: dates, carrier, timing, how it compares, and a booking link. */
 function topDays(curve, onPick, n = 6, r = null) {
   const avg = curve.reduce((a, b) => a + b.price, 0) / curve.length;
@@ -203,12 +219,13 @@ function topDays(curve, onPick, n = 6, r = null) {
   box.append(...rows.map((x, i) => { let a = null; try { a = x.info ? JSON.parse(x.info) : null; } catch {}
     const sp = x.spec || r?.spec || {}, off = ((x.price - avg) / avg) * 100;
     const fl = a ? [a.t ? `${a.t} 起飛` : null, a.s ? `轉機 ${a.s} 次` : "直飛", a.m ? `${Math.floor(a.m / 60)}h${String(a.m % 60).padStart(2, "0")}` : null].filter(Boolean).join("・") : "待下次查價更新";
-    const row = h("div", { class: "top-r", role: "button", tabindex: 0, onclick: (e) => { if (e.target.closest("a")) return; box.querySelectorAll(".top-r").forEach((el) => el.classList.toggle("on", el === row)); onPick(x); } },
+    const row = h("div", { class: "top-r", role: "button", tabindex: 0, onclick: (e) => { if (e.target.closest("a")) return; const open = row.classList.contains("open"); box.querySelectorAll(".top-r").forEach((el) => { el.classList.toggle("on", el === row); el.classList.remove("open"); }); box.querySelectorAll(".top-x").forEach((el) => el.remove());
+      if (!open) { row.classList.add("open"); row.after(h("div", { class: "top-x" }, legsView(a), h("div", { class: "xnote" }, "回程班機請於 Google Flights 選擇；票價為來回總價。"))); } onPick(x); } },
       h("span", { class: "rk" }, i + 1),
       h("span", { class: "c1" }, h("b", {}, trip(x.dep, TRIP_DAYS, true)), h("small", {}, r?.group ? routeText(sp) : TRIP_DAYS ? `來回・${TRIP_DAYS} 天` : "單程")),
-      h("span", { class: "c2" }, h("b", {}, a?.n || "—"), h("small", {}, fl)),
+      h("span", { class: "c2 hasb" }, alBadge(a?.l?.[0]?.c, a?.n), h("span", {}, h("b", {}, a?.n || "—"), h("small", {}, fl))),
       h("span", { class: "c3" }, h("b", {}, money(x.price)), h("small", { class: off < 0 ? "pos" : "" }, `${off < 0 ? "▼" : "▲"} ${Math.abs(off).toFixed(0)}% 均價`)),
-      h("a", { class: "btn sm-book", href: gfUrl(sp, x.dep), target: "_blank", rel: "noopener", title: "前往 Google Flights 訂票" }, "訂票 ↗"));
+      h("span", { class: "c4" }, h("a", { class: "btn sm-book", href: gfUrl(sp, x.dep), target: "_blank", rel: "noopener", title: "前往 Google Flights 訂票" }, "訂票 ↗"), h("i", { class: "chev" })));
     if (!i) row.classList.add("on"); return row; }));
   return box;
 }
@@ -243,6 +260,7 @@ function routeTable(rows, withMod, onPick) {
 let DATA = { modules: [], routes: {} }, META;
 const meta = async () => (META ||= await api("/api/meta"));
 async function load() {
+  meta().then((m) => { for (const l of Object.values(m.places)) for (const [c, k] of l) CITYNAME[k] ||= c; }).catch(() => {});
   const ov = await api("/api/mine");
   const routes = Object.fromEntries(ov.routes.map((r) => [r.key, { ...r, prices: r.spark ? JSON.parse(r.spark) : [], deps: r.spark_d ? JSON.parse(r.spark_d) : [], mods: [] }]));
   const modules = ov.modules.map((m) => ({ ...m, mine: true }));

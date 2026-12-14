@@ -131,6 +131,16 @@ def fetch_one(q: dict, dep: str, detail: bool = False) -> dict:
         legs = best.legs or []
         out["a"] = {"n": (best.primary_airline_name or (legs[0].airline.name if legs and legs[0].airline else ""))[:40],
                     "t": legs[0].departure_datetime.strftime("%H:%M") if legs else "", "s": int(best.stops or 0), "m": int(best.duration or 0)}
+        def _leg(lg):              # outbound legs: times, airports, aircraft and cabin amenities as Google reports them
+            am = lg.amenities
+            code = getattr(lg.airline, "name", "") or ""
+            return {"c": code.lstrip("_")[:3], "f": str(lg.flight_number or "")[:8],
+                    "o": getattr(lg.departure_airport, "name", "")[:4], "d": getattr(lg.arrival_airport, "name", "")[:4],
+                    "dt": lg.departure_datetime.strftime("%H:%M"), "at": lg.arrival_datetime.strftime("%H:%M"),
+                    "on": lg.departure_datetime.date() != lg.arrival_datetime.date(), "m": int(lg.duration or 0),
+                    "ac": (lg.aircraft or "")[:30], "lr": (lg.legroom or "")[:20],
+                    "tv": getattr(am, "in_seat_video", None), "pw": getattr(am, "power", None), "usb": getattr(am, "usb_power", None), "wf": getattr(am, "wifi", None)}
+        out["a"]["l"] = [_leg(lg) for lg in legs[:3]]
     except Exception:              # noqa: BLE001
         pass
     if detail:

@@ -139,6 +139,10 @@ function unmask(list, real) {
 }
 
 /** Start a first scan on GitHub right away instead of waiting for the hourly schedule. Never blocks the reply. */
+/** Outbound legs as sent by the scanner, reduced to short known fields. */
+const legsOf = (l) => (Array.isArray(l) ? l.slice(0, 3).map((g) => ({ c: String(g?.c || "").slice(0, 3), f: String(g?.f || "").slice(0, 8), o: String(g?.o || "").slice(0, 4), d: String(g?.d || "").slice(0, 4),
+  dt: String(g?.dt || "").slice(0, 5), at: String(g?.at || "").slice(0, 5), on: !!g?.on, m: Number(g?.m) || 0, ac: String(g?.ac || "").slice(0, 30), lr: String(g?.lr || "").slice(0, 20),
+  tv: g?.tv == null ? null : !!g.tv, pw: g?.pw == null ? null : !!g.pw, usb: g?.usb == null ? null : !!g.usb, wf: g?.wf == null ? null : !!g.wf })) : []);
 async function kickScan(env) {
   if (!env.GH_DISPATCH_TOKEN) return "未設定查價權杖";
   if (!(await allow(env.DB, `kick:${nowIso().slice(0, 13)}`, 20))) return "本小時查價次數已達上限，請稍後再試";
@@ -390,7 +394,7 @@ async function runner(request, env, url) {
     return json({ latest: latest.results, s60: s60.results, s30: s30.results, alerts: al.results });
   }
   if (p === "/runner/prices") {
-    const rows = Object.entries(b.results || {}).map(([d, v]) => ({ d, s: v.s, p: v.p ?? null, x: (b.susp || []).includes(d) ? 1 : 0, lo: v.g?.lo ?? null, hi: v.g?.hi ?? null, a: v.a ? JSON.stringify({ n: String(v.a.n || '').slice(0, 40), t: String(v.a.t || '').slice(0, 5), s: Number(v.a.s) || 0, m: Number(v.a.m) || 0 }) : null }));
+    const rows = Object.entries(b.results || {}).map(([d, v]) => ({ d, s: v.s, p: v.p ?? null, x: (b.susp || []).includes(d) ? 1 : 0, lo: v.g?.lo ?? null, hi: v.g?.hi ?? null, a: v.a ? JSON.stringify({ n: String(v.a.n || '').slice(0, 40), t: String(v.a.t || '').slice(0, 5), s: Number(v.a.s) || 0, m: Number(v.a.m) || 0, l: legsOf(v.a.l) }) : null }));
     const j = JSON.stringify(rows), ago = (n) => new Date(Date.parse(b.day) - n * 864e5).toISOString().slice(0, 10);
     const st = [
       db.prepare("INSERT OR REPLACE INTO prices (key, dep, obs_day, slot, price) SELECT ?1, j.value->>'d', ?2, ?3, j.value->>'p' FROM json_each(?4) j WHERE j.value->>'s' = 'ok'").bind(b.key, b.day, b.slot, j),
