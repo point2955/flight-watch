@@ -12,7 +12,7 @@ from urllib.parse import quote
 from runner import api
 from runner.logic import plan_dates
 
-PER_SHARD = 350
+PER_SHARD = 120
 PER_SHARD_NEW = 30   # a new route is spread over several runners so its first prices arrive in minutes
 MAX_SHARDS = 20
 

@@ -23,6 +23,7 @@ GAP = 0.3            # seconds between requests
 BREAK_AFTER = 5      # consecutive failures before pausing
 PAUSES = [60, 120, 180, 240, 300, 300]  # escalating waits; after the last one this shard stops
 RETRY_ROUNDS = 2
+SALE_HORIZON = 300   # days ahead; a failure past this is "not on sale yet", not a network problem
 STOPS = {0: MaxStops.NON_STOP, 1: MaxStops.ONE_STOP_OR_FEWER, 2: MaxStops.ANY}
 WINDOWS = {"morning": (6, 12), "afternoon": (12, 18)}
 
@@ -149,6 +150,12 @@ def fetch_one(q: dict, dep: str, detail: bool = False) -> dict:
     return out
 
 
+def beyond_sale(q: dict, dep: str) -> bool:
+    """Airlines open sales roughly 330 days ahead; Google answers later dates with an error, every time."""
+    last = dt.date.fromisoformat(dep) + dt.timedelta(days=int(q.get("days") or 0))
+    return (last - dt.date.today()).days > SALE_HORIZON
+
+
 def scan(queries: list[dict]) -> dict:
     results = {q["key"]: {} for q in queries}
     todo = [(q, d) for q in queries for d in q["dates"]]
@@ -160,6 +167,8 @@ def scan(queries: list[dict]) -> dict:
                 failed += todo[i:]
                 break
             r = fetch_one(q, d, q.get("detail", False))
+            if r["s"] == "fail" and beyond_sale(q, d):
+                r = {"s": "none", "far": 1}     # not on sale yet: no retry, and not a sign of throttling
             results[q["key"]][d] = r
             if r["s"] == "fail":
                 failed.append((q, d))
