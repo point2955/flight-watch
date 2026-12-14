@@ -124,6 +124,12 @@ def evaluate(price, st, p20, grid_median, last_alert=None, target=None, cap=None
     st = st or {}
     if cap and price > cap:
         return [], "over_cap"
+    # far below this route's usual level: a possible error fare. It is re-checked minutes later in the same run
+    # (the confirm job) and mailed at once if it holds, since such fares rarely last until the next run.
+    if grid_median and price < cfg["suspicious_ratio"] * grid_median:
+        if last_alert and price > last_alert * (1 - cfg["renotify_drop"]):
+            return [], "renotify"
+        return ["E"], None
     rules = []
     if st.get("n60", 0) >= cfg["z_min_samples"]:
         m = st["m60"]
@@ -138,8 +144,6 @@ def evaluate(price, st, p20, grid_median, last_alert=None, target=None, cap=None
         return [], None
     if last_alert and price > last_alert * (1 - cfg["renotify_drop"]):
         return [], "renotify"
-    if grid_median and price < cfg["suspicious_ratio"] * grid_median:
-        return rules, "suspicious"
     return rules, None
 
 

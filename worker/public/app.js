@@ -271,7 +271,7 @@ function topDays(curve, onPick, n = 10, r = null, onN = null) {
       h("span", { class: "rk" + (i == null ? " ex" : "") }, i == null ? "選" : i + 1),
       h("span", { class: "c1" }, h("b", {}, many ? `${sd(x.grp[0])} – ${sd(x.grp.at(-1))} 出發` : trip(x.dep, TRIP_DAYS, true)), h("small", {}, [many ? `${x.grp.length} 個出發日同價` : null, r?.group ? routeText(sp) : TRIP_DAYS ? `來回・${TRIP_DAYS} 天` : "單程"].filter(Boolean).join("・"))),
       h("span", { class: "c2" + (a?.n ? "" : " none") }, a?.n ? h("b", {}, a.n) : null, h("small", {}, a?.n ? fl : "航班資訊待更新")),
-      h("span", { class: "c3" }, h("b", {}, money(x.price)), h("small", { class: off < 0 ? "pos" : "" }, `${off < 0 ? "▼" : "▲"} ${Math.abs(off).toFixed(0)}% 均價`)),
+      h("span", { class: "c3" }, h("b", {}, x.x ? h("i", { class: "errb", title: "票價低於全年中位數一半，已複查仍可查得；航空公司可能事後取消" }, "疑似錯價") : null, money(x.price)), h("small", { class: off < 0 ? "pos" : "" }, `${off < 0 ? "▼" : "▲"} ${Math.abs(off).toFixed(0)}% 均價`)),
       h("span", { class: "c4" }, h("a", { class: "btn sm-book", href: gfUrl(sp, x.dep), target: "_blank", rel: "noopener", title: "前往 Google Flights 訂票" }, "訂票 ↗"), h("i", { class: "chev" })));
     return row; };
   const list = rows.map(mk); list[0]?.classList.add("on"); box.append(...list);

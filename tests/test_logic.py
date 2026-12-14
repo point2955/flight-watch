@@ -48,7 +48,7 @@ def test_rules():
     assert L.evaluate(18000, None, 19000, 20000) == ([], None)
     assert L.evaluate(18000, st, 19000, 20000, last_alert=18200) == ([], "renotify")
     assert L.evaluate(17000, st, 19000, 20000, last_alert=18200)[1] is None
-    assert L.evaluate(9000, st, 19000, 20000) == (["A", "B"], "suspicious")
+    assert L.evaluate(9000, st, 19000, 20000) == (["E"], None)
     assert L.evaluate(21000, None, None, None, target=22000) == (["C"], None)
     assert L.evaluate(21000, None, None, None, target=22000, cap=20000) == ([], "over_cap")
     assert abs(L.hist_stats(3, 2.0, 14.0) - 1.0) < 1e-9                  # values 1, 2, 3
@@ -105,3 +105,12 @@ def test_watch_mode_and_dense_months():
     cheap_months = {(d.year, d.month) for d, p in latest.items() if p == 9000}
     assert sum(1 for d in f["rotate"] if (d.year, d.month) in cheap_months) >= 10
     assert len(set(f["grid"] + f["watch"] + f["rotate"])) == len(f["grid"] + f["watch"] + f["rotate"])
+
+
+def test_error_fare():
+    # half the usual level: flagged at once, even without price history
+    assert L.evaluate(9000, {}, 19000, 20000) == (["E"], None)
+    # already mailed at about this price: not again
+    assert L.evaluate(9000, {}, 19000, 20000, last_alert=9100) == ([], "renotify")
+    # 60 % of the usual level is a normal low, not an error fare
+    assert "E" not in L.evaluate(12000, {}, 19000, 20000)[0]

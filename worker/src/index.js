@@ -254,7 +254,7 @@ async function api(request, env, url) {
       if (key) {
         const own = await db.prepare("SELECT 1 FROM module_queries WHERE module_id = ?1 AND key = ?2").bind(id, key).first();
         if (!own) return fail(404, "找不到這條航線");
-        const curve = await db.prepare("SELECT dep, price, seen_day, info FROM latest WHERE key = ?1 AND state = 'ok' AND dep > ?2 ORDER BY dep").bind(key, day).all();
+        const curve = await db.prepare("SELECT dep, price, seen_day, info, suspicious AS x FROM latest WHERE key = ?1 AND state = 'ok' AND dep > ?2 ORDER BY dep").bind(key, day).all();
         const al = await db.prepare("SELECT dep, price, sent_at FROM alerts WHERE module_id = ?1 AND key = ?2 ORDER BY id DESC LIMIT 50").bind(id, key).all();
         return json({ curve: curve.results, alerts: al.results });
       }

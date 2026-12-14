@@ -63,11 +63,9 @@ def judge_key(today, slot, q, res, subs, st):
                       "n30": b["n"] if b else 0, "min30": b["mn"] if b else None}
             last = st["alerts"].get((sub["module"], d))
             rules, status = evaluate(v["p"], hs, p20, med, last, sub.get("target"), sub.get("cap"), cfg)
-            if status == "suspicious":
-                susp.add(dep)
-                if d not in st["susp"]:
-                    continue                      # must be seen on two consecutive runs
-            elif status is not None or not rules:
+            if "E" in rules:
+                susp.add(dep)                     # shown on the site as a possible error fare
+            if status is not None or not rules:
                 continue
             cands.append({"module": sub["module"], "key": q["key"], "dep": dep, "price": v["p"], "rules": rules,
                           "prev": last or hs["m60"], **extra(v["p"])})

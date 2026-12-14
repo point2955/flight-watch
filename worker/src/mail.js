@@ -65,7 +65,7 @@ export const DEFAULT_MAIL = {
   fields: ["country", "route", "dates", "days", "price", "change", "rule", "year_low", "year_avg", "airline", "stops", "depart_time", "links"],
   sort_by: "price", max_items: 20, layout: "standard",
 };
-const RULE = { A: "低於歷史平均", B: "全年便宜日新低", C: "低於目標價" };
+const RULE = { A: "低於歷史平均", B: "全年便宜日新低", C: "低於目標價", E: "疑似錯價（低於全年中位數一半）" };
 const md = (d) => d.slice(0, 10).replace(/-/g, "/");
 const money = (n) => (n == null ? "—" : "NT$" + Math.round(n).toLocaleString("en-US"));
 const addDays = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
@@ -101,7 +101,8 @@ const SORTS = {
 export function subjectOf(mail, items, name, type, day) {
   const top = [...items].sort(SORTS.price)[0];
   const vars = { count: items.length, top_country: top ? placeOf(top.spec.d) : "", top_price: top ? money(top.price) : "", module: name, date: md(day), type };
-  return clean((mail.subject || DEFAULT_MAIL.subject).replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m)));
+  const subj = clean((mail.subject || DEFAULT_MAIL.subject).replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m)));
+  return items.some((i) => (i.rules || []).includes("E")) ? `【疑似錯價】${subj}` : subj;
 }
 
 export function renderMail({ mail, name, items, type, intro, footer }) {
@@ -125,6 +126,7 @@ export function renderMail({ mail, name, items, type, intro, footer }) {
 <div style="max-width:680px;margin:0 auto;padding:24px 16px">
 <div style="${box}"><div style="font-size:12px;color:#6b7280">${esc(type)}</div><div style="font-size:20px;font-weight:600;margin-top:4px">${esc(name)}</div>
 ${intro ? `<div style="font-size:14px;margin-top:8px">${intro}</div>` : ""}</div>
+${items.some((i) => (i.rules || []).includes("E")) ? `<div style="${box};border-color:#f5c26b;background:#fff8ea;font-size:13.5px;line-height:1.75"><b>疑似錯價</b>：票價低於此航線全年中位數的一半，已在幾分鐘內複查確認仍可查得。錯價通常數小時內就會被修正，有意購買請盡快。<br>航空公司可能事後取消錯價機票並全額退款；建議直接向航空公司官網訂購，並在確認正式開票、數日內未被取消前，暫不安排不可退的住宿與行程。</div>` : ""}
 ${body}${more > 0 ? `<div style="font-size:13px;color:#6b7280;margin:0 0 12px">另有 ${more} 筆未列出。</div>` : ""}
 <div style="font-size:12px;color:#6b7280;line-height:1.7">${footer || ""}<br>價格為查詢當下的最低價，實際價格以訂票網站為準。</div>
 </div></body></html>`;
