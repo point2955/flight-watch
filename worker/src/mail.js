@@ -7,7 +7,7 @@ const word = (s) => `=?UTF-8?B?${b64(s)}?=`;
 const clean = (s) => String(s ?? "").replace(/[\r\n]+/g, " ").trim();
 
 /** Send one HTML mail through Gmail SMTP (implicit TLS). Never logs credentials. */
-export async function sendMail(env, { to, cc = [], bcc = [], subject, html, fromName = "機票監控" }) {
+export async function sendMail(env, { to, cc = [], bcc = [], subject, html, fromName = "SKUMA FLIGHTS" }) {
   if (env.MAIL_MODE === "log") { console.log("MAIL", JSON.stringify({ to, cc, bcc, subject, bytes: html.length })); return; }
   const user = env.GMAIL_USER, pass = (env.GMAIL_APP_PASSWORD || "").replace(/\s+/g, "");
   if (!user || !pass) throw new Error("mail not configured");
@@ -61,7 +61,7 @@ export const FIELDS = {
   depart_time: "去程時間", duration: "飛行時間", source: "來源", links: "訂票連結",
 };
 export const DEFAULT_MAIL = {
-  sender_name: "機票監控", subject: "【機票降價】{count} 筆｜最低 {top_country} {top_price}",
+  sender_name: "SKUMA FLIGHTS", subject: "【機票降價】{count} 筆｜最低 {top_country} {top_price}",
   fields: ["country", "route", "dates", "days", "price", "change", "rule", "year_low", "year_avg", "airline", "stops", "depart_time", "links"],
   sort_by: "price", max_items: 20, layout: "standard",
 };

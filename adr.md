@@ -366,3 +366,9 @@
 - V 1.25.1：候選配色改為五組高彩度（靛藍、青綠、珊瑚、紫羅蘭、日光橘），撤掉四組低彩度配色（使用者認為太黯淡）。預覽網址 ?theme=indigo|teal|coral|violet|sun。
 - V 1.25.2：新增分頁圖示（紙飛機，favicon.svg）；DEMO 頁加入五種「最低價日期」標示方式。
 - V 1.25.3：價格日曆最便宜的 5 天改以白色星號標示（取代白點，使用者選定）。
+
+## ADR-041　產品更名為 SKUMA FLIGHTS（V 1.26.0）
+
+- 名稱由「機票監控」改為「SKUMA FLIGHTS」（sky＋kuma〈日文：熊〉，後綴比照 Google Flights；一律全大寫）。
+- 套用範圍：頁首、分頁標題（SKUMA FLIGHTS｜機票低價追蹤）、驗證信與系統信主旨、通知信預設寄件名稱；既有航線的寄件名稱以 migration 0006 一併更新（使用者自訂過的不動）。
+- 未變：網址（flight-watch.kenlu.workers.dev）、repo 名稱、標誌圖形（仍為紙飛機）。

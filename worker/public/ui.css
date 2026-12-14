@@ -699,3 +699,4 @@ html[data-theme=sun]{--bg:#fffaf0;--surface:#fff;--surface-2:#fbf6ea;--border:#e
 .g-name .g-nm b{font-size:15.5px;line-height:1.25;overflow:hidden;text-overflow:ellipsis}
 .g-name .g-nm span{flex:none;font-size:12px;overflow:hidden;text-overflow:ellipsis}
 .cal i.star{display:grid;place-items:center;color:#fff;font-style:normal;font-size:10px;line-height:1}
+.hd .title{letter-spacing:.06em;font-weight:700}

@@ -682,7 +682,7 @@ function preview(r) {
 function actionPage(title, text, btn, run, done) {
   document.querySelector(".bar").style.display = "none";
   const box = h("div", { class: "card center rise" }, h("h1", {}, title), h("p", {}, text));
-  const b = h("button", { class: "btn pri", onclick: async () => { b.disabled = true; try { const r = await run(); box.replaceChildren(h("h1", {}, done(r)), h("p", {}, ""), h("a", { class: "btn", href: "/" }, "回到機票監控")); } catch (e) { b.disabled = false; toast(e.message, true); } } }, btn);
+  const b = h("button", { class: "btn pri", onclick: async () => { b.disabled = true; try { const r = await run(); box.replaceChildren(h("h1", {}, done(r)), h("p", {}, ""), h("a", { class: "btn", href: "/" }, "回到 SKUMA FLIGHTS")); } catch (e) { b.disabled = false; toast(e.message, true); } } }, btn);
   box.append(b); $app.replaceChildren(box);
 }
 function claimDialog() {

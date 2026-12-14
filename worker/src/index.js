@@ -107,9 +107,9 @@ async function sendConfirms(env, origin, mod, token) {
     ]);
     const manage = "";
     const html = renderMail({ mail: mod.mail, name: mod.name, items: [], type: "請確認 Email",
-      intro: `此信箱已被設定為機票監控航線「${esc(mod.name)}」的通知對象。完成驗證後，系統將開始查價並寄送低價通知。<p><a href="${origin}/confirm?t=${t}" style="display:inline-block;background:#0071e3;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">確認並開始監控</a></p>${manage}`,
+      intro: `此信箱已被設定為 SKUMA FLIGHTS 航線「${esc(mod.name)}」的通知對象。完成驗證後，系統將開始查價並寄送低價通知。<p><a href="${origin}/confirm?t=${t}" style="display:inline-block;background:#0071e3;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">確認並開始監控</a></p>${manage}`,
       footer: "如果不是你本人建立的，直接忽略這封信即可，不會再收到通知。" });
-    await sendMail(env, { to: [email], subject: `信箱驗證：機票監控「${mod.name}」`, html, fromName: mod.mail.sender_name });
+    await sendMail(env, { to: [email], subject: `信箱驗證：SKUMA FLIGHTS「${mod.name}」`, html, fromName: mod.mail.sender_name });
     sent++;
   }
   return sent;
@@ -203,10 +203,10 @@ async function api(request, env, url) {
     if (has) {   // the reply is the same either way, so nobody can probe which addresses are in use
       const t = randHex(24);
       await db.prepare("INSERT INTO claims (token_hash, email, expires) VALUES (?1, ?2, ?3)").bind(await sha256(t), email, new Date(Date.now() + 30 * 60e3).toISOString()).run();
-      const html = renderMail({ mail: {}, name: "找回我的監控", items: [], type: "機票監控",
+      const html = renderMail({ mail: {}, name: "找回我的監控", items: [], type: "SKUMA FLIGHTS",
         intro: `按下面的按鈕，就能在這個裝置管理你用這個 Email 建立的監控。連結 30 分鐘內有效，只能用一次。<p><a href="${origin}/#c=${t}" style="display:inline-block;background:#0071e3;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none">開啟我的監控</a></p>`,
         footer: "如果不是你本人操作，直接忽略這封信即可。" });
-      try { await sendMail(env, { to: [email], subject: "機票監控：開啟我的航線", html }); } catch (e) { return fail(502, "寄信失敗，請稍後再試"); }
+      try { await sendMail(env, { to: [email], subject: "SKUMA FLIGHTS：開啟我的航線", html }); } catch (e) { return fail(502, "寄信失敗，請稍後再試"); }
     }
     return json({ ok: true });
   }
@@ -443,7 +443,7 @@ async function runner(request, env, url) {
   if (p === "/runner/run") {
     await db.prepare("INSERT INTO runs (started_at, slot, stats) VALUES (?1, ?2, ?3)").bind(nowIso(), String(b.slot), JSON.stringify(b.stats || {})).run();
     if (b.alert_admin && env.GMAIL_USER) {
-      try { await sendMail(env, { to: [env.GMAIL_USER], subject: "【機票監控】查價失敗率過高", html: `<p>${esc(b.day)} ${esc(b.slot)} 這次執行的失敗率偏高。</p><pre>${esc(JSON.stringify(b.stats, null, 1))}</pre>` }); } catch {}
+      try { await sendMail(env, { to: [env.GMAIL_USER], subject: "【SKUMA FLIGHTS】查價失敗率過高", html: `<p>${esc(b.day)} ${esc(b.slot)} 這次執行的失敗率偏高。</p><pre>${esc(JSON.stringify(b.stats, null, 1))}</pre>` }); } catch {}
     }
     return json({ ok: true });
   }
