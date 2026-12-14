@@ -658,3 +658,15 @@ tbody tr.sel td{background:rgba(0,113,227,.06)}
   .bk{transition:transform .15s,background .15s}.bk:hover{transform:translateY(-1px);background:rgba(255,255,255,.95)}
   .promo-r .pgo{transition:transform .15s}.promo-r:hover .pgo{transform:translateX(3px)}
 }
+/* detail: verdict strip, then ranking + calendar, then the weekly chart */
+.d-head.one{grid-template-columns:1fr}
+.d-head.one .buy{flex-direction:row;flex-wrap:wrap;align-items:center;gap:16px 28px;padding:18px 20px}
+.d-head.one .buy .bl{flex:0 0 auto;min-width:260px}
+.d-head.one .buy .bks{flex:1 1 420px;grid-template-columns:repeat(4,1fr);margin:0;padding:0}
+.d-head.one .buy .scale-in{flex:1 0 100%}
+@media (max-width:720px){.d-head.one .buy .bks{grid-template-columns:1fr 1fr}}
+.viz{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);align-items:start}
+.viz+.vbox{margin-top:16px}
+.top h4{display:flex;align-items:center;flex-wrap:wrap}.top .topn{margin-left:auto;margin-bottom:0;height:28px;width:auto}.top .topn button{min-width:0;padding:0 10px;font-size:12px}
+.top-r .rk.ex{background:#0071e3;color:#fff}.top-r.extra{background:#f5f9ff}
+.top .top-r:first-of-type .rk.ex{background:#0071e3}

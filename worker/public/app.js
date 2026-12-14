@@ -151,19 +151,22 @@ function bigChart(daily, onPick) {
 /** Price calendar: each checked departure day as a coloured square, cheap = green; unchecked days stay grey. */
 function calendar(c, onPick) {
   const ps = c.map((x) => x.price), lo = Math.min(...ps), hi = Math.max(...ps), by = Object.fromEntries(c.map((x) => [x.dep, x.price])), rowOf = Object.fromEntries(c.map((x) => [x.dep, x]));
-  const col = (p) => { const k = (p - lo) / (hi - lo || 1); return k < .12 ? "#1a9c48" : k < .25 ? "#7cc795" : k < .4 ? "#c4e6cf" : k < .65 ? "#dfe3ea" : k < .82 ? "#f3c6c1" : "#e08a83"; };
+  const sorted = [...ps].sort((a, b) => a - b), q = (k) => sorted[Math.min(sorted.length - 1, Math.floor(k * sorted.length))], q10 = q(.1), q20 = q(.2);
+  const top5 = new Set([...c].sort((a, b) => a.price - b.price || a.dep.localeCompare(b.dep)).slice(0, 5).map((x) => x.dep));
+  const col = (p, iso) => top5.has(iso) ? "#12813a" : p <= q10 ? "#1a9c48" : p <= q20 ? "#8fd0a5" : "#dfe3ea";
   const box = h("div", { class: "vbox" }, h("h4", {}, "價格日曆", )), tip = h("div", { class: "tip" }), cal = h("div", { class: "cal" });
   const first = D(c[0].dep), last = D(c.at(-1).dep); let n = 0;
   for (let m = new Date(first.getFullYear(), first.getMonth(), 1); m <= last; m.setMonth(m.getMonth() + 1)) {
     const g = h("div", { class: "g" }), dim = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
     for (let k = 0; k < (m.getDay() + 6) % 7; k++) g.append(h("span", {}));
     for (let d = 1; d <= dim; d++) { const iso = `${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`, p = by[iso];
-      const cell = h("i", p != null ? { "data-p": p, class: p === lo ? "best" : "", style: `background:${col(p)}` } : { style: "background:#f3f4f6" });
+      const cell = h("i", p != null ? { "data-p": p, style: `background:${col(p, iso)}` } : { style: "background:#f3f4f6" });
       if (p != null) { cell.addEventListener("mouseenter", () => { tip.textContent = `${trip(iso)}　${money(p)}`; tip.style.left = cell.offsetLeft + 7 + "px"; tip.style.top = cell.offsetTop + "px"; tip.classList.add("on"); }); cell.addEventListener("mouseleave", () => tip.classList.remove("on")); cell.style.cursor = "pointer"; cell.addEventListener("click", () => { cal.querySelectorAll("i.pk").forEach((e) => e.classList.remove("pk")); cell.classList.add("pk"); onPick?.(rowOf[iso]); }); }
       g.append(cell); }
     cal.append(h("div", {}, h("div", { class: "m" }, `${m.getMonth() + 1} 月`), g));
   }
-  box.append(cal, h("div", { class: "legend" }, "低", ...["#1a9c48", "#7cc795", "#c4e6cf", "#dfe3ea", "#f3c6c1", "#e08a83"].map((x) => h("i", { style: `background:${x}` })), "高", h("span", { style: "margin-left:10px" }, "●　全年最低　　淺灰：尚無報價")), tip);
+  const lg = (c, t) => [h("i", { style: `background:${c}` }), h("span", { style: "margin-right:10px" }, t)];
+  box.append(cal, h("div", { class: "legend" }, ...lg("#12813a", "最低 5 天"), ...lg("#1a9c48", "最低 10%"), ...lg("#8fd0a5", "最低 20%"), ...lg("#dfe3ea", "一般"), ...lg("#f3f4f6", "尚無報價")), tip);
   return box;
 }
 /** The fare of one departure day: who flies it, when, and a link to book it. */
@@ -186,8 +189,8 @@ function verdict(r) {
   const lo = r.low, avg = r.avg, p20 = pctl(r.prices, 0.2), off = ((avg - lo) / avg) * 100;
   const level = r.typ_lo && r.typ_hi ? (lo < r.typ_lo ? ["低於行情", "pos"] : lo > r.typ_hi ? ["高於行情", "neg"] : ["行情價", ""]) : null, good = level ? level[1] === "pos" : off >= 15;
   const kv = (k, v, cls = "", sub) => h("div", { class: "bk" }, h("span", {}, k), h("b", { class: cls }, v), sub ? h("small", {}, sub) : null);
-  const box = h("div", { class: "buy" + (good ? "" : " wait") }, h("div", { class: "v" }, good ? "低於行情・建議購入" : level ? "接近行情・建議觀望" : "未達低點・建議觀望"),
-    (() => { const v = h("div", { class: "p" }); countUp(v, lo); return v; })(), h("div", { class: "pd" }, r.spec.days ? `最低價行程　${trip(r.low_dep, r.spec.days)}（${r.spec.days} 天）` : `最低價出發日　${mdw(r.low_dep)}`),
+  const box = h("div", { class: "buy" + (good ? "" : " wait") }, h("div", { class: "bl" }, h("div", { class: "v" }, good ? "低於行情・建議購入" : level ? "接近行情・建議觀望" : "未達低點・建議觀望"),
+    (() => { const v = h("div", { class: "p" }); countUp(v, lo); return v; })(), h("div", { class: "pd" }, r.spec.days ? `最低價行程　${trip(r.low_dep, r.spec.days)}（${r.spec.days} 天）` : `最低價出發日　${mdw(r.low_dep)}`)),
     h("div", { class: "bks" }, kv("較全年平均", `${off >= 0 ? "−" : "+"}${Math.abs(off).toFixed(1)}%`, off >= 0 ? "pos" : ""), kv("全年平均", money(avg)), kv("全年最高", money(Math.max(...r.prices.filter((x) => x != null)))), kv("低價門檻", money(p20), "", "最低 20% 出發日")));
   if (level) { const pos = lo < r.typ_lo ? Math.max(6, 29 - ((r.typ_lo - lo) / r.typ_lo) * 120) : lo > r.typ_hi ? Math.min(94, 71 + ((lo - r.typ_hi) / r.typ_hi) * 120) : 29 + ((lo - r.typ_lo) / (r.typ_hi - r.typ_lo)) * 42;
     box.append(h("div", { class: "scale-in" }, h("div", { class: "scale" }, h("span", { class: "lo" }), h("span", { class: "mid" }), h("span", { class: "hi" }), h("div", { class: "pin", style: `left:${pos}%` }, level[0])),
@@ -213,7 +216,7 @@ const bagText = (a) => { const c = alCode(a); if (!c) return null; const b = BAG
 const AP_NAME = { TPE: "桃園國際機場", TSA: "松山機場", KHH: "高雄國際機場", RMQ: "台中國際機場" }, CITYNAME = {};
 const apName = (c) => AP_NAME[c] || (CITYNAME[c] ? CITYNAME[c].replace(/（.*）/, "") : c);
 /** Legroom as reported ("31 inches", "79 cm") → centimetres. */
-const legCm = (t) => { const n = parseFloat(t); return !n ? t : /cm/i.test(t) ? `${Math.round(n)} cm` : `${Math.round(n * 2.54)} cm`; };
+const legCm = (t) => { const n = parseFloat(t); return !n ? t : /cm|公分/i.test(t) || n > 45 ? `${Math.round(n)} cm` : `${Math.round(n * 2.54)} cm`; };
 /** One outbound itinerary, leg by leg, with the cabin details Google reports. */
 function legsView(a) {
   const L = a?.l || [];
@@ -228,22 +231,29 @@ function legsView(a) {
   ]).flat());
 }
 /** The cheapest trips: dates, carrier, timing, how it compares, and a booking link. */
-function topDays(curve, onPick, n = 6, r = null) {
+function topDays(curve, onPick, n = 10, r = null, onN = null) {
   const avg = curve.reduce((a, b) => a + b.price, 0) / curve.length;
-  const box = h("div", { class: "vbox top" }, h("h4", {}, `最低價行程 TOP ${n}`, h("span", { class: "muted", style: "font-weight:500;font-size:12px;margin-left:8px;text-transform:none" }, TRIP_DAYS ? `來回票價・去回間隔 ${TRIP_DAYS} 天` : "單程票價")),
+  const box = h("div", { class: "vbox top" }, h("h4", {}, "最低價行程", h("span", { class: "muted", style: "font-weight:500;font-size:12px;margin-left:8px;text-transform:none" }, TRIP_DAYS ? `來回票價・去回間隔 ${TRIP_DAYS} 天` : "單程票價"),
+      onN ? h("span", { class: "seg sm topn" }, [10, 20, 30].map((k) => h("button", { class: k === n ? "on" : "", onclick: () => onN(k) }, `TOP ${k}`))) : null),
     h("div", { class: "top-hd" }, h("span", {}), h("span", {}, "行程"), h("span", {}, "航班"), h("span", {}, "票價"), h("span", {})));
   const rows = [...curve].sort((a, b) => a.price - b.price || a.dep.localeCompare(b.dep)).slice(0, n);
-  box.append(...rows.map((x, i) => { let a = null; try { a = x.info ? JSON.parse(x.info) : null; } catch {}
+  const mk = (x, i) => { let a = null; try { a = x.info ? JSON.parse(x.info) : null; } catch {}
     const sp = x.spec || r?.spec || {}, off = ((x.price - avg) / avg) * 100;
     const fl = a ? [a.t ? `${a.t} 起飛` : null, a.s ? `轉機 ${a.s} 次` : "直飛", a.m ? `${Math.floor(a.m / 60)}h${String(a.m % 60).padStart(2, "0")}` : null].filter(Boolean).join("・") : "待下次查價更新";
     const row = h("div", { class: "top-r", role: "button", tabindex: 0, onclick: (e) => { if (e.target.closest("a")) return; const open = row.classList.contains("open"); box.querySelectorAll(".top-r").forEach((el) => { el.classList.toggle("on", el === row); el.classList.remove("open"); }); box.querySelectorAll(".top-x").forEach((el) => el.remove());
       if (!open) { row.classList.add("open"); row.after(h("div", { class: "top-x" }, legsView(a), h("div", { class: "xnote" }, "回程班機請於 Google Flights 選擇；票價為來回總價。"))); } onPick(x); } },
-      h("span", { class: "rk" }, i + 1),
+      h("span", { class: "rk" + (i == null ? " ex" : "") }, i == null ? "選" : i + 1),
       h("span", { class: "c1" }, h("b", {}, trip(x.dep, TRIP_DAYS, true)), h("small", {}, r?.group ? routeText(sp) : TRIP_DAYS ? `來回・${TRIP_DAYS} 天` : "單程")),
       h("span", { class: "c2" }, h("b", {}, a?.n || "—"), h("small", {}, fl)),
       h("span", { class: "c3" }, h("b", {}, money(x.price)), h("small", { class: off < 0 ? "pos" : "" }, `${off < 0 ? "▼" : "▲"} ${Math.abs(off).toFixed(0)}% 均價`)),
       h("span", { class: "c4" }, h("a", { class: "btn sm-book", href: gfUrl(sp, x.dep), target: "_blank", rel: "noopener", title: "前往 Google Flights 訂票" }, "訂票 ↗"), h("i", { class: "chev" })));
-    if (!i) row.classList.add("on"); return row; }));
+    return row; };
+  const list = rows.map(mk); list[0]?.classList.add("on"); box.append(...list);
+  // a date picked on the calendar or chart: open its row, or add it above the ranking when it is not among the cheapest
+  box.pick = (x) => { box.querySelector(".top-r.extra")?.remove(); let row = list[rows.findIndex((y) => y.dep === x.dep)];
+    if (!row) { row = mk(x, null); row.classList.add("extra"); box.querySelector(".top-hd").after(row); }
+    if (!row.classList.contains("open")) row.click(); row.scrollIntoView({ block: "nearest", behavior: still ? "auto" : "smooth" }); };
+
   return box;
 }
 async function showDetail(slot, r, modId, opts = {}) {
@@ -260,9 +270,11 @@ async function showDetail(slot, r, modId, opts = {}) {
     const level = r.typ_lo && r.typ_hi ? (lo < r.typ_lo ? ["低於行情", "pos"] : lo > r.typ_hi ? ["高於行情", "neg"] : ["行情價", ""]) : null;
     const p20 = pctl(ps, 0.2), hiDay = d.curve.find((x) => x.price === hi);
     const stats = h("div", { class: "d-stats" }, stat("最低", money(lo), trip(lowDay.dep, TRIP_DAYS, true), "pos"), stat("平均", money(avg), `未來 ${d.curve.length} 個出發日`), stat("最高", money(hi), trip(hiDay.dep, TRIP_DAYS, true)), stat("建議買點", money(p20), "全年最低 20% 門檻", "pos"));
-    const tslot = h("div", { class: "tslot" }), choose = (x) => tslot.replaceChildren(ticket(r, x, x.price === lo)); choose(lowDay);
-    slot.append(...[h("div", { class: "d-head two" }, verdict(r), tslot),
-      h("div", { class: "viz" }, h("div", { class: "d-left" }, bigChart(d.curve, choose), topDays(d.curve, choose, 6, r)), calendar(d.curve, choose)),
+    let top; const mkTop = (n) => topDays(d.curve, () => {}, n, r, (k) => { try { localStorage.setItem("fw_topn", k); } catch {} const t = mkTop(k); top.replaceWith(t); top = t; });
+    let n0 = 10; try { n0 = [10, 20, 30].includes(+localStorage.getItem("fw_topn")) ? +localStorage.getItem("fw_topn") : 10; } catch {}
+    top = mkTop(n0); const choose = (x) => top.pick(x);
+    slot.append(...[h("div", { class: "d-head one" }, verdict(r)),
+      h("div", { class: "viz" }, top, calendar(d.curve, choose)), bigChart(d.curve, choose),
       r.split ? h("div", { class: "note" }, "此航線無來回票報價，價格為去程與回程兩張單程票合計。") : null].filter(Boolean));
   } catch (e) { slot.lastChild.textContent = e.message; }
 }
