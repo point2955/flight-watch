@@ -137,6 +137,17 @@ function unmask(list, real) {
   }).filter(Boolean);
 }
 
+/** Start a first scan on GitHub right away instead of waiting for the hourly schedule. Never blocks the reply. */
+async function kickScan(env) {
+  if (!env.GH_DISPATCH_TOKEN) return;
+  if (!(await allow(env.DB, `kick:${nowIso().slice(0, 13)}`, 20))) return;
+  try {
+    const r = await fetch("https://api.github.com/repos/point2955/flight-watch/actions/workflows/daily.yml/dispatches", {
+      method: "POST", headers: { authorization: `Bearer ${env.GH_DISPATCH_TOKEN}`, accept: "application/vnd.github+json", "user-agent": "flight-watch", "content-type": "application/json" },
+      body: JSON.stringify({ ref: "main", inputs: { slot: "new" } }) });
+    if (!r.ok) console.log("kick failed", r.status, await r.text());
+  } catch (e) { console.log("kick failed", e.message); }
+}
 async function api(request, env, url) {
   const db = env.DB, p = url.pathname, method = request.method, origin = url.origin;
   const body = ["POST", "PUT"].includes(method) ? await request.json().catch(() => ({})) : {};
@@ -250,6 +261,7 @@ async function api(request, env, url) {
       const all = [...n.emails.to, ...n.emails.cc, ...n.emails.bcc];
       await db.prepare("DELETE FROM confirms WHERE module_id = ?1 AND email NOT IN (SELECT value FROM json_each(?2))").bind(id, JSON.stringify(all)).run();
       try { await sendConfirms(env, origin, { id, ...n }, null); } catch (e) { console.log("confirm mail failed:", e.message); }
+      if (mod.status === "active") env.ctx?.waitUntil(kickScan(env));
       return json({ ok: true, keys: n.keys.length });
     }
     if (sub === "" && method === "DELETE") {
@@ -288,7 +300,8 @@ async function api(request, env, url) {
       db.prepare("UPDATE confirms SET confirmed_at = COALESCE(confirmed_at, ?2) WHERE token_hash = ?1").bind(h, nowIso()),
       db.prepare("UPDATE modules SET status = 'active' WHERE id = ?1 AND status = 'pending' AND EXISTS (SELECT 1 FROM json_each(modules.emails, '$.to') WHERE value = ?2)").bind(c.module_id, c.email),
     ]);
-    const mod = await db.prepare("SELECT name FROM modules WHERE id = ?1").bind(c.module_id).first();
+    const mod = await db.prepare("SELECT name, status FROM modules WHERE id = ?1").bind(c.module_id).first();
+    if (mod?.status === "active") env.ctx?.waitUntil(kickScan(env));
     return json({ ok: true, name: mod?.name, id: c.module_id });
   }
 
@@ -389,7 +402,8 @@ async function runner(request, env, url) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
+    env = { ...env, ctx };
     const url = new URL(request.url);
     try {
       if (url.pathname.startsWith("/runner/")) return await runner(request, env, url);

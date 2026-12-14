@@ -15,6 +15,7 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
       GMAIL_USER: ${{ secrets.GMAIL_USER }}
+      GH_DISPATCH_TOKEN: ${{ secrets.GH_DISPATCH_TOKEN }}
       WRANGLER: npx --yes wrangler@4
     defaults:
       run:
@@ -45,3 +46,4 @@ jobs:
         run: |
           if [ -n "$GMAIL_APP_PASSWORD" ]; then printf '%s' "$GMAIL_APP_PASSWORD" | $WRANGLER secret put GMAIL_APP_PASSWORD > /dev/null; fi
           if [ -n "$GMAIL_USER" ]; then printf '%s' "$GMAIL_USER" | $WRANGLER secret put GMAIL_USER > /dev/null; else echo "GMAIL_USER is not set: mail is disabled"; fi
+          if [ -n "$GH_DISPATCH_TOKEN" ]; then printf '%s' "$GH_DISPATCH_TOKEN" | $WRANGLER secret put GH_DISPATCH_TOKEN > /dev/null; else echo "GH_DISPATCH_TOKEN is not set: new routes wait for the schedule"; fi
