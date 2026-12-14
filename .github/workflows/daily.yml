@@ -13,7 +13,10 @@ on:
         default: auto
 permissions:
   contents: read
-concurrency: daily
+# first scans of new routes run in their own lane, so they never cancel a queued daily scan (or the reverse)
+concurrency:
+  group: daily-${{ (inputs.slot == 'new' || github.event.schedule == '*/15 * * * *') && 'new' || 'full' }}
+  cancel-in-progress: false
 env:
   FW_URL: https://flight-watch.kenlu.workers.dev
 jobs:

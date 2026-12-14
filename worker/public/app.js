@@ -223,6 +223,18 @@ async function load() {
 }
 function nextRun() { const now = new Date(Date.now() + 8 * 3600e3), mins = now.getUTCHours() * 60 + now.getUTCMinutes(); return mins < 547 ? "09:07" : mins < 1267 ? "21:07" : "明天 09:07"; }
 
+/** A confirmation dialog; resolves true when the person confirms. */
+function confirmBox(title, body, ok = "刪除") {
+  return new Promise((res) => {
+    const box = h("div", { class: "modal on cfm", role: "alertdialog" }), bg = h("div", { class: "mask", style: "opacity:1;visibility:visible;z-index:30" });
+    const done = (v) => { box.remove(); bg.remove(); document.removeEventListener("keydown", key); res(v); }, key = (e) => { if (e.key === "Escape") done(false); };
+    bg.onclick = () => done(false); document.addEventListener("keydown", key);
+    const yes = h("button", { class: "btn danger-solid", onclick: () => done(true) }, ok);
+    box.append(h("div", { style: "padding:22px 22px 8px" }, h("div", { class: "cfm-t" }, title), h("div", { class: "cfm-b" }, body)),
+      h("div", { class: "cfm-f" }, h("button", { class: "btn", onclick: () => done(false) }, "取消"), yes));
+    document.body.append(bg, box); yes.focus();
+  });
+}
 /** Drag cards to reorder them; the order is shared by everyone. A press that does not move stays a click. */
 function sortable(grid) {
   let drag = null;
@@ -266,7 +278,9 @@ function home() {
   const slot = h("div", {}), grid = h("div", { class: "g-row" });
   // every card is its own route: split it out of a multi-route monitor before editing or deleting it
   const own = async (m, key) => (m.keys.length > 1 ? (await api(`/api/modules/${m.id}/detach`, { method: "POST", body: { key } })).id : m.id);
-  const del = (m, label, key) => h("button", { class: "btn danger", onclick: async (e) => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "再次點擊以確認刪除"; setTimeout(() => { delete b.dataset.sure; b.textContent = label; }, 4000); return; } try { const id = await own(m, key); await api(`/api/modules/${id}`, { method: "DELETE", id }); toast("航線已刪除。"); await refresh(); } catch (err) { toast(err.message, true); } } }, label);
+  const del = (m, label, key) => h("button", { class: "btn danger", onclick: async () => { const r = DATA.routes[key];
+    if (!(await confirmBox("刪除這條航線？", h("span", {}, h("b", { style: "color:#1d1d1f" }, r ? `${r.place}　${routeText(r.spec)}　${daysText(r.spec)}` : "這條航線"), h("br"), "刪除後將停止查價，通知設定一併移除，無法復原。")))) return;
+    try { const id = await own(m, key); await api(`/api/modules/${id}`, { method: "DELETE", id }); toast("航線已刪除。"); await refresh(); } catch (err) { toast(err.message, true); } } }, label);
   const scanNow = (m) => h("button", { class: "btn pri", style: "flex:1", onclick: async (e) => { const b = e.currentTarget; b.disabled = true; b.textContent = "啟動中…";
     try { await api(`/api/modules/${m.id}/scan`, { method: "POST", id: m.id }); b.textContent = "已開始查價"; toast("已開始查價，約 3–10 分鐘後更新。"); } catch (err) { b.disabled = false; b.textContent = "立即查價"; toast(err.message, true); } } }, "立即查價");
   const edit = async (m, key) => { try { const id = await own(m, key); if (id !== m.id) await load(); openPanel({ id }); } catch (err) { toast(err.message, true); } };
@@ -560,7 +574,7 @@ if (r === "沖繩") return [INSET[0][0] - 10, INSET[0][1] - 10, INSET[1][0] - IN
       edit ? h("div", { class: "fld" }, h("label", {}, "管理這個監控"), h("div", { style: "display:flex;flex-wrap:wrap;gap:8px" },
         cur.status !== "pending" ? h("button", { class: "btn", onclick: () => act(() => api(`/api/modules/${id}/status`, { method: "POST", id, body: { status: cur.status === "active" ? "paused" : "active" } }), cur.status === "active" ? "已暫停。" : "已恢復監控。") }, cur.status === "active" ? "暫停監控" : "恢復監控") : null,
         h("button", { class: "btn", onclick: async () => { try { await api(`/api/modules/${id}/testmail`, { method: "POST", id }); toast("測試信已寄出。"); } catch (e) { fail(e); } } }, "寄測試信"),
-        h("button", { class: "btn danger", onclick: (e) => { if (!sure) { sure = true; e.currentTarget.textContent = "再次點擊以確認刪除"; return; } act(async () => { await api(`/api/modules/${id}`, { method: "DELETE", id }); store.remove(id); }, "航線已刪除。"); } }, "刪除監控"))) : null,
+        h("button", { class: "btn danger", onclick: async () => { if (!(await confirmBox("刪除這組航線？", `「${cur.name}」的 ${(cur.keys || []).length || ""} 條航線將停止查價，價格紀錄與通知設定一併移除，無法復原。`))) return; act(async () => { await api(`/api/modules/${id}`, { method: "DELETE", id }); store.remove(id); }, "航線已刪除。"); } }, "刪除航線"))) : null,
       errBox),
     rprev, h("div", { class: "pf" }, counter, h("span", { class: "sp" }), h("button", { class: "btn", onclick: closePanel }, "取消"), save));
   document.body.classList.add("open"); count();

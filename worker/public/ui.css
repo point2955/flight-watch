@@ -596,3 +596,8 @@ tbody tr.sel td{background:rgba(0,113,227,.06)}
 .mapmodal.dark .jpmap .inset{fill:rgba(255,255,255,.04);stroke:#3b4b60}.mapmodal.dark .jpmap .inset-t{fill:#8a98ab}
 .mapmodal.dark .jpmap rect[fill^="url"]{opacity:.08}
 .mapmodal.dark .jpmap .pz text{stroke:#0f1722}
+
+.modal.cfm{max-width:400px;height:max-content;inset:0;animation:fwpop .18s}
+.cfm-t{font-size:17px;font-weight:700}.cfm-b{font-size:13.5px;color:#5b6472;line-height:1.7;margin-top:8px;text-transform:none}
+.cfm-f{display:flex;justify-content:flex-end;gap:8px;padding:14px 22px 20px}
+.btn.danger-solid{background:#d4443c;border-color:#d4443c;color:#fff}.btn.danger-solid:hover{background:#b9362f}
