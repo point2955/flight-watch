@@ -32,9 +32,10 @@ const pm = geoMercator().angle(-8).fitExtent([[16, 16], [W - 16, H - 16]], { typ
 const IB = [[430, 520], [690, 690]];
 const po = geoMercator().fitExtent([[IB[0][0] + 14, IB[0][1] + 26], [IB[1][0] - 14, IB[1][1] - 14]], FC(okiF));
 const trim = (d) => d.replace(/(\d+\.\d)\d+/g, "$1");
-const shapes = [...mainF.map((f) => [f.r, trim(geoPath(pm)(f))]), ...okiF.map((f) => [f.r, trim(geoPath(po)(f))])];
+const shapes = [...mainF.map((f) => [f.r, trim(geoPath(pm)(f)), f.id]), ...okiF.map((f) => [f.r, trim(geoPath(po)(f)), f.id])];
 const d = "", d2 = "";
 const airports0 = 0;
-const airports = Object.fromEntries(Object.entries(A).map(([k, [r, note, lat, lon]]) => { const [x, y] = (r === "沖繩" ? po : pm)([lon, lat]); return [k, { r, note, x: +x.toFixed(1), y: +y.toFixed(1) }]; }));
+const PREF = { CTS: "01", HKD: "01", AKJ: "01", AOJ: "02", HNA: "03", SDJ: "04", AXT: "05", IBR: "08", NRT: "12", HND: "13", KIJ: "15", TOY: "16", KMQ: "17", FSZ: "22", NGO: "23", KIX: "27", UKB: "28", YGJ: "31", OKJ: "33", HIJ: "34", TKS: "36", TAK: "37", MYJ: "38", KCZ: "39", FUK: "40", KKJ: "40", HSG: "41", NGS: "42", KMJ: "43", OIT: "44", KMI: "45", KOJ: "46", OKA: "47", SHI: "47", ISG: "47" };
+const airports = Object.fromEntries(Object.entries(A).map(([k, [r, note, lat, lon]]) => { const [x, y] = (r === "沖繩" ? po : pm)([lon, lat]); return [k, { r, note, p: PREF[k], x: +x.toFixed(1), y: +y.toFixed(1) }]; }));
 fs.writeFileSync("/home/claude/fw-repo/worker/public/map-jp.js", `// Generated from jpn-atlas (GSI Global Map Japan 2016, BSD-3-Clause) prefecture boundaries, Mercator. Airport positions projected with the same projection.\nexport const W = ${W}, H = ${H};\nexport const SHAPES = ${JSON.stringify(shapes)}, INSET = ${JSON.stringify(IB)};\nexport const AIRPORTS = ${JSON.stringify(airports)};\nexport const REGIONS = ["北海道", "東北", "關東", "中部", "關西", "中國", "四國", "九州", "沖繩"];\n`);
 console.log("oki", okiF.length, okiF.map((f)=>f.geometry.coordinates.length)); console.log("bytes", fs.statSync("/home/claude/fw-repo/worker/public/map-jp.js").size);

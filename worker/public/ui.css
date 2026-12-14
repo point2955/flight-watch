@@ -502,3 +502,43 @@ tbody tr.sel td{background:rgba(0,113,227,.06)}
 .alq-l{font-size:12px;color:#86868b;margin-right:2px}
 .alq{flex-direction:row;height:30px;padding:0 10px;font-size:12.5px;font-weight:600;color:#3a4250;border-radius:8px}
 .alq.on{color:var(--primary,#0071e3)}
+
+/* map v3: region focus, selected prefectures */
+.mbody{grid-template-columns:minmax(0,1fr) 320px}
+.mwrap{overflow:hidden}.jpmap{width:100%;height:100%}
+.jpmap .pref.sel{fill:color-mix(in srgb,var(--c) 62%,#fff)!important;stroke:#fff;stroke-width:1.4}
+.jpmap.focus .pref{fill:#eef2f6}
+.jpmap.focus.f-北海道 .pref.r-北海道,.jpmap.focus.f-東北 .pref.r-東北,.jpmap.focus.f-關東 .pref.r-關東,.jpmap.focus.f-中部 .pref.r-中部,.jpmap.focus.f-關西 .pref.r-關西,.jpmap.focus.f-中國 .pref.r-中國,.jpmap.focus.f-四國 .pref.r-四國,.jpmap.focus.f-九州 .pref.r-九州,.jpmap.focus.f-沖繩 .pref.r-沖繩{fill:color-mix(in srgb,var(--c) 22%,#fff)}
+.jpmap.focus .apt{opacity:.25}
+.jpmap.focus.f-北海道 .apt.r-北海道,.jpmap.focus.f-東北 .apt.r-東北,.jpmap.focus.f-關東 .apt.r-關東,.jpmap.focus.f-中部 .apt.r-中部,.jpmap.focus.f-關西 .apt.r-關西,.jpmap.focus.f-中國 .apt.r-中國,.jpmap.focus.f-四國 .apt.r-四國,.jpmap.focus.f-九州 .apt.r-九州,.jpmap.focus.f-沖繩 .apt.r-沖繩{opacity:1}
+.jpmap .apt .dot,.jpmap .apt .halo{transform:scale(calc(1 / var(--z,1)));transform-box:fill-box;transform-origin:center}
+.jpmap .apt .albl{font-size:calc(12px / var(--z,1));stroke-width:calc(4px / var(--z,1))}
+.jpmap .apt.hov .halo{opacity:.3}
+.mleg .lg{border-left:3px solid var(--c)}.mleg .lg i{display:none}
+.mleg .lg.has{background:color-mix(in srgb,var(--c) 10%,#fff)}.mleg .lg.has span{color:var(--c)}
+.mleg .lg.on{border-color:var(--c);box-shadow:0 0 0 2px color-mix(in srgb,var(--c) 35%,transparent)}
+.mcrumb{display:flex;align-items:center;gap:6px;margin-left:14px;font-size:13px}
+.mcrumb button{border:0;background:none;font:inherit;color:var(--primary,#0071e3);cursor:pointer;padding:2px 4px;border-radius:5px}.mcrumb button.on{color:#86868b;cursor:default}
+.mcrumb i{font-style:normal;color:#b0b6bf}.mcrumb b{font-weight:700}
+.mlist{margin-top:12px;display:flex;flex-direction:column;gap:6px}
+.mrow{display:grid;grid-template-columns:22px 1fr auto;align-items:center;gap:10px;padding:9px 10px;border:1px solid #e3e7ed;border-radius:10px;background:#fff;font:inherit;text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
+.mrow:hover{border-color:#9fb4cf}
+.mrow .ck{width:20px;height:20px;border-radius:6px;border:1.5px solid #cdd5e0;display:grid;place-items:center;color:transparent;font-size:12px;font-weight:700}
+.mrow.on{border-color:var(--primary,#0071e3);background:#f3f8ff}.mrow.on .ck{background:var(--primary,#0071e3);border-color:var(--primary,#0071e3);color:#fff}
+.mrow .mt b{display:flex;align-items:baseline;gap:6px;font-size:14px}.mrow .mt em{font-style:normal;font-size:11px;color:#86868b}
+.mrow .mt small{display:block;font-size:11.5px;color:#86868b;margin-top:1px}
+.mrow .mp{font-size:13px;font-weight:600;color:#b0b6bf;font-variant-numeric:tabular-nums}.mrow .mp.has{color:#1a9c48}
+
+/* selected airports read at a glance */
+.apt .ckm{fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:0;transform:scale(calc(1 / var(--z,1)));transform-box:fill-box;transform-origin:center}
+.apt.on .dot{r:9.5;stroke:#fff;stroke-width:2.5}
+.apt.on .ckm{opacity:1}
+.apt.on .albl{fill:#111;font-weight:800}
+/* footer: what is picked, removable */
+.mapmodal .pf{gap:12px}
+.fsel{flex:1;min-width:0;display:flex;align-items:center;gap:6px;overflow-x:auto;scrollbar-width:thin;padding:2px 0}
+.fsel .fl{flex:none;font-size:12.5px;font-weight:700;color:#3a4250;margin-right:4px}
+.fchip{flex:none;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 6px 0 10px;border:1px solid color-mix(in srgb,var(--c,#0071e3) 45%,#fff);border-radius:8px;background:color-mix(in srgb,var(--c,#0071e3) 12%,#fff);font:inherit;font-size:13px;font-weight:600;color:#1d1d1f;cursor:pointer;animation:fwpop .18s}
+.fchip i{font-style:normal;font-size:11px;color:#86868b;width:16px;height:16px;display:grid;place-items:center;border-radius:4px}
+.fchip:hover i{background:rgba(0,0,0,.08);color:#1d1d1f}
+.alq{align-items:center;justify-content:center;line-height:1;padding:0 12px}.alqs{margin-top:10px}

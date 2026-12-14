@@ -290,50 +290,66 @@ async function openPanel({ id } = {}) {
   async function openMap() {
     const { W, H, SHAPES, INSET, AIRPORTS, REGIONS } = await jpLoad();
     const COL = { 北海道: "#3b82c4", 東北: "#2a9d8f", 關東: "#e76f51", 中部: "#8a5cf6", 關西: "#e0a100", 中國: "#d6336c", 四國: "#1a9c48", 九州: "#f08c00", 沖繩: "#0aa2c0" };
-    const byCode = Object.fromEntries((mt.places["日本"] || []).map(([city, code]) => [code, city]));
+    const byCode = Object.fromEntries((mt.places["日本"] || []).map(([city, code]) => [code, city])), codes = Object.keys(AIRPORTS).filter((c) => byCode[c]);
+    const short = (c) => byCode[c].replace(/（.*）/, ""), isOn = (c) => sel.includes(byCode[c]);
     const price = (code) => { const rs = Object.values(DATA.routes).filter((r) => r.spec?.d === code && r.low != null); return rs.length ? Math.min(...rs.map((r) => r.low)) : null; };
     const NS = "http://www.w3.org/2000/svg", sv = (t, a = {}) => { const e = document.createElementNS(NS, t); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); return e; };
     const svg = sv("svg", { viewBox: `0 0 ${W} ${H}`, class: "jpmap" });
     const defs = sv("defs"); defs.innerHTML = '<pattern id="jpdots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="1.1" fill="#c9d8ea"/></pattern><filter id="jpsh" x="-5%" y="-5%" width="110%" height="110%"><feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#1e3c64" flood-opacity=".16"/></filter>';
-    svg.append(defs, sv("rect", { width: W, height: H, fill: "url(#jpdots)", opacity: .7 }), sv("rect", { x: INSET[0][0], y: INSET[0][1], width: INSET[1][0] - INSET[0][0], height: INSET[1][1] - INSET[0][1], rx: 14, class: "inset" }));
-    const landG = sv("g", { class: "landg", filter: "url(#jpsh)" }); svg.append(landG);
-    SHAPES.forEach(([r, d], i) => landG.append(sv("path", { d, class: "pref r-" + r, style: `--c:${COL[r]};animation-delay:${Math.min(i, 46) * 8}ms` })));
+    svg.append(defs, sv("rect", { x: -400, y: -400, width: W + 800, height: H + 800, fill: "url(#jpdots)", opacity: .7 }), sv("rect", { x: INSET[0][0], y: INSET[0][1], width: INSET[1][0] - INSET[0][0], height: INSET[1][1] - INSET[0][1], rx: 14, class: "inset" }));
     { const t = sv("text", { x: INSET[0][0] + 12, y: INSET[0][1] + 18, class: "inset-t" }); t.textContent = "沖繩・先島群島"; svg.append(t); }
-    const side = h("div", { class: "mside" }), legend = h("div", { class: "mleg" });
-    let focus = null;
-    const info = (code) => { focus = code; const a = AIRPORTS[code], city = byCode[code], p = price(code), on = sel.includes(city);
-      const [pref, near] = a.note.split("・"), peers = Object.keys(dots).filter((c) => c !== code && AIRPORTS[c].r === a.r);
-      side.replaceChildren(h("div", { class: "mhead", style: `--c:${COL[a.r]}` }, h("div", { class: "mreg" }, h("i"), a.r, "地區"), h("div", { class: "mcity" }, city, h("em", {}, code)), h("div", { class: "mnote" }, pref, near ? h("span", {}, near) : null)),
-        h("div", { class: "mprice" + (p ? " has" : "") }, h("small", {}, "目前最低票價・台灣出發"), h("b", {}, p ? money(p) : "尚未監控"), h("span", {}, p ? "來自看板上已監控的航線" : "加入後下次查價即有報價")),
-        peers.length ? h("div", { class: "mpeer" }, h("small", {}, `${a.r}其他機場`), h("div", {}, peers.map((c) => h("button", { type: "button", class: sel.includes(byCode[c]) ? "on" : "", onclick: () => info(c) }, byCode[c].replace(/（.*）/, ""))))) : null,
-        h("button", { class: "btn " + (on ? "" : "pri"), style: "width:100%;justify-content:center;margin-top:14px", onclick: () => { pickCity(city); paint(); info(code); } }, on ? "移出目的地" : "加入目的地")); };
+    const landG = sv("g", { class: "landg", filter: "url(#jpsh)" }); svg.append(landG);
+    const prefEl = {}; SHAPES.forEach(([r, d, id], i) => { const el = sv("path", { d, class: "pref r-" + r, style: `--c:${COL[r]};animation-delay:${Math.min(i, 46) * 8}ms` }); (prefEl[id] ||= []).push(el); landG.append(el); });
     const LBL = { NRT: [10, -8, "start"], HND: [-10, 4, "end"], IBR: [10, -2, "start"], KIX: [10, 8, "start"], UKB: [10, -8, "start"], NGO: [10, -4, "start"], OKJ: [8, -12, "start"], HIJ: [-10, 0, "end"],
       TAK: [0, -11, "middle"], TKS: [10, 6, "start"], MYJ: [0, 18, "middle"], KCZ: [0, 19, "middle"], KKJ: [10, -8, "start"], FUK: [0, -12, "middle"], HSG: [-10, -6, "end"], NGS: [-10, 10, "end"],
       OIT: [10, 2, "start"], KMJ: [10, 10, "start"], KMI: [10, 6, "start"], KOJ: [-10, 8, "end"], OKA: [10, 0, "start"], SHI: [0, -11, "middle"], ISG: [0, 19, "middle"] };
-    const dots = {};
-    for (const [code, a] of Object.entries(AIRPORTS)) { if (!byCode[code]) continue;
-      const g = sv("g", { class: "apt", transform: `translate(${a.x},${a.y})`, tabindex: 0 });
-      const [lx, ly, an] = LBL[code] || [10, 0, "start"], lbl = sv("text", { x: lx, y: ly + 4, "text-anchor": an, class: "albl" }); lbl.textContent = byCode[code].replace(/（.*）/, "");
-      g.style.setProperty("--d", `${Math.round(a.y)}ms`);
-      g.append(sv("circle", { r: 14, class: "halo", fill: COL[a.r] }), sv("circle", { r: 6.5, fill: COL[a.r], class: "dot" }), lbl);
-      g.addEventListener("mouseenter", () => info(code)); g.addEventListener("click", () => { pickCity(byCode[code]); paint(); info(code); });
+    const dots = {}, toggle = (c) => { pickCity(byCode[c]); paint(); };
+    for (const code of codes) { const a = AIRPORTS[code];
+      const g = sv("g", { class: "apt r-" + a.r, transform: `translate(${a.x},${a.y})`, tabindex: 0 }); g.style.setProperty("--d", `${Math.round(a.y)}ms`);
+      const [lx, ly, an] = LBL[code] || [10, 0, "start"], lbl = sv("text", { x: lx, y: ly + 4, "text-anchor": an, class: "albl" }); lbl.textContent = short(code);
+      const ck = sv("path", { d: "M-3.6 0.2 L-1 2.8 L3.8 -2.4", class: "ckm" }); g.append(sv("circle", { r: 14, class: "halo", fill: COL[a.r] }), sv("circle", { r: 6.5, fill: COL[a.r], class: "dot" }), ck, lbl);
+      g.addEventListener("mouseenter", () => { if (!region) info(code); }); g.addEventListener("click", () => { toggle(code); if (!region) info(code); });
       g.addEventListener("keydown", (e) => { if (e.key === "Enter") g.dispatchEvent(new Event("click")); });
       dots[code] = g; svg.append(g); }
+    // camera: animate the viewBox to a region and back
+    let vb = [0, 0, W, H], anim = 0;
+    const zoomTo = (to) => { const from = [...vb], t0 = performance.now(), id = ++anim; const step = (t) => { if (id !== anim) return; const k = Math.min(1, (t - t0) / 450), e = 1 - Math.pow(1 - k, 3); vb = from.map((v, i) => v + (to[i] - v) * e); svg.setAttribute("viewBox", vb.join(" ")); svg.style.setProperty("--z", W / vb[2]); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); };
+    const boxOf = (r) => { if (r === "沖繩") return [INSET[0][0] - 10, INSET[0][1] - 10, INSET[1][0] - INSET[0][0] + 20, INSET[1][1] - INSET[0][1] + 20];
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [rr, , id] of SHAPES) if (rr === r) for (const el of prefEl[id]) { const b = el.getBBox(); if (b.y > INSET[0][1] && b.x > INSET[0][0]) continue; x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.width); y1 = Math.max(y1, b.y + b.height); }
+      const pad = 40, w = x1 - x0 + pad * 2, h = y1 - y0 + pad * 2, s = Math.max(w / W, h / H, 0.28); const cw = W * s, ch = H * s; return [(x0 + x1) / 2 - cw / 2, (y0 + y1) / 2 - ch / 2, cw, ch]; };
+    const side = h("div", { class: "mside" }), legend = h("div", { class: "mleg" }), crumb = h("div", { class: "mcrumb" });
+    let region = null;
+    const focus = (r) => { region = r; svg.classList.toggle("focus", !!r); REGIONS.forEach((x) => svg.classList.toggle("f-" + x, x === r)); zoomTo(r ? boxOf(r) : [0, 0, W, H]); paint(); if (r) list(r); else info(sel.map(CODE_OF).find((c) => dots[c]) || "CTS"); };
+    const list = (r) => { const cs = codes.filter((c) => AIRPORTS[c].r === r), all = cs.every(isOn);
+      side.replaceChildren(h("div", { class: "mhead", style: `--c:${COL[r]}` }, h("div", { class: "mreg" }, `${cs.length} 座機場`), h("div", { class: "mcity" }, r)),
+        h("div", { class: "mlist" }, cs.map((c) => { const p = price(c), [pref, ap] = AIRPORTS[c].note.split("・");
+          return h("button", { type: "button", class: "mrow" + (isOn(c) ? " on" : ""), onmouseenter: () => dots[c].classList.add("hov"), onmouseleave: () => dots[c].classList.remove("hov"), onclick: () => { toggle(c); list(r); } },
+            h("span", { class: "ck" }, "✓"), h("span", { class: "mt" }, h("b", {}, short(c), h("em", {}, c)), h("small", {}, `${pref}・${ap}`)), h("span", { class: "mp" + (p ? " has" : "") }, p ? money(p) : "—")); })),
+        h("div", { style: "display:flex;gap:8px;margin-top:12px" }, h("button", { class: "btn", style: "flex:1;justify-content:center", onclick: () => { for (const c of cs) if (all ? isOn(c) : !isOn(c)) pickCity(byCode[c]); paint(); list(r); } }, all ? "全部取消" : `全選 ${r}`),
+          h("button", { class: "btn", onclick: () => focus(null) }, "返回全圖"))); };
+    const info = (code) => { const a = AIRPORTS[code], city = byCode[code], p = price(code), on = isOn(code), [pref, ap] = a.note.split("・");
+      side.replaceChildren(h("div", { class: "mhead", style: `--c:${COL[a.r]}` }, h("div", { class: "mreg" }, a.r, "地區"), h("div", { class: "mcity" }, short(code), h("em", {}, code)), h("div", { class: "mnote" }, pref, h("span", {}, ap))),
+        h("div", { class: "mprice" + (p ? " has" : "") }, h("small", {}, "目前最低票價・台灣出發"), h("b", {}, p ? money(p) : "尚未監控"), h("span", {}, p ? "來自看板上已監控的航線" : "加入後下次查價即有報價")),
+        h("button", { class: "btn " + (on ? "" : "pri"), style: "width:100%;justify-content:center;margin-top:14px", onclick: () => { toggle(code); info(code); } }, on ? "移出目的地" : "加入目的地"),
+        h("button", { class: "btn", style: "width:100%;justify-content:center;margin-top:8px", onclick: () => focus(a.r) }, `查看${a.r}所有機場`)); };
     let foot = null;
-    const paint = () => { for (const [code, g] of Object.entries(dots)) g.classList.toggle("on", sel.includes(byCode[code]));
-      for (const r of REGIONS) svg.classList.toggle("has-" + r, Object.keys(dots).some((c) => AIRPORTS[c].r === r && sel.includes(byCode[c]))); if (foot) foot.textContent = `已選 ${sel.length} 個目的地`;
-      legend.replaceChildren(...REGIONS.map((r) => { const codes = Object.keys(dots).filter((c) => AIRPORTS[c].r === r), n = codes.filter((c) => sel.includes(byCode[c])).length;
-        return h("button", { type: "button", class: "lg" + (n ? " on" : ""), onmouseenter: () => svg.classList.add("dim-" + r), onmouseleave: () => svg.classList.remove("dim-" + r),
-          onclick: () => { const all = n === codes.length; for (const c of codes) { const city = byCode[c]; if (all ? sel.includes(city) : !sel.includes(city)) pickCity(city); } paint(); } },
-          h("i", { style: `background:${COL[r]}` }), r, h("span", {}, n ? `${n}/${codes.length}` : codes.length)); })); };
-    for (const r of REGIONS) for (const [code, g] of Object.entries(dots)) if (AIRPORTS[code].r === r) g.classList.add("r-" + r);
+    const paint = () => {
+      for (const [code, g] of Object.entries(dots)) g.classList.toggle("on", isOn(code));
+      for (const els of Object.values(prefEl)) for (const el of els) el.classList.remove("sel");
+      for (const c of codes) if (isOn(c)) for (const el of prefEl[AIRPORTS[c].p] || []) el.classList.add("sel");
+      if (foot) foot.replaceChildren(h("span", { class: "fl" }, sel.length ? `已選 ${sel.length}` : "尚未選擇目的地"), ...sel.map((c) => { const code = CODE_OF(c), r = code && AIRPORTS[code]?.r;
+        return h("button", { type: "button", class: "fchip", style: r ? `--c:${COL[r]}` : "", title: "移除", onclick: () => { pickCity(c); paint(); if (region) list(region); } }, c.replace(/（.*）/, ""), h("i", {}, "✕")); }));
+      crumb.replaceChildren(h("button", { class: region ? "" : "on", onclick: () => focus(null) }, "全日本"), ...(region ? [h("i", {}, "›"), h("b", {}, region)] : []));
+      legend.replaceChildren(...REGIONS.map((r) => { const cs = codes.filter((c) => AIRPORTS[c].r === r), n = cs.filter(isOn).length;
+        return h("button", { type: "button", class: "lg" + (n ? " has" : "") + (region === r ? " on" : ""), style: `--c:${COL[r]}`, onmouseenter: () => svg.classList.add("dim-" + r), onmouseleave: () => svg.classList.remove("dim-" + r), onclick: () => focus(region === r ? null : r) },
+          h("i"), r, h("span", {}, n ? `${n}/${cs.length}` : cs.length)); })); };
     const box = h("div", { class: "modal on mapmodal" }), bg = h("div", { class: "mask", style: "opacity:1;visibility:visible;z-index:30" }), shut = () => { box.remove(); bg.remove(); };
     bg.onclick = shut;
-    box.append(h("div", { class: "ph" }, h("b", { style: "font-size:15px" }, "日本機場地圖", h("span", { class: "muted", style: "font-weight:500;font-size:12.5px;margin-left:10px" }, `${Object.keys(dots).length} 座機場・依地區分色`)), h("button", { class: "btn ico", onclick: shut, "aria-label": "關閉" }, "✕")),
+    box.append(h("div", { class: "ph" }, h("b", { style: "font-size:15px" }, "日本機場地圖"), crumb, h("span", { class: "sp", style: "flex:1" }), h("button", { class: "btn ico", onclick: shut, "aria-label": "關閉" }, "✕")),
       h("div", { class: "mbody" }, h("div", { class: "mwrap" }, svg), h("div", { class: "mcol" }, legend, side)),
-      h("div", { class: "pf" }, h("span", { class: "muted", style: "flex:1;font-size:12.5px;text-transform:none" }, `已選 ${sel.length} 個目的地`), h("button", { class: "btn pri", onclick: shut }, "完成")));
-    foot = box.querySelector(".pf span");
-    document.body.append(bg, box); paint(); info(sel.map((c) => CODE_OF(c)).find((c) => dots[c]) || "CTS");
+      h("div", { class: "pf" }, h("div", { class: "fsel" }), h("button", { class: "btn pri", onclick: shut }, "完成")));
+    foot = box.querySelector(".fsel");
+    document.body.append(bg, box); paint(); info(sel.map(CODE_OF).find((c) => dots[c]) || "CTS");
   }
   const CODE_OF = (city) => (mt.places["日本"] || []).find(([c]) => c === city)?.[1];
   drawPicked();
