@@ -195,20 +195,21 @@ function verdict(r) {
   return box;
 }
 // Free checked baggage, economy, Asia routes. [cheapest fare, regular fare]. Checked 2026-12-14 against airline pages and fare guides; fares change.
+// [lowest fare, higher fares] for economy; "" = not included.
 const BAGS = {
-  CI: ["特惠票 1 件 23 公斤", "其他票價 2 件各 23 公斤"], BR: ["輕省／基本 1 件 23 公斤", "經典以上 2 件各 23 公斤"], JX: ["超值 1 件 23 公斤", "基本以上 2 件各 23 公斤"],
-  CX: ["輕便票價 1 件 23 公斤", "其他票價 2 件各 23 公斤"], JL: ["2 件各 23 公斤", "2 件各 23 公斤"], NH: ["2 件各 23 公斤", "2 件各 23 公斤"],
-  KE: ["1 件 23 公斤", "1 件 23 公斤"], OZ: ["1 件 23 公斤", "1 件 23 公斤"],
-  IT: ["最低票價不含託運", "加購或套票"], MM: ["Minimum 不含託運", "加購或套票"], GK: ["基本票不含託運", "加值套票 20 公斤"], TR: ["Fly 不含託運", "FlyBag 20 公斤"],
-  AK: ["Low Fare 不含託運", "加購"], D7: ["Low Fare 不含託運", "加購"], "5J": ["GO Basic 不含託運", "GO Easy 20 公斤"], UO: ["輕便飛不含託運", "經濟飛 20 公斤"],
+  CI: ["1 件 23 kg", "2 件 23 kg"], BR: ["1 件 23 kg", "2 件 23 kg"], JX: ["1 件 23 kg", "2 件 23 kg"], CX: ["1 件 23 kg", "2 件 23 kg"],
+  JL: ["2 件 23 kg", "2 件 23 kg"], NH: ["2 件 23 kg", "2 件 23 kg"], KE: ["1 件 23 kg", "1 件 23 kg"], OZ: ["1 件 23 kg", "1 件 23 kg"],
+  IT: ["", "需加購"], MM: ["", "需加購"], GK: ["", "需加購 20 kg"], TR: ["", "需加購 20 kg"], AK: ["", "需加購"], D7: ["", "需加購"],
+  "5J": ["", "需加購 20 kg"], UO: ["", "需加購 20 kg"],
 };
 const AL_CODE = { "China Airlines": "CI", "EVA Air": "BR", "STARLUX Airlines": "JX", "STARLUX": "JX", "Tigerair Taiwan": "IT", "Cathay Pacific": "CX", "Peach": "MM", "Peach Aviation": "MM", "Jetstar Japan": "GK", "ZIPAIR": "ZG", "ZIPAIR Tokyo": "ZG",
   "Japan Airlines": "JL", "ANA": "NH", "All Nippon Airways": "NH", "Korean Air": "KE", "Asiana": "OZ", "Asiana Airlines": "OZ", "Scoot": "TR", "AirAsia": "AK", "AirAsia X": "D7", "Cebu Pacific": "5J", "HK Express": "UO",
   "Hong Kong Airlines": "HX", "Jeju Air": "7C", "T'way Air": "TW", "Jin Air": "LJ", "Air Busan": "BX", "Thai Airways": "TG", "Thai Airways International": "TG", "VietJet Air": "VJ", "Vietjet": "VJ", "Vietnam Airlines": "VN", "Singapore Airlines": "SQ", "Malaysia Airlines": "MH", "Philippine Airlines": "PR" };
 const LCC = new Set(["IT", "MM", "GK", "ZG", "TR", "AK", "D7", "5J", "UO", "7C", "TW", "LJ", "BX", "VJ"]);
 const alCode = (a) => a?.l?.[0]?.c || AL_CODE[a?.n] || null;
-const bagText = (a) => { const c = alCode(a); if (!c) return null; const b = BAGS[c]; return b ? (b[0] === b[1] ? `經濟艙 ${b[0]}` : `${b[0]}；${b[1]}`) : LCC.has(c) ? "廉航最低票價通常不含託運，請以訂票頁為準" : "傳統航空經濟艙通常含 1–2 件 23 公斤，依票價而定"; };
-const alBadge = (code, name) => { let hh = 0; for (const ch of code || name || "?") hh = (hh * 33 + ch.charCodeAt(0)) % 360; return h("span", { class: "alb", style: `--h:${hh}`, title: name || code }, (code || name || "?").slice(0, 2).toUpperCase()); };
+const bagText = (a) => { const c = alCode(a); if (!c) return null; const b = BAGS[c];
+  if (!b) return LCC.has(c) ? "最低票價通常不含託運" : "經濟艙通常含 1–2 件 23 kg";
+  if (!b[0]) return `不含託運，${b[1].replace("需加購", "可加購")}`; return b[0] === b[1] ? `含 ${b[0]}` : `最低票價含 ${b[0]}，較高票價含 ${b[1]}`; };
 const AP_NAME = { TPE: "桃園國際機場", TSA: "松山機場", KHH: "高雄國際機場", RMQ: "台中國際機場" }, CITYNAME = {};
 const apName = (c) => AP_NAME[c] || (CITYNAME[c] ? CITYNAME[c].replace(/（.*）/, "") : c);
 /** One outbound itinerary, leg by leg, with the cabin details Google reports. */
@@ -237,7 +238,7 @@ function topDays(curve, onPick, n = 6, r = null) {
       if (!open) { row.classList.add("open"); row.after(h("div", { class: "top-x" }, legsView(a), h("div", { class: "xnote" }, "回程班機請於 Google Flights 選擇；票價為來回總價。"))); } onPick(x); } },
       h("span", { class: "rk" }, i + 1),
       h("span", { class: "c1" }, h("b", {}, trip(x.dep, TRIP_DAYS, true)), h("small", {}, r?.group ? routeText(sp) : TRIP_DAYS ? `來回・${TRIP_DAYS} 天` : "單程")),
-      h("span", { class: "c2 hasb" }, alBadge(alCode(a), a?.n), h("span", {}, h("b", {}, a?.n || "—"), h("small", {}, fl))),
+      h("span", { class: "c2" }, h("b", {}, a?.n || "—"), h("small", {}, fl)),
       h("span", { class: "c3" }, h("b", {}, money(x.price)), h("small", { class: off < 0 ? "pos" : "" }, `${off < 0 ? "▼" : "▲"} ${Math.abs(off).toFixed(0)}% 均價`)),
       h("span", { class: "c4" }, h("a", { class: "btn sm-book", href: gfUrl(sp, x.dep), target: "_blank", rel: "noopener", title: "前往 Google Flights 訂票" }, "訂票 ↗"), h("i", { class: "chev" })));
     if (!i) row.classList.add("on"); return row; }));
