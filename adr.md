@@ -382,3 +382,4 @@
 - 新網址：https://flight-watch.point2955.workers.dev（原本想用子網域 skuma，Cloudflare 回應衝突〈已被使用〉，沿用帳號建立時自動配發的 point2955）。
 - 搬遷方式：一次性 workflow 以舊權杖匯出 D1（不落地、不上傳），以新權杖建立資料庫並匯入，確認筆數（航線組 3、最新價 3,896、歷史價 4,583）後部署；完成後移除該 workflow。
 - GitHub Secrets：CLOUDFLARE_API_TOKEN 改為個人帳號權杖；CLOUDFLARE_API_TOKEN_OLD 為搬遷暫用，確認後刪除。舊帳號的 Worker、D1 與權杖於使用者確認後刪除。
+- 子網域由自動配發的 point2955 改為 skumaflights（使用者不希望網址含帳號名稱）。正式網址：https://flight-watch.skumaflights.workers.dev 。workers.dev 必為「網站名．子網域．workers.dev」三段；若要兩段網址需改用 pages.dev 或自購網域，使用者選擇維持 workers.dev。
