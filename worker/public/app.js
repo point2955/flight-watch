@@ -152,7 +152,7 @@ function bigChart(daily, onPick) {
 function calendar(c, onPick) {
   const ps = c.map((x) => x.price), lo = Math.min(...ps), hi = Math.max(...ps), by = Object.fromEntries(c.map((x) => [x.dep, x.price])), rowOf = Object.fromEntries(c.map((x) => [x.dep, x]));
   const col = (p) => { const k = (p - lo) / (hi - lo || 1); return k < .12 ? "#1a9c48" : k < .25 ? "#7cc795" : k < .4 ? "#c4e6cf" : k < .65 ? "#dfe3ea" : k < .82 ? "#f3c6c1" : "#e08a83"; };
-  const box = h("div", { class: "vbox" }, h("h4", {}, "價格日曆", h("span", { class: "chip" }, "顏色越綠票價越低"))), tip = h("div", { class: "tip" }), cal = h("div", { class: "cal" });
+  const box = h("div", { class: "vbox" }, h("h4", {}, "價格日曆", )), tip = h("div", { class: "tip" }), cal = h("div", { class: "cal" });
   const first = D(c[0].dep), last = D(c.at(-1).dep); let n = 0;
   for (let m = new Date(first.getFullYear(), first.getMonth(), 1); m <= last; m.setMonth(m.getMonth() + 1)) {
     const g = h("div", { class: "g" }), dim = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
@@ -163,7 +163,7 @@ function calendar(c, onPick) {
       g.append(cell); }
     cal.append(h("div", {}, h("div", { class: "m" }, `${m.getMonth() + 1} 月`), g));
   }
-  box.append(cal, h("div", { class: "legend" }, "低", ...["#1a9c48", "#7cc795", "#c4e6cf", "#dfe3ea", "#f3c6c1", "#e08a83"].map((x) => h("i", { style: `background:${x}` })), "高", h("span", { style: "margin-left:10px" }, "粗框：全年最低　淺灰：尚無報價")), tip);
+  box.append(cal, h("div", { class: "legend" }, "低", ...["#1a9c48", "#7cc795", "#c4e6cf", "#dfe3ea", "#f3c6c1", "#e08a83"].map((x) => h("i", { style: `background:${x}` })), "高", h("span", { style: "margin-left:10px" }, "●　全年最低　　淺灰：尚無報價")), tip);
   return box;
 }
 /** The fare of one departure day: who flies it, when, and a link to book it. */
@@ -177,7 +177,7 @@ function ticket(r, x, isLow) {
   const row = (k, v) => h("div", { class: "tk-r" }, h("span", {}, k), h("b", {}, v));
   return h("div", { class: "ticket" }, h("div", { class: "tk-h" }, h("span", { class: "chip " + (isLow ? "ok" : "") }, isLow ? "全年最低" : "所選日期"), h("div", { class: "tk-p" }, money(x.price))),
     row("去程", mdw(x.dep) + (a?.t ? `　${a.t} 起飛` : "")), back ? row("回程", mdw(back)) : null,
-    r.group ? row("機場", routeText(sp)) : null, row("航空公司", a?.n || "待下次查價更新"), a?.l?.[0]?.f ? row("航班", a.l.map((g) => `${g.c} ${g.f}`).join("、")) : null, a?.l?.[0]?.ac ? row("機型", a.l[0].ac) : null, bagText(a) ? row("託運行李", bagText(a)) : null, a ? row("轉機", a.s ? `${a.s} 次` : "直飛") : null, a?.m ? row("去程飛行", `${Math.floor(a.m / 60)} 小時 ${a.m % 60} 分`) : null,
+    r.group ? row("機場", routeText(sp)) : null, row("航空公司", a?.n || "待下次查價更新"), a?.l?.[0]?.f ? row("航班", a.l.map((g) => `${g.c} ${g.f}`).join("、")) : null, a?.l?.[0]?.ac ? row("機型", a.l[0].ac) : null, bagText(a) ? row("託運行李", bagText(a)) : null, a ? row("轉機", a.s ? `${a.s} 次` : "直飛") : null, a?.m ? row("飛行時間", `${Math.floor(a.m / 60)} 小時 ${a.m % 60} 分`) : null,
     h("a", { class: "btn pri", href: url, target: "_blank", rel: "noopener", style: "margin-top:12px;width:100%;justify-content:center;text-decoration:none" }, "前往 GOOGLE FLIGHTS 訂票"));
 }
 /** Buy-or-wait box and Google's usual-price scale, from the route summary. */
@@ -185,10 +185,10 @@ function ticket(r, x, isLow) {
 function verdict(r) {
   const lo = r.low, avg = r.avg, p20 = pctl(r.prices, 0.2), off = ((avg - lo) / avg) * 100;
   const level = r.typ_lo && r.typ_hi ? (lo < r.typ_lo ? ["低於行情", "pos"] : lo > r.typ_hi ? ["高於行情", "neg"] : ["行情價", ""]) : null, good = level ? level[1] === "pos" : off >= 15;
-  const kv = (k, v, cls = "") => h("div", { class: "bk" }, h("span", {}, k), h("b", { class: cls }, v));
-  const box = h("div", { class: "buy" + (good ? "" : " wait") }, h("div", { class: "v" }, good ? "低於市場行情　建議購入" : level ? "接近市場行情　建議觀望" : "尚未達低點　建議觀望"),
-    h("div", { class: "p" }, money(lo)), h("div", { class: "pd" }, r.spec.days ? `最低價行程　${trip(r.low_dep, r.spec.days)}（${r.spec.days} 天）` : `最低價出發日　${mdw(r.low_dep)}`),
-    h("div", { class: "bks" }, kv("較全年均價", `−${off.toFixed(1)}%`, "pos"), kv("全年均價", money(avg)), kv("建議買點", `${money(p20)} 以下`), kv("買點依據", "全年最低 20% 區間")));
+  const kv = (k, v, cls = "", sub) => h("div", { class: "bk" }, h("span", {}, k), h("b", { class: cls }, v), sub ? h("small", {}, sub) : null);
+  const box = h("div", { class: "buy" + (good ? "" : " wait") }, h("div", { class: "v" }, good ? "低於行情・建議購入" : level ? "接近行情・建議觀望" : "未達低點・建議觀望"),
+    (() => { const v = h("div", { class: "p" }); countUp(v, lo); return v; })(), h("div", { class: "pd" }, r.spec.days ? `最低價行程　${trip(r.low_dep, r.spec.days)}（${r.spec.days} 天）` : `最低價出發日　${mdw(r.low_dep)}`),
+    h("div", { class: "bks" }, kv("較全年平均", `${off >= 0 ? "−" : "+"}${Math.abs(off).toFixed(1)}%`, off >= 0 ? "pos" : ""), kv("全年平均", money(avg)), kv("全年最高", money(Math.max(...r.prices.filter((x) => x != null)))), kv("低價門檻", money(p20), "", "最低 20% 出發日")));
   if (level) { const pos = lo < r.typ_lo ? Math.max(6, 29 - ((r.typ_lo - lo) / r.typ_lo) * 120) : lo > r.typ_hi ? Math.min(94, 71 + ((lo - r.typ_hi) / r.typ_hi) * 120) : 29 + ((lo - r.typ_lo) / (r.typ_hi - r.typ_lo)) * 42;
     box.append(h("div", { class: "scale-in" }, h("div", { class: "scale" }, h("span", { class: "lo" }), h("span", { class: "mid" }), h("span", { class: "hi" }), h("div", { class: "pin", style: `left:${pos}%` }, level[0])),
       h("div", { class: "scale-l" }, h("span", {}, "偏低"), h("span", {}, `市場行情 ${money(r.typ_lo)}–${money(r.typ_hi)}`), h("span", {}, "偏高")))); }
@@ -261,7 +261,7 @@ async function showDetail(slot, r, modId, opts = {}) {
     const p20 = pctl(ps, 0.2), hiDay = d.curve.find((x) => x.price === hi);
     const stats = h("div", { class: "d-stats" }, stat("最低", money(lo), trip(lowDay.dep, TRIP_DAYS, true), "pos"), stat("平均", money(avg), `未來 ${d.curve.length} 個出發日`), stat("最高", money(hi), trip(hiDay.dep, TRIP_DAYS, true)), stat("建議買點", money(p20), "全年最低 20% 門檻", "pos"));
     const tslot = h("div", { class: "tslot" }), choose = (x) => tslot.replaceChildren(ticket(r, x, x.price === lo)); choose(lowDay);
-    slot.append(...[h("div", { class: "d-head" }, verdict(r), stats, tslot),
+    slot.append(...[h("div", { class: "d-head two" }, verdict(r), tslot),
       h("div", { class: "viz" }, h("div", { class: "d-left" }, bigChart(d.curve, choose), topDays(d.curve, choose, 6, r)), calendar(d.curve, choose)),
       r.split ? h("div", { class: "note" }, "此航線無來回票報價，價格為去程與回程兩張單程票合計。") : null].filter(Boolean));
   } catch (e) { slot.lastChild.textContent = e.message; }
