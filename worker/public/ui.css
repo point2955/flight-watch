@@ -631,3 +631,7 @@ tbody tr.sel td{background:rgba(0,113,227,.06)}
 .lg-empty,.xnote{font-size:12.5px;color:#86868b}.xnote{margin-top:10px}
 @media (max-width:720px){.leg{grid-template-columns:1fr}.top-x{padding-left:16px}}
 .top-x,.top-x *{text-transform:none}
+.am li.bag::before{content:"🧳";}
+.am li.bag{font-weight:600;color:#1d1d1f}
+.bagline{font-size:13px;font-weight:600;margin-bottom:6px}
+.tk-r b{max-width:62%;}

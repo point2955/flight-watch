@@ -177,7 +177,7 @@ function ticket(r, x, isLow) {
   const row = (k, v) => h("div", { class: "tk-r" }, h("span", {}, k), h("b", {}, v));
   return h("div", { class: "ticket" }, h("div", { class: "tk-h" }, h("span", { class: "chip " + (isLow ? "ok" : "") }, isLow ? "全年最低" : "所選日期"), h("div", { class: "tk-p" }, money(x.price))),
     row("去程", mdw(x.dep) + (a?.t ? `　${a.t} 起飛` : "")), back ? row("回程", mdw(back)) : null,
-    r.group ? row("機場", routeText(sp)) : null, row("航空公司", a?.n || "待下次查價更新"), a?.l?.[0]?.f ? row("航班", a.l.map((g) => `${g.c} ${g.f}`).join("、")) : null, a?.l?.[0]?.ac ? row("機型", a.l[0].ac) : null, a ? row("轉機", a.s ? `${a.s} 次` : "直飛") : null, a?.m ? row("去程飛行", `${Math.floor(a.m / 60)} 小時 ${a.m % 60} 分`) : null,
+    r.group ? row("機場", routeText(sp)) : null, row("航空公司", a?.n || "待下次查價更新"), a?.l?.[0]?.f ? row("航班", a.l.map((g) => `${g.c} ${g.f}`).join("、")) : null, a?.l?.[0]?.ac ? row("機型", a.l[0].ac) : null, bagText(a) ? row("託運行李", bagText(a)) : null, a ? row("轉機", a.s ? `${a.s} 次` : "直飛") : null, a?.m ? row("去程飛行", `${Math.floor(a.m / 60)} 小時 ${a.m % 60} 分`) : null,
     h("a", { class: "btn pri", href: url, target: "_blank", rel: "noopener", style: "margin-top:12px;width:100%;justify-content:center;text-decoration:none" }, "前往 GOOGLE FLIGHTS 訂票"));
 }
 /** Buy-or-wait box and Google's usual-price scale, from the route summary. */
@@ -194,20 +194,34 @@ function verdict(r) {
       h("div", { class: "scale-l" }, h("span", {}, "偏低"), h("span", {}, `市場行情 ${money(r.typ_lo)}–${money(r.typ_hi)}`), h("span", {}, "偏高")))); }
   return box;
 }
+// Free checked baggage, economy, Asia routes. [cheapest fare, regular fare]. Checked 2026-12-14 against airline pages and fare guides; fares change.
+const BAGS = {
+  CI: ["特惠票 1 件 23 公斤", "其他票價 2 件各 23 公斤"], BR: ["輕省／基本 1 件 23 公斤", "經典以上 2 件各 23 公斤"], JX: ["超值 1 件 23 公斤", "基本以上 2 件各 23 公斤"],
+  CX: ["輕便票價 1 件 23 公斤", "其他票價 2 件各 23 公斤"], JL: ["2 件各 23 公斤", "2 件各 23 公斤"], NH: ["2 件各 23 公斤", "2 件各 23 公斤"],
+  KE: ["1 件 23 公斤", "1 件 23 公斤"], OZ: ["1 件 23 公斤", "1 件 23 公斤"],
+  IT: ["最低票價不含託運", "加購或套票"], MM: ["Minimum 不含託運", "加購或套票"], GK: ["基本票不含託運", "加值套票 20 公斤"], TR: ["Fly 不含託運", "FlyBag 20 公斤"],
+  AK: ["Low Fare 不含託運", "加購"], D7: ["Low Fare 不含託運", "加購"], "5J": ["GO Basic 不含託運", "GO Easy 20 公斤"], UO: ["輕便飛不含託運", "經濟飛 20 公斤"],
+};
+const AL_CODE = { "China Airlines": "CI", "EVA Air": "BR", "STARLUX Airlines": "JX", "STARLUX": "JX", "Tigerair Taiwan": "IT", "Cathay Pacific": "CX", "Peach": "MM", "Peach Aviation": "MM", "Jetstar Japan": "GK", "ZIPAIR": "ZG", "ZIPAIR Tokyo": "ZG",
+  "Japan Airlines": "JL", "ANA": "NH", "All Nippon Airways": "NH", "Korean Air": "KE", "Asiana": "OZ", "Asiana Airlines": "OZ", "Scoot": "TR", "AirAsia": "AK", "AirAsia X": "D7", "Cebu Pacific": "5J", "HK Express": "UO",
+  "Hong Kong Airlines": "HX", "Jeju Air": "7C", "T'way Air": "TW", "Jin Air": "LJ", "Air Busan": "BX", "Thai Airways": "TG", "Thai Airways International": "TG", "VietJet Air": "VJ", "Vietjet": "VJ", "Vietnam Airlines": "VN", "Singapore Airlines": "SQ", "Malaysia Airlines": "MH", "Philippine Airlines": "PR" };
+const LCC = new Set(["IT", "MM", "GK", "ZG", "TR", "AK", "D7", "5J", "UO", "7C", "TW", "LJ", "BX", "VJ"]);
+const alCode = (a) => a?.l?.[0]?.c || AL_CODE[a?.n] || null;
+const bagText = (a) => { const c = alCode(a); if (!c) return null; const b = BAGS[c]; return b ? (b[0] === b[1] ? `經濟艙 ${b[0]}` : `${b[0]}；${b[1]}`) : LCC.has(c) ? "廉航最低票價通常不含託運，請以訂票頁為準" : "傳統航空經濟艙通常含 1–2 件 23 公斤，依票價而定"; };
 const alBadge = (code, name) => { let hh = 0; for (const ch of code || name || "?") hh = (hh * 33 + ch.charCodeAt(0)) % 360; return h("span", { class: "alb", style: `--h:${hh}`, title: name || code }, (code || name || "?").slice(0, 2).toUpperCase()); };
 const AP_NAME = { TPE: "桃園國際機場", TSA: "松山機場", KHH: "高雄國際機場", RMQ: "台中國際機場" }, CITYNAME = {};
 const apName = (c) => AP_NAME[c] || (CITYNAME[c] ? CITYNAME[c].replace(/（.*）/, "") : c);
 /** One outbound itinerary, leg by leg, with the cabin details Google reports. */
 function legsView(a) {
   const L = a?.l || [];
-  if (!L.length) return h("div", { class: "lg-empty" }, "航班明細將於下次查價後提供。");
+  if (!L.length) return h("div", {}, bagText(a) ? h("div", { class: "bagline" }, `託運行李：${bagText(a)}`) : null, h("div", { class: "lg-empty" }, "航班時刻與機上設備將於下次查價後提供。"));
   const yes = (v, t, n) => (v == null ? null : h("li", { class: v ? "" : "no" }, v ? t : n));
   return h("div", { class: "legs" }, ...L.map((g, i) => [
     i ? h("div", { class: "lay" }, `${apName(g.o)}（${g.o}）轉機`) : null,
     h("div", { class: "leg" },
       h("div", { class: "tl" }, h("div", { class: "pt" }, h("b", {}, g.dt), `・${apName(g.o)}（${g.o}）`), h("div", { class: "du" }, `飛行時間 ${Math.floor(g.m / 60)} 小時 ${g.m % 60} 分`), h("div", { class: "pt" }, h("b", {}, g.at + (g.on ? " +1" : "")), `・${apName(g.d)}（${g.d}）`),
         h("div", { class: "meta" }, [g.c && g.f ? `${g.c} ${g.f}` : null, g.ac || null].filter(Boolean).join("・"))),
-      h("ul", { class: "am" }, g.lr ? h("li", {}, `腿部空間 ${g.lr}`) : null, yes(g.tv, "座椅螢幕", "無座椅螢幕"), g.usb ? h("li", {}, "USB 充電") : yes(g.pw, "座位電源", "無座位電源"), yes(g.wf, "機上 Wi-Fi", "無 Wi-Fi"))),
+      h("ul", { class: "am" }, !i && bagText(a) ? h("li", { class: "bag" }, `託運行李：${bagText(a)}`) : null, g.lr ? h("li", {}, `腿部空間 ${g.lr}`) : null, yes(g.tv, "座椅螢幕", "無座椅螢幕"), g.usb ? h("li", {}, "USB 充電") : yes(g.pw, "座位電源", "無座位電源"), yes(g.wf, "機上 Wi-Fi", "無 Wi-Fi"))),
   ]).flat());
 }
 /** The cheapest trips: dates, carrier, timing, how it compares, and a booking link. */
@@ -223,7 +237,7 @@ function topDays(curve, onPick, n = 6, r = null) {
       if (!open) { row.classList.add("open"); row.after(h("div", { class: "top-x" }, legsView(a), h("div", { class: "xnote" }, "回程班機請於 Google Flights 選擇；票價為來回總價。"))); } onPick(x); } },
       h("span", { class: "rk" }, i + 1),
       h("span", { class: "c1" }, h("b", {}, trip(x.dep, TRIP_DAYS, true)), h("small", {}, r?.group ? routeText(sp) : TRIP_DAYS ? `來回・${TRIP_DAYS} 天` : "單程")),
-      h("span", { class: "c2 hasb" }, alBadge(a?.l?.[0]?.c, a?.n), h("span", {}, h("b", {}, a?.n || "—"), h("small", {}, fl))),
+      h("span", { class: "c2 hasb" }, alBadge(alCode(a), a?.n), h("span", {}, h("b", {}, a?.n || "—"), h("small", {}, fl))),
       h("span", { class: "c3" }, h("b", {}, money(x.price)), h("small", { class: off < 0 ? "pos" : "" }, `${off < 0 ? "▼" : "▲"} ${Math.abs(off).toFixed(0)}% 均價`)),
       h("span", { class: "c4" }, h("a", { class: "btn sm-book", href: gfUrl(sp, x.dep), target: "_blank", rel: "noopener", title: "前往 Google Flights 訂票" }, "訂票 ↗"), h("i", { class: "chev" })));
     if (!i) row.classList.add("on"); return row; }));
