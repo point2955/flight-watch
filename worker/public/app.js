@@ -401,7 +401,7 @@ async function openPanel({ id } = {}) {
   const email = { get value() { addMail(); return mails.join(","); } };
   // the panel shows one row; the list lives in a dialog
   const mailBox = h("button", { type: "button", class: "msum", style: "margin:0" });
-  const drawRow = () => mailBox.replaceChildren(h("b", {}, mails.length ? `${mails.length} 位收件人` : "尚未設定"), h("span", { class: "muted", style: "margin-left:auto;font-size:12.5px" }, "管理"), h("i", { class: "chev", style: "transform:rotate(-90deg);margin-left:6px" }));
+  const drawRow = () => mailBox.replaceChildren(h("b", {}, mails.length ? `${mails.length} 位收件人` : "不寄送通知（僅在看板查看）"), h("span", { class: "muted", style: "margin-left:auto;font-size:12.5px" }, "管理"), h("i", { class: "chev", style: "transform:rotate(-90deg);margin-left:6px" }));
   mailBox.onclick = () => {
     const box = h("div", { class: "modal on", style: "max-width:400px;height:max-content;inset:0" }), shut = () => { if (!addMail()) return; box.remove(); bg.remove(); drawRow(); }, bg = h("div", { class: "mask", style: "opacity:1;visibility:visible;z-index:30", onclick: () => shut() });
     mOpen = true; mSum.style.display = "none"; drawMails(); mSum.style.display = "none";
@@ -468,7 +468,7 @@ async function openPanel({ id } = {}) {
       h("div", { class: "fld" }, h("label", {}, "出發地"), origins, jaw),
       h("div", { class: "fld" }, h("label", { style: "display:flex;align-items:baseline;justify-content:space-between" }, "旅遊天數", dLab), dBox),
       h("div", { class: "fld" }, h("label", {}, "航空公司"), alMode, alBox),
-      h("div", { class: "fld" }, h("label", {}, "通知對象"), mailBox),
+      h("div", { class: "fld" }, h("label", {}, "通知對象", h("span", { class: "muted", style: "font-weight:500;font-size:12px;margin-left:6px" }, "選填")), mailBox),
       h("details", { class: "fold" }, h("summary", {}, "進階條件"), row("時段", time), row("轉機", stops), row("艙等", cabin), row("星期", wd), row("飛行上限", maxH), row("大人", adults), row("最早出發", from), row("最晚出發", to), row("目標價", target), row("價格上限", cap), row("名稱", name),
         h("div", { class: "hint" }, "時段僅適用於去程起飛時間；飛行上限為單程含轉機之總時數。")),
       h("details", { class: "fold" }, h("summary", {}, "通知規則"), row("歷史低點", z), h("div", { class: "hint" }, "票價低於該出發日歷史平均達指定標準差時通知。"), row("便宜日", pct), h("div", { class: "hint" }, "票價進入全年最低指定百分比，且創近 30 日新低時通知。"), row("再次通知", ren), h("div", { class: "hint" }, "已通知之出發日，須再下降指定百分比才會再次通知。")),

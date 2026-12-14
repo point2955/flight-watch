@@ -14,7 +14,6 @@ function normalise(b) {
   const bad = (error, extra) => { throw { status: 400, error, ...extra }; };
   let name = str(b.name, 40);
   const em = { to: emails(b.emails?.to), cc: emails(b.emails?.cc), bcc: emails(b.emails?.bcc) };
-  if (!em.to.length) bad("請填寫至少一個 Email");
   for (const k of ["to", "cc", "bcc"]) {
     if (em[k].length > LIMITS.emails) bad(`每一欄最多 ${LIMITS.emails} 個 Email`);
     for (const e of em[k]) if (!EMAIL.test(e) || e.length > 100) bad(`Email 格式不正確：${e}`);
@@ -214,7 +213,7 @@ async function api(request, env, url) {
   if (p === "/api/modules" && method === "POST") {
     let n; try { n = normalise(body); } catch (e) { return fail(e.status || 400, e.error); }
     if (!(await allow(db, `create:${await sha256(ip)}:${nowIso().slice(0, 13)}`, LIMITS.createPerHour))) return fail(429, "建立次數太頻繁，請一小時後再試");
-    const cnt = await db.prepare("SELECT COUNT(*) AS n FROM modules m, json_each(m.emails, '$.to') j WHERE j.value = ?1").bind(n.emails.to[0]).first();
+    const cnt = n.emails.to.length ? await db.prepare("SELECT COUNT(*) AS n FROM modules m, json_each(m.emails, '$.to') j WHERE j.value = ?1").bind(n.emails.to[0]).first() : { n: 0 };
     if (cnt.n >= LIMITS.perEmail) return fail(400, `同一個 Email 最多建立 ${LIMITS.perEmail} 個監控`);
     const id = randHex(8), token = randHex(32), now = nowIso();
     await db.prepare("INSERT INTO modules (id, name, emails, config, mail, is_public, status, token_hash, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'pending', ?7, ?8, ?8)")
@@ -222,14 +221,14 @@ async function api(request, env, url) {
     await saveQueries(db, id, n.keys);
     // addresses already verified on any route count as verified here too: the route starts at once
     const known = (await db.prepare("SELECT DISTINCT email FROM confirms WHERE confirmed_at IS NOT NULL AND email IN (SELECT value FROM json_each(?1))").bind(JSON.stringify(n.emails.to)).all()).results.map((r) => r.email);
-    if (known.length) {
+    if (known.length || !n.emails.to.length) {
       await db.batch([...(await Promise.all(known.map(async (e) => db.prepare("INSERT INTO confirms (token_hash, module_id, email, confirmed_at, sent_at) VALUES (?1, ?2, ?3, ?4, ?4)").bind(await sha256(randHex(24)), id, e, now)))),
         db.prepare("UPDATE modules SET status = 'active' WHERE id = ?1").bind(id)]);
       env.ctx?.waitUntil(kickScan(env));
     }
     let mailed = true;
     try { await sendConfirms(env, origin, { id, ...n }, token); } catch (e) { mailed = false; console.log("confirm mail failed:", e.message); }
-    return json({ id, token, keys: n.keys.length, mailed, active: known.length > 0 });
+    return json({ id, token, keys: n.keys.length, mailed, active: known.length > 0 || !n.emails.to.length });
   }
 
   let m = p.match(/^\/api\/modules\/([0-9a-f]{16})(\/\w+)?$/);
@@ -271,6 +270,7 @@ async function api(request, env, url) {
       const all = [...n.emails.to, ...n.emails.cc, ...n.emails.bcc];
       await db.prepare("DELETE FROM confirms WHERE module_id = ?1 AND email NOT IN (SELECT value FROM json_each(?2))").bind(id, JSON.stringify(all)).run();
       try { await sendConfirms(env, origin, { id, ...n }, null); } catch (e) { console.log("confirm mail failed:", e.message); }
+      if (mod.status === "pending" && !n.emails.to.length) { await db.prepare("UPDATE modules SET status = 'active' WHERE id = ?1").bind(id).run(); mod.status = "active"; }
       if (mod.status === "active") env.ctx?.waitUntil(kickScan(env));
       return json({ ok: true, keys: n.keys.length });
     }
