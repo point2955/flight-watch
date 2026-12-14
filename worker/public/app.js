@@ -188,8 +188,7 @@ function routeTable(rows, withMod, onPick) {
 let DATA = { modules: [], routes: {} }, META;
 const meta = async () => (META ||= await api("/api/meta"));
 async function load() {
-  const mine = store.all();
-  const ov = mine.length ? await api("/api/mine", { method: "POST", body: { mods: mine } }) : { modules: [], routes: [] };
+  const ov = await api("/api/mine");
   const routes = Object.fromEntries(ov.routes.map((r) => [r.key, { ...r, prices: r.spark ? JSON.parse(r.spark) : [], deps: r.spark_d ? JSON.parse(r.spark_d) : [], mods: [] }]));
   const modules = ov.modules.map((m) => ({ ...m, mine: true }));
   for (const m of modules) for (const k of m.keys) routes[k]?.mods.push(m);
@@ -282,7 +281,7 @@ async function openPanel({ id } = {}) {
   drawDays();
   // recipients: one address at a time, shown masked and collapsed to a count
   let mails = [...cur.emails.to];
-  const mask = (m) => { const [u, d] = m.split("@"); return `${u.slice(0, 2)}•••@${d}`; };
+  const mask = (m) => { if (m.includes("•")) return m; const [u, d] = m.split("@"); return `${u.slice(0, 2)}•••@${d}`; };
   const mList = h("div", { class: "chips" }), mSum = h("button", { type: "button", class: "msum" }), mIn = h("input", { class: "in", placeholder: "新增 EMAIL", inputmode: "email", autocomplete: "email" });
   let mOpen = mails.length <= 1;
   const drawMails = () => {
@@ -396,7 +395,7 @@ async function start() {
     () => api("/api/quick", { method: "POST", body: { id: q.get("id"), a: q.get("a"), s: q.get("s") } }), () => (del ? "監控已刪除。" : "監控已暫停。")); }
   const hc = location.hash.match(/^#c=([0-9a-f]{48})$/);
   if (hc) { history.replaceState({}, "", "/"); try { const r = await api("/api/claim/use", { method: "POST", body: { t: hc[1] } }); for (const m of r.mods) store.add(m.id, m.token); toast(r.mods.length ? `已開啟 ${r.mods.length} 個監控。` : "這個 Email 沒有監控。"); } catch (e) { toast(e.message, true); } }
-  document.getElementById("claim").addEventListener("click", claimDialog);
+
   document.getElementById("add").addEventListener("click", () => openPanel());
   document.getElementById("mask").addEventListener("click", closePanel);
   addEventListener("keydown", (e) => { if (e.key === "Escape") closePanel(); });

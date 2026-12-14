@@ -2,7 +2,7 @@ import { AIRLINES, ALIASES, PLACES, TEMPLATES, resolveDests, placeOf } from "./a
 import { DEFAULT_MAIL, FIELDS, SAMPLE_ITEMS, renderMail, sendMail, subjectOf } from "./mail.js";
 import { allow, esc, fail, hmac, json, nowIso, randHex, safeEq, sha256, taipeiDay } from "./util.js";
 
-const LIMITS = { keys: 24, mine: 20, claimPerDay: 3, dests: 6, days: 6, origins: 3, emails: 5, perEmail: 5, createPerHour: 5, confirmPerDay: 5, testPerDay: 3 };
+const LIMITS = { editPerHour: 30, keys: 24, mine: 20, claimPerDay: 3, dests: 6, days: 6, origins: 3, emails: 5, perEmail: 5, createPerHour: 5, confirmPerDay: 5, testPerDay: 3 };
 const EMAIL = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[A-Za-z]{2,}$/;
 const DEFAULT_RULES = { z: 2, pct: 20, renotify: 3 };
 const str = (v, max) => String(v ?? "").replace(/[\r\n\t]+/g, " ").trim().slice(0, max);
@@ -104,7 +104,7 @@ async function sendConfirms(env, origin, mod, token) {
       db.prepare("DELETE FROM confirms WHERE module_id = ?1 AND email = ?2 AND confirmed_at IS NULL").bind(mod.id, email),
       db.prepare("INSERT INTO confirms (token_hash, module_id, email, sent_at) VALUES (?1, ?2, ?3, ?4)").bind(await sha256(t), mod.id, email, nowIso()),
     ]);
-    const manage = token && email === mod.emails.to[0] ? `<p>管理連結（請保存，換裝置時用它來修改或刪除這個監控）：<br><a href="${origin}/#m=${mod.id}.${token}">${origin}/#m=${mod.id}.${token.slice(0, 6)}…</a></p>` : "";
+    const manage = "";
     const html = renderMail({ mail: mod.mail, name: mod.name, items: [], type: "請確認 Email",
       intro: `此信箱已被設定為機票監控航線「${esc(mod.name)}」的通知對象。完成驗證後，系統將開始查價並寄送低價通知。<p><a href="${origin}/confirm?t=${t}" style="display:inline-block;background:#0071e3;color:#fff;padding:10px 18px;border-radius:6px;text-decoration:none">確認並開始監控</a></p>${manage}`,
       footer: "如果不是你本人建立的，直接忽略這封信即可，不會再收到通知。" });
@@ -121,11 +121,20 @@ async function tokenOk(db, m, tok) {
   if (safeEq(hsh, m.token_hash)) return true;
   return !!(await db.prepare("SELECT 1 FROM tokens WHERE token_hash = ?1 AND module_id = ?2").bind(hsh, m.id).first());
 }
+// Shared board: anyone with the link can view and manage every route. Addresses are never sent to the
+// browser in full; a recipient only gets mail after confirming the address themselves.
 async function authed(request, env, id) {
   const m = await env.DB.prepare("SELECT * FROM modules WHERE id = ?1").bind(id).first();
-  if (!m) return { m: null, ok: false };
-  const tok = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
-  return { m, ok: await tokenOk(env.DB, m, tok) };
+  return { m, ok: !!m };
+}
+const maskMail = (e) => { const [u, d] = String(e).split("@"); return `${u.slice(0, 2)}•••@${d}`; };
+/** Masked addresses coming back from the browser are swapped for the real ones they stand for. */
+function unmask(list, real) {
+  const pool = [...real];
+  return (Array.isArray(list) ? list : String(list ?? "").split(/[\s,;]+/)).map((e) => String(e).trim()).filter(Boolean).map((e) => {
+    if (!e.includes("•")) return e;
+    const i = pool.findIndex((r) => maskMail(r).toLowerCase() === e.toLowerCase()); return i < 0 ? null : pool.splice(i, 1)[0];
+  }).filter(Boolean);
 }
 
 async function api(request, env, url) {
@@ -142,14 +151,9 @@ async function api(request, env, url) {
       html: renderMail({ mail: n.mail, name: n.name, items: SAMPLE_ITEMS, type: "降價通知（範例）", intro: `找到 ${SAMPLE_ITEMS.length} 筆降價機票。`, footer: "這是預覽，內容為範例資料。" }) });
   }
 
-  if (p === "/api/mine" && method === "POST") {
-    const day = taipeiDay(), ids = [];
-    for (const x of (Array.isArray(body.mods) ? body.mods : []).slice(0, LIMITS.mine)) {
-      if (!/^[0-9a-f]{16}$/.test(String(x?.id))) continue;
-      const m = await db.prepare("SELECT id, token_hash FROM modules WHERE id = ?1").bind(x.id).first();
-      if (m && (await tokenOk(db, m, String(x.token || "")))) ids.push(m.id);
-    }
-    const gone = (Array.isArray(body.mods) ? body.mods : []).map((x) => x?.id).filter((id) => !ids.includes(id));
+  if (p === "/api/mine") {
+    const day = taipeiDay(), gone = [];
+    const ids = (await db.prepare("SELECT id FROM modules ORDER BY created_at DESC LIMIT 200").all()).results.map((r) => r.id);
     if (!ids.length) return json({ modules: [], routes: [], gone });
     const j = JSON.stringify(ids);
     const [mods, routes] = await db.batch([
@@ -233,9 +237,12 @@ async function api(request, env, url) {
     if (!a.ok) return fail(403, "沒有權限，請用管理連結開啟");
     if (sub === "" && method === "GET") {
       const cf = await db.prepare("SELECT email, confirmed_at FROM confirms WHERE module_id = ?1").bind(id).all();
-      return json({ ...publicView(mod), emails: JSON.parse(mod.emails), mail: JSON.parse(mod.mail), confirmed: cf.results.filter((r) => r.confirmed_at).map((r) => r.email) });
+      const em = JSON.parse(mod.emails), mk = (l) => (l || []).map(maskMail);
+      return json({ ...publicView(mod), emails: { to: mk(em.to), cc: mk(em.cc), bcc: mk(em.bcc) }, mail: JSON.parse(mod.mail), confirmed: mk(cf.results.filter((r) => r.confirmed_at).map((r) => r.email)) });
     }
+    if (["PUT", "DELETE"].includes(method) && !(await allow(db, `edit:${await sha256(ip)}:${nowIso().slice(0, 13)}`, LIMITS.editPerHour))) return fail(429, "操作過於頻繁，請稍後再試");
     if (sub === "" && method === "PUT") {
+      const old = JSON.parse(mod.emails); body.emails = { to: unmask(body.emails?.to, old.to), cc: unmask(body.emails?.cc, old.cc), bcc: unmask(body.emails?.bcc, old.bcc) };
       let n; try { n = normalise(body); } catch (e) { return fail(e.status || 400, e.error); }
       await db.prepare("UPDATE modules SET name = ?2, emails = ?3, config = ?4, mail = ?5, is_public = ?6, updated_at = ?7 WHERE id = ?1")
         .bind(id, n.name, JSON.stringify(n.emails), JSON.stringify(n.config), JSON.stringify(n.mail), n.is_public, nowIso()).run();
