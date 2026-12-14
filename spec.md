@@ -292,7 +292,7 @@ GitHub Actions（每天 09:00、21:00）
 
 ## 13. 待 Ken 提供
 1. GitHub 帳號名稱
-2. Cloudflare：個人帳號 point2955@gmail.com（2026-12-14 由公司帳號搬遷），網址 flight-watch.skumaflights.workers.dev
+2. Cloudflare：個人帳號 point2955@gmail.com（2026-12-14 由公司帳號搬遷），網址 fly.skumaflights.workers.dev
 3. Gmail 應用程式密碼（用來寄信，存進 GitHub Secrets，不會寫在程式裡；我會提供申請步驟）
 4. （v1.1 再提供）LINE 官方帳號：新建一個（例如名稱「機票監控」），開通 Messaging API，提供 Channel secret 和 Channel access token（我會提供步驟；這兩組也是存進 Secrets）
 

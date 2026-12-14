@@ -19,7 +19,7 @@ concurrency:
   group: daily-${{ (inputs.slot == 'new' || github.event.schedule == '*/15 * * * *') && 'new' || 'full' }}
   cancel-in-progress: false
 env:
-  FW_URL: https://flight-watch.skumaflights.workers.dev
+  FW_URL: https://fly.skumaflights.workers.dev
 jobs:
   plan:
     runs-on: ubuntu-latest

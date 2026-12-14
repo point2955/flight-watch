@@ -1,4 +1,4 @@
-name = "flight-watch"
+name = "fly"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
 
