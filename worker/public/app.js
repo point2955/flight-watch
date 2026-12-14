@@ -213,7 +213,7 @@ const bagText = (a) => { const c = alCode(a); if (!c) return null; const b = BAG
 const AP_NAME = { TPE: "桃園國際機場", TSA: "松山機場", KHH: "高雄國際機場", RMQ: "台中國際機場" }, CITYNAME = {};
 const apName = (c) => AP_NAME[c] || (CITYNAME[c] ? CITYNAME[c].replace(/（.*）/, "") : c);
 /** Legroom as reported ("31 inches", "79 cm") → centimetres. */
-const legCm = (t) => { const n = parseFloat(t); return !n ? t : /cm/i.test(t) ? `${Math.round(n)} 公分` : `${Math.round(n * 2.54)} 公分`; };
+const legCm = (t) => { const n = parseFloat(t); return !n ? t : /cm/i.test(t) ? `${Math.round(n)} cm` : `${Math.round(n * 2.54)} cm`; };
 /** One outbound itinerary, leg by leg, with the cabin details Google reports. */
 function legsView(a) {
   const L = a?.l || [];
