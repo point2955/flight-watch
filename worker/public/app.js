@@ -143,7 +143,7 @@ function bigChart(daily, onPick) {
   c.forEach((x, i) => { const b = h("i", { class: "grow " + (x.price === lo ? "min cheap" : x.price <= p20 ? "cheap" : ""), style: `height:${H(x.price)}%;--i:${i}` });
     const show = () => { tip.textContent = `${trip(x.dep)}　${money(x.price)}`; tip.style.left = b.offsetLeft + b.offsetWidth / 2 + "px"; tip.style.top = b.offsetTop + "px"; tip.classList.add("on"); };
     b.addEventListener("mouseenter", show); b.addEventListener("click", () => { show(); onPick?.(x); }); b.addEventListener("mouseleave", () => tip.classList.remove("on"));
-    if (x.price === lo) b.append(h("b", { class: "lowtag" }, `最低 ${money(lo)}`)); bars.append(b); });
+    if (x.price === lo && !bars.querySelector(".lowtag")) b.append(h("b", { class: "lowtag" }, `最低 ${money(lo)}`)); bars.append(b); });
   bars.append(h("div", { class: "avg", style: `bottom:${H(avg)}%` }, h("em", {}, `全年平均 ${money(avg)}`)), tip);
   const months = []; for (const x of c) { const d = D(x.dep), t = d.getMonth() === 0 ? `${d.getFullYear()}/1` : `${d.getMonth() + 1} 月`; if (months.at(-1) !== t) months.push(t); }
   return h("div", { class: "vbox" }, h("h4", {}, "各週最低票價", h("span", { class: "lg2" }, h("i", { style: "background:#1a9c48" }), "低價", h("i", { style: "background:#cfd5dd" }), "一般")), bars, h("div", { class: "bars-x" }, months.map((t) => h("span", {}, t))));
