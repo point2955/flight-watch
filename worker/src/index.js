@@ -141,14 +141,15 @@ function unmask(list, real) {
 
 /** Start a first scan on GitHub right away instead of waiting for the hourly schedule. Never blocks the reply. */
 async function kickScan(env) {
-  if (!env.GH_DISPATCH_TOKEN) return;
-  if (!(await allow(env.DB, `kick:${nowIso().slice(0, 13)}`, 20))) return;
+  if (!env.GH_DISPATCH_TOKEN) return "未設定查價權杖";
+  if (!(await allow(env.DB, `kick:${nowIso().slice(0, 13)}`, 20))) return "本小時查價次數已達上限，請稍後再試";
   try {
     const r = await fetch("https://api.github.com/repos/point2955/flight-watch/actions/workflows/daily.yml/dispatches", {
       method: "POST", headers: { authorization: `Bearer ${env.GH_DISPATCH_TOKEN}`, accept: "application/vnd.github+json", "user-agent": "flight-watch", "content-type": "application/json" },
       body: JSON.stringify({ ref: "main", inputs: { slot: "new" } }) });
-    if (!r.ok) console.log("kick failed", r.status, await r.text());
-  } catch (e) { console.log("kick failed", e.message); }
+    if (!r.ok) { const t = await r.text(); console.log("kick failed", r.status, t); return `GitHub 回應 ${r.status}`; }
+    return "";
+  } catch (e) { console.log("kick failed", e.message); return "無法連線 GitHub"; }
 }
 async function api(request, env, url) {
   const db = env.DB, p = url.pathname, method = request.method, origin = url.origin;
@@ -292,6 +293,11 @@ async function api(request, env, url) {
       ]);
       await saveQueries(db, nid, n.keys);
       return json({ id: nid });
+    }
+    if (sub === "/scan" && method === "POST") {
+      if (mod.status !== "active") return fail(400, mod.status === "pending" ? "請先完成信箱驗證" : "此航線已暫停");
+      const err = await kickScan(env);
+      return err ? fail(502, "無法啟動查價：" + err) : json({ ok: true });
     }
     if (sub === "/resend" && method === "POST") {
       const m2 = { id, name: mod.name, emails: JSON.parse(mod.emails), mail: JSON.parse(mod.mail) };
