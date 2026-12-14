@@ -555,3 +555,10 @@ tbody tr.sel td{background:rgba(0,113,227,.06)}
 .bk b.pos{color:#1a9c48}
 .buy.wait .bk b.pos{color:#1d1d1f}
 .top-r{grid-template-columns:26px minmax(150px,1.3fr) 1fr auto}
+
+/* drag to reorder */
+.g-col[data-key]{touch-action:pan-y;user-select:none}
+.g-col.dragging{position:relative;z-index:20;box-shadow:0 24px 48px -16px rgba(16,24,40,.35)!important;transition:none!important;cursor:grabbing;opacity:.96}
+.g-row.sorting .g-col:not(.dragging){transition:none}
+.g-row.sorting{cursor:grabbing}
+.g-row{position:relative}

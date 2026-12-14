@@ -181,9 +181,16 @@ async function api(request, env, url) {
     ]);
     const ms = {};
     for (const r of mods.results) (ms[r.id] ||= { id: r.id, name: r.name, status: r.status, keys: [] }).keys.push(r.key);
-    return json({ gone, modules: Object.values(ms), routes: routes.results.map((r) => { const spec = JSON.parse(r.spec); return { ...r, spec, place: placeOf(spec.d) }; }) });
+    const ord = await db.prepare("SELECT v FROM settings WHERE k = 'order'").first();
+    return json({ gone, order: ord ? JSON.parse(ord.v) : [], modules: Object.values(ms), routes: routes.results.map((r) => { const spec = JSON.parse(r.spec); return { ...r, spec, place: placeOf(spec.d) }; }) });
   }
 
+  if (p === "/api/order" && method === "PUT") {
+    const keys = (Array.isArray(body.keys) ? body.keys : []).map(String).filter((k) => k.length < 200).slice(0, 300);
+    if (!(await allow(db, `order:${await sha256(ip)}:${nowIso().slice(0, 13)}`, 120))) return fail(429, "操作過於頻繁，請稍後再試");
+    await db.prepare("INSERT INTO settings (k, v) VALUES ('order', ?1) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(JSON.stringify(keys)).run();
+    return json({ ok: true });
+  }
   if (p === "/api/claim" && method === "POST") {
     const email = String(body.email || "").trim().toLowerCase();
     if (!EMAIL.test(email)) return fail(400, "Email 格式不正確");

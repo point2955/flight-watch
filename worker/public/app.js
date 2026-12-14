@@ -219,16 +219,50 @@ async function load() {
   const routes = Object.fromEntries(ov.routes.map((r) => [r.key, { ...r, prices: r.spark ? JSON.parse(r.spark) : [], deps: r.spark_d ? JSON.parse(r.spark_d) : [], mods: [] }]));
   const modules = ov.modules.map((m) => ({ ...m, mine: true }));
   for (const m of modules) for (const k of m.keys) routes[k]?.mods.push(m);
-  DATA = { modules, routes };
+  DATA = { modules, routes, order: ov.order || [] };
 }
 function nextRun() { const now = new Date(Date.now() + 8 * 3600e3), mins = now.getUTCHours() * 60 + now.getUTCMinutes(); return mins < 547 ? "09:07" : mins < 1267 ? "21:07" : "明天 09:07"; }
 
+/** Drag cards to reorder them; the order is shared by everyone. A press that does not move stays a click. */
+function sortable(grid) {
+  let drag = null;
+  grid.addEventListener("pointerdown", (e) => {
+    const card = e.target.closest(".g-col[data-key]"); if (!card || e.button !== 0 || e.target.closest("button:not(.g-col)")) return;
+    drag = { card, x: e.clientX, y: e.clientY, on: false, id: e.pointerId };
+  });
+  grid.addEventListener("pointermove", (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.on) { if (Math.hypot(dx, dy) < 8) return; drag.on = true; grid.setPointerCapture(e.pointerId); drag.card.classList.add("dragging"); grid.classList.add("sorting"); drag.ox = 0; drag.oy = 0; }
+    drag.card.style.transform = `translate(${dx - drag.ox}px,${dy - drag.oy}px) rotate(1.5deg)`;
+    const g = grid.getBoundingClientRect(), px = e.clientX - g.left, py = e.clientY - g.top;   // layout boxes, not the animated ones
+    const over = [...grid.querySelectorAll(".g-col[data-key]")].find((c) => c !== drag.card && px > c.offsetLeft && px < c.offsetLeft + c.offsetWidth && py > c.offsetTop && py < c.offsetTop + c.offsetHeight);
+    if (over) {
+      const cards = [...grid.querySelectorAll(".g-col[data-key]")], before = new Map(cards.map((c) => [c, c.getBoundingClientRect()]));
+      const a = cards.indexOf(drag.card), b = cards.indexOf(over), r0 = drag.card.getBoundingClientRect();
+      grid.insertBefore(drag.card, a < b ? over.nextSibling : over);
+      const r1 = drag.card.getBoundingClientRect(); drag.ox += r1.left - r0.left; drag.oy += r1.top - r0.top;
+      drag.card.style.transform = `translate(${dx - drag.ox}px,${dy - drag.oy}px) rotate(1.5deg)`;
+      for (const c of cards) { if (c === drag.card) continue; const p = before.get(c), n = c.getBoundingClientRect(); if (p.left !== n.left || p.top !== n.top) c.animate([{ transform: `translate(${p.left - n.left}px,${p.top - n.top}px)` }, { transform: "none" }], { duration: 220, easing: "cubic-bezier(.2,.8,.2,1)" }); }
+    }
+  });
+  const end = async () => {
+    if (!drag) return; const d = drag; drag = null; if (!d.on) return;
+    d.card.classList.remove("dragging"); grid.classList.remove("sorting"); d.card.style.transform = "";
+    d.card.addEventListener("click", (e) => { e.stopPropagation(); e.preventDefault(); }, { capture: true, once: true });
+    const keys = [...grid.querySelectorAll(".g-col[data-key]")].map((c) => c.dataset.key); DATA.order = keys;
+    try { await api("/api/order", { method: "PUT", body: { keys } }); } catch (err) { toast(err.message, true); }
+  };
+  grid.addEventListener("pointerup", end); grid.addEventListener("pointercancel", end);
+}
 function home() {
   const mods = DATA.modules, sum = document.getElementById("sum");
   // every route is one small card; a route belongs to the monitor that created it
   const items = mods.flatMap((m) => m.keys.map((k) => DATA.routes[k]).filter(Boolean).map((r) => ({ r, m })));
   if (!DATA.modules.length) return $app.replaceChildren(h("div", { class: "empty rise", style: "margin-top:24px" }, h("b", {}, "尚未建立航線"), "新增航線並設定通知信箱後，系統每日自動查價，出現低價時即時通知。", (document.getElementById("sum").textContent = "", ""), h("div", { style: "margin-top:14px" }, h("button", { class: "btn", style: "display:inline-block", onclick: claimDialog }, "之前建立過？用 EMAIL 找回"))));
-  const priced = items.filter((x) => x.r.low != null).sort((a, b) => a.r.low - b.r.low), waiting = items.filter((x) => x.r.low == null), best = priced[0]?.r;
+  const rank = {}; (DATA.order || []).forEach((k, i) => { if (!(k in rank)) rank[k] = i; }); const pos = (x) => rank[`${x.m.id}|${x.r.key}`] ?? 1e6;
+  const priced = items.filter((x) => x.r.low != null).sort((a, b) => pos(a) - pos(b) || a.r.low - b.r.low), waiting = items.filter((x) => x.r.low == null).sort((a, b) => pos(a) - pos(b));
+  const best = [...priced].sort((a, b) => a.r.low - b.r.low)[0]?.r;
   const slot = h("div", {}), grid = h("div", { class: "g-row" });
   // every card is its own route: split it out of a multi-route monitor before editing or deleting it
   const own = async (m, key) => (m.keys.length > 1 ? (await api(`/api/modules/${m.id}/detach`, { method: "POST", body: { key } })).id : m.id);
@@ -242,12 +276,13 @@ function home() {
       h("button", { class: "btn", onclick: () => edit(m, r.key) }, "編輯設定"), h("span", { style: "width:8px" }), del(m, "刪除", r.key)), h("div", {}));
     slot.replaceChildren(bar); showDetail(bar.lastChild, r, m.id, { bare: true }); bar.scrollIntoView({ behavior: "smooth", block: "nearest" });
   };
-  for (const x of priced) grid.append(routeTile(x.r, x.r === best, (r) => (r ? open(x) : slot.replaceChildren())));
+  for (const x of priced) { const t = routeTile(x.r, x.r === best, (r) => (r ? open(x) : slot.replaceChildren())); t.dataset.key = `${x.m.id}|${x.r.key}`; grid.append(t); }
   for (const x of waiting) { const t = routeTile(x.r, false, () => {});
     t.append(h("div", { class: "g-sub dark", style: "border-radius:0 0 14px 14px;margin-top:2px" }, x.m.status === "pending"
       ? [h("div", { class: "g-k" }, "待信箱驗證"), h("div", { style: "display:flex;gap:6px;margin-top:6px" }, h("button", { class: "btn", style: "flex:1", onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await api(`/api/modules/${x.m.id}/resend`, { method: "POST", id: x.m.id }); toast("驗證信已重新寄出。"); } catch (er) { toast(er.message, true); } b.disabled = false; } }, "重寄驗證信"), del(x.m, "刪除", x.r.key))]
       : [h("div", { class: "g-k" }, "首次查價進行中・約 10 分鐘"), h("div", { style: "display:flex;gap:6px;margin-top:6px" }, h("button", { class: "btn", style: "flex:1", onclick: () => edit(x.m, x.r.key) }, "編輯"), del(x.m, "刪除", x.r.key))]));
-    t.querySelector(".g-tile").style.borderRadius = "14px 14px 0 0"; grid.append(t); }
+    t.querySelector(".g-tile").style.borderRadius = "14px 14px 0 0"; t.dataset.key = `${x.m.id}|${x.r.key}`; grid.append(t); }
+  sortable(grid);
   grid.append(h("button", { class: "g-add", onclick: () => openPanel({}) }, h("b", {}, "＋"), "新增航線"));
   sum.textContent = `${items.length} 條航線・下次查價 ${nextRun()}`;
   $app.replaceChildren(grid, slot);
