@@ -93,7 +93,7 @@ function weekly(curve) {
 }
 /** One tinted tile per route: price, monthly-low bars, cheapest date, vs average. */
 function routeTile(r, best, onPick) {
-  const name = h("div", { class: "g-name" }, h("b", {}, r.place), h("span", {}, `${routeText(r.spec)}・${daysText(r.spec)}`), r.low == null ? null : h("i", { class: "chev", "aria-hidden": "true" }));
+  const name = h("div", { class: "g-name" }, h("div", { class: "g-nm" }, h("b", {}, r.place), h("span", {}, `${routeText(r.spec)}・${daysText(r.spec)}`)), r.low == null ? null : h("i", { class: "chev", "aria-hidden": "true" }));
   if (r.low == null) return h("div", { class: "g-col" }, name, h("div", { class: "g-tile", style: "border-radius:14px" }, h("div", { class: "g-k" }, "目前最低"), h("div", { class: "g-v muted", style: "font-size:18px;font-weight:600;margin-top:6px" }, "查價中"), h("div", { class: "g-bars" }, Array.from({ length: 11 }, (_, k) => h("div", { class: "g-b" }, h("i", { class: "wait", style: `height:${24 + ((k * 37) % 40)}%` }))))));
   const mon = []; r.prices.forEach((p, k) => { const d = D(r.deps[k]), key = d.getFullYear() * 12 + d.getMonth(), l = mon.at(-1); if (l && l.key === key) { if (p < l.p) { l.p = p; l.dep = r.deps[k]; } } else mon.push({ key, p, dep: r.deps[k], m: d.getMonth() + 1 }); });
   // always show the next 12 months; a month without fares is a faint stub, so gaps are visible rather than hidden
@@ -146,26 +146,26 @@ function bigChart(daily, onPick) {
     if (x.price === lo && !bars.querySelector(".lowtag")) b.append(h("b", { class: "lowtag" }, `最低 ${money(lo)}`)); bars.append(b); });
   bars.append(h("div", { class: "avg", style: `bottom:${H(avg)}%` }, h("em", {}, `全年平均 ${money(avg)}`)), tip);
   const months = []; for (const x of c) { const d = D(x.dep), t = d.getMonth() === 0 ? `${d.getFullYear()}/1` : `${d.getMonth() + 1} 月`; if (months.at(-1) !== t) months.push(t); }
-  return h("div", { class: "vbox" }, h("h4", {}, "各週最低票價", h("span", { class: "lg2" }, h("i", { style: "background:var(--pos)" }), "低價", h("i", { style: "background:#cfd5dd" }), "一般")), bars, h("div", { class: "bars-x" }, months.map((t) => h("span", {}, t))));
+  return h("div", { class: "vbox" }, h("h4", {}, "各週最低票價", h("span", { class: "lg2" }, h("i", { style: "background:var(--pos)" }), "低價", h("i", { style: "background:var(--bar)" }), "一般")), bars, h("div", { class: "bars-x" }, months.map((t) => h("span", {}, t))));
 }
 /** Price calendar: each checked departure day as a coloured square, cheap = green; unchecked days stay grey. */
 function calendar(c, onPick) {
   const ps = c.map((x) => x.price), lo = Math.min(...ps), hi = Math.max(...ps), by = Object.fromEntries(c.map((x) => [x.dep, x.price])), rowOf = Object.fromEntries(c.map((x) => [x.dep, x]));
   const sorted = [...ps].sort((a, b) => a - b), q = (k) => sorted[Math.min(sorted.length - 1, Math.floor(k * sorted.length))], q20 = q(.2), q40 = q(.4), q60 = q(.6), q80 = q(.8);
   const top5 = new Set([...c].sort((a, b) => a.price - b.price || a.dep.localeCompare(b.dep)).slice(0, 5).map((x) => x.dep));
-  const col = (p) => p <= q20 ? "var(--pos)" : p <= q40 ? "var(--pos-l)" : p <= q60 ? "#dfe3ea" : p <= q80 ? "var(--neg-ll)" : "var(--neg-l)";
+  const col = (p) => p <= q20 ? "var(--pos)" : p <= q40 ? "var(--pos-l)" : p <= q60 ? "var(--bar)" : p <= q80 ? "var(--neg-ll)" : "var(--neg-l)";
   const box = h("div", { class: "vbox" }, h("h4", {}, "價格日曆", )), tip = h("div", { class: "tip" }), cal = h("div", { class: "cal" });
   const first = D(c[0].dep), last = D(c.at(-1).dep); let n = 0;
   for (let m = new Date(first.getFullYear(), first.getMonth(), 1); m <= last; m.setMonth(m.getMonth() + 1)) {
     const g = h("div", { class: "g" }), dim = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
     for (let k = 0; k < (m.getDay() + 6) % 7; k++) g.append(h("span", {}));
     for (let d = 1; d <= dim; d++) { const iso = `${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`, p = by[iso];
-      const cell = h("i", p != null ? { "data-p": p, class: top5.has(iso) ? "best" : "", style: `background:${col(p)}` } : { style: "background:#f3f4f6" });
+      const cell = h("i", p != null ? { "data-p": p, class: top5.has(iso) ? "best" : "", style: `background:${col(p)}` } : { style: "background:var(--fill)" });
       if (p != null) { cell.addEventListener("mouseenter", () => { tip.textContent = `${trip(iso)}　${money(p)}`; tip.style.left = cell.offsetLeft + 7 + "px"; tip.style.top = cell.offsetTop + "px"; tip.classList.add("on"); }); cell.addEventListener("mouseleave", () => tip.classList.remove("on")); cell.style.cursor = "pointer"; cell.addEventListener("click", () => { cal.querySelectorAll("i.pk").forEach((e) => e.classList.remove("pk")); cell.classList.add("pk"); onPick?.(rowOf[iso]); }); }
       g.append(cell); }
     cal.append(h("div", {}, h("div", { class: "m" }, `${m.getMonth() + 1} 月`), g));
   }
-  box.append(cal, h("div", { class: "legend" }, "低", ...["var(--pos)", "var(--pos-l)", "#dfe3ea", "var(--neg-ll)", "var(--neg-l)"].map((x) => h("i", { style: `background:${x}` })), "高", h("span", { style: "margin-left:10px" }, "白點：最便宜的 5 天　淺灰：尚無報價")), tip);
+  box.append(cal, h("div", { class: "legend" }, "低", ...["var(--pos)", "var(--pos-l)", "var(--bar)", "var(--neg-ll)", "var(--neg-l)"].map((x) => h("i", { style: `background:${x}` })), "高", h("span", { style: "margin-left:10px" }, "白點：最便宜的 5 天　淺灰：尚無報價")), tip);
   return box;
 }
 /** The fare of one departure day: who flies it, when, and a link to book it. */
@@ -298,7 +298,7 @@ async function load() {
   for (const m of modules) for (const k of m.keys) routes[k]?.mods.push(m);
   DATA = { modules, routes, order: ov.order || [] };
 }
-function nextRun() { const now = new Date(Date.now() + 8 * 3600e3), mins = now.getUTCHours() * 60 + now.getUTCMinutes(); return mins < 757 ? "12:37" : mins < 1267 ? "21:07" : "明天 12:37"; }
+function nextRun() { const now = new Date(Date.now() + 8 * 3600e3), mins = now.getUTCHours() * 60 + now.getUTCMinutes(), T = [[637, "10:37"], [757, "12:37"], [997, "16:37"], [1267, "21:07"]]; return (T.find(([m]) => mins < m) || [0, "明天 10:37"])[1]; }
 
 /** A confirmation dialog; resolves true when the person confirms. */
 function confirmBox(title, body, ok = "刪除") {
@@ -394,7 +394,7 @@ function home() {
     t.querySelector(".g-tile").style.borderRadius = "14px 14px 0 0"; t.dataset.key = `${x.m.id}|${x.r.key}`; grid.append(t); }
   sortable(grid);
   grid.append(h("button", { class: "g-add", onclick: () => openPanel({}) }, h("b", {}, "＋"), "新增航線"));
-  sum.textContent = `${items.length} 條航線・下次查價 ${nextRun()}`;
+  sum.replaceChildren(h("span", {}, h("b", {}, items.length), " 條航線"), h("span", {}, "下次查價 ", h("b", {}, nextRun())), h("span", {}, "每日查價 4 次"));
   const promo = h("div", {}); $app.replaceChildren(grid, slot, promo);
   promos(new Set(items.flatMap((x) => String(x.r.spec.d).split("/")))).then((n) => n && promo.replaceWith(n)).catch(() => {});
 }
