@@ -10,11 +10,12 @@ import sys
 from urllib.parse import quote
 
 from runner import api
-from runner.logic import plan_dates
+from runner.logic import allowed_dates, plan_dates
 
 PER_SHARD = 120
 PER_SHARD_NEW = 30   # a new route is spread over several runners so its first prices arrive in minutes
 MAX_SHARDS = 20
+FULL_BUDGET = 4000   # requests; while every date of every route fits, the daily scan checks all 12 months
 
 
 def slot_now(arg):
@@ -45,13 +46,15 @@ def main(argv):
     day = info["day"]
     today = dt.date.fromisoformat(day)
     queries, total = [], 0
+    every = sorted(allowed_dates(today))
+    all_dates = slot == "am" and not watch and not only_new and len(info["keys"]) * len(every) <= FULL_BUDGET
     for k in info["keys"]:
         st = load_state(k["key"], day, slot)
         if only_new and st["last_seen"]:
             continue
         p = plan_dates(today, "watch" if watch else "full" if slot == "am" or only_new else "near", st["latest"], st["last_seen"],
                        alerted={d for (_, d) in st["alerts"]}, missing=st["missing"])
-        dates = [d.isoformat() for d in p["grid"] + p["watch"] + p["rotate"]]
+        dates = [d.isoformat() for d in (every if all_dates else p["grid"] + p["watch"] + p["rotate"])]
         if not dates:
             continue
         queries.append({**k["spec"], "key": k["key"], "dates": dates})
@@ -59,7 +62,7 @@ def main(argv):
     json.dump({"run": {"day": day, "slot": slot}, "queries": queries}, open(argv[2], "w"))
     shards = min(MAX_SHARDS, max(1, math.ceil(total / (PER_SHARD_NEW if only_new else PER_SHARD))))
     work = 1 if queries else 0
-    print(f"slot={slot} keys={len(queries)} requests={total} shards={shards}")
+    print(f"all_dates={all_dates} slot={slot} keys={len(queries)} requests={total} shards={shards}")
     out = os.environ.get("GITHUB_OUTPUT")
     if out:
         with open(out, "a") as f:
