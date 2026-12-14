@@ -667,7 +667,7 @@ tbody tr.sel td{background:rgba(0,113,227,.06)}
 @media (max-width:720px){.d-head.one .buy .bks{grid-template-columns:1fr 1fr}}
 .viz{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);align-items:start}
 .viz+.vbox{margin-top:16px}
-.top h4{display:flex;align-items:center;flex-wrap:wrap}.top .topn{margin-left:auto;margin-bottom:0;height:28px;width:auto}.top .topn button{min-width:0;padding:0 10px;font-size:12px}
+.top h4{display:flex;align-items:center;flex-wrap:wrap}.top .topn{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12px;font-weight:500;color:#5b6472;text-transform:none}.top .topn select{height:30px;width:auto;padding:0 28px 0 10px;font-size:12.5px}
 .top-r .rk.ex{background:#0071e3;color:#fff}.top-r.extra{background:#f5f9ff}
 .top .top-r:first-of-type .rk.ex{background:#0071e3}
 .top-x .grp{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:14px}.top-x .grp>span{font-size:12px;font-weight:700;color:#5b6472;margin-right:4px}

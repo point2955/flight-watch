@@ -234,7 +234,7 @@ function legsView(a) {
 function topDays(curve, onPick, n = 10, r = null, onN = null) {
   const avg = curve.reduce((a, b) => a + b.price, 0) / curve.length;
   const box = h("div", { class: "vbox top" }, h("h4", {}, "最低價行程", h("span", { class: "muted", style: "font-weight:500;font-size:12px;margin-left:8px;text-transform:none" }, TRIP_DAYS ? `來回票價・去回間隔 ${TRIP_DAYS} 天` : "單程票價"),
-      onN ? h("span", { class: "seg sm topn" }, [10, 20, 30].map((k) => h("button", { class: k === n ? "on" : "", onclick: () => onN(k) }, `TOP ${k}`))) : null),
+      onN ? h("label", { class: "topn" }, "顯示", (() => { const sel = h("select", { class: "in", onchange: (e) => onN(+e.target.value) }, [10, 20, 30, 50].map((k) => h("option", { value: k }, `前 ${k} 名`))); sel.value = n; return sel; })()) : null),
     h("div", { class: "top-hd" }, h("span", {}), h("span", {}, "行程"), h("span", {}, "航班"), h("span", {}, "票價"), h("span", {})));
   // consecutive departure days on the same flight at the same price are one entry
   const fk = (x) => { try { const a = x.info ? JSON.parse(x.info) : null; return `${x.price}|${a?.n || ""}|${a?.t || ""}|${x.spec?.o || ""}${x.spec?.d || ""}`; } catch { return String(x.price); } };
@@ -274,9 +274,8 @@ async function showDetail(slot, r, modId, opts = {}) {
     const level = r.typ_lo && r.typ_hi ? (lo < r.typ_lo ? ["低於行情", "pos"] : lo > r.typ_hi ? ["高於行情", "neg"] : ["行情價", ""]) : null;
     const p20 = pctl(ps, 0.2), hiDay = d.curve.find((x) => x.price === hi);
     const stats = h("div", { class: "d-stats" }, stat("最低", money(lo), trip(lowDay.dep, TRIP_DAYS, true), "pos"), stat("平均", money(avg), `未來 ${d.curve.length} 個出發日`), stat("最高", money(hi), trip(hiDay.dep, TRIP_DAYS, true)), stat("建議買點", money(p20), "全年最低 20% 門檻", "pos"));
-    let top; const mkTop = (n) => topDays(d.curve, () => {}, n, r, (k) => { try { localStorage.setItem("fw_topn", k); } catch {} const t = mkTop(k); top.replaceWith(t); top = t; });
-    let n0 = 10; try { n0 = [10, 20, 30].includes(+localStorage.getItem("fw_topn")) ? +localStorage.getItem("fw_topn") : 10; } catch {}
-    top = mkTop(n0); const choose = (x) => top.pick(x);
+    let top; const mkTop = (n) => topDays(d.curve, () => {}, n, r, (k) => { const t = mkTop(k); top.replaceWith(t); top = t; });
+    top = mkTop(10); const choose = (x) => top.pick(x);
     slot.append(...[h("div", { class: "d-head one" }, verdict(r)),
       h("div", { class: "viz" }, top, calendar(d.curve, choose)), bigChart(d.curve, choose),
       r.split ? h("div", { class: "note" }, "此航線無來回票報價，價格為去程與回程兩張單程票合計。") : null].filter(Boolean));
