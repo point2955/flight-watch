@@ -384,3 +384,4 @@
 - GitHub Secrets：CLOUDFLARE_API_TOKEN 改為個人帳號權杖；CLOUDFLARE_API_TOKEN_OLD 為搬遷暫用，確認後刪除。舊帳號的 Worker、D1 與權杖於使用者確認後刪除。
 - 子網域由自動配發的 point2955 改為 skumaflights（使用者不希望網址含帳號名稱）。正式網址：https://flight-watch.skumaflights.workers.dev 。workers.dev 必為「網站名．子網域．workers.dev」三段；若要兩段網址需改用 pages.dev 或自購網域，使用者選擇維持 workers.dev。
 - V 1.27.1：網站名由 flight-watch 改為 fly，正式網址 https://fly.skumaflights.workers.dev （資料庫名稱仍為 flight-watch，僅內部使用）。
+- 搬遷收尾：已刪除個人帳號中改名前的 Worker flight-watch、公司帳號的 Worker 與 D1 flight-watch、公司帳號權杖 flight-watch，以及 GitHub Secret CLOUDFLARE_API_TOKEN_OLD；一次性 workflow（migrate／subdomain／cleanup）均已移除。
