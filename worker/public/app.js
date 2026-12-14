@@ -151,22 +151,21 @@ function bigChart(daily, onPick) {
 /** Price calendar: each checked departure day as a coloured square, cheap = green; unchecked days stay grey. */
 function calendar(c, onPick) {
   const ps = c.map((x) => x.price), lo = Math.min(...ps), hi = Math.max(...ps), by = Object.fromEntries(c.map((x) => [x.dep, x.price])), rowOf = Object.fromEntries(c.map((x) => [x.dep, x]));
-  const sorted = [...ps].sort((a, b) => a - b), q = (k) => sorted[Math.min(sorted.length - 1, Math.floor(k * sorted.length))], q10 = q(.1), q20 = q(.2);
+  const sorted = [...ps].sort((a, b) => a - b), q = (k) => sorted[Math.min(sorted.length - 1, Math.floor(k * sorted.length))], q20 = q(.2), q40 = q(.4), q60 = q(.6), q80 = q(.8);
   const top5 = new Set([...c].sort((a, b) => a.price - b.price || a.dep.localeCompare(b.dep)).slice(0, 5).map((x) => x.dep));
-  const col = (p, iso) => top5.has(iso) ? "#12813a" : p <= q10 ? "#1a9c48" : p <= q20 ? "#8fd0a5" : "#dfe3ea";
+  const col = (p) => p <= q20 ? "#1a9c48" : p <= q40 ? "#8fd0a5" : p <= q60 ? "#dfe3ea" : p <= q80 ? "#f3c6c1" : "#e08a83";
   const box = h("div", { class: "vbox" }, h("h4", {}, "價格日曆", )), tip = h("div", { class: "tip" }), cal = h("div", { class: "cal" });
   const first = D(c[0].dep), last = D(c.at(-1).dep); let n = 0;
   for (let m = new Date(first.getFullYear(), first.getMonth(), 1); m <= last; m.setMonth(m.getMonth() + 1)) {
     const g = h("div", { class: "g" }), dim = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
     for (let k = 0; k < (m.getDay() + 6) % 7; k++) g.append(h("span", {}));
     for (let d = 1; d <= dim; d++) { const iso = `${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`, p = by[iso];
-      const cell = h("i", p != null ? { "data-p": p, style: `background:${col(p, iso)}` } : { style: "background:#f3f4f6" });
+      const cell = h("i", p != null ? { "data-p": p, class: top5.has(iso) ? "best" : "", style: `background:${col(p)}` } : { style: "background:#f3f4f6" });
       if (p != null) { cell.addEventListener("mouseenter", () => { tip.textContent = `${trip(iso)}　${money(p)}`; tip.style.left = cell.offsetLeft + 7 + "px"; tip.style.top = cell.offsetTop + "px"; tip.classList.add("on"); }); cell.addEventListener("mouseleave", () => tip.classList.remove("on")); cell.style.cursor = "pointer"; cell.addEventListener("click", () => { cal.querySelectorAll("i.pk").forEach((e) => e.classList.remove("pk")); cell.classList.add("pk"); onPick?.(rowOf[iso]); }); }
       g.append(cell); }
     cal.append(h("div", {}, h("div", { class: "m" }, `${m.getMonth() + 1} 月`), g));
   }
-  const lg = (c, t) => [h("i", { style: `background:${c}` }), h("span", { style: "margin-right:10px" }, t)];
-  box.append(cal, h("div", { class: "legend" }, ...lg("#12813a", "最低 5 天"), ...lg("#1a9c48", "最低 10%"), ...lg("#8fd0a5", "最低 20%"), ...lg("#dfe3ea", "一般"), ...lg("#f3f4f6", "尚無報價")), tip);
+  box.append(cal, h("div", { class: "legend" }, "低", ...["#1a9c48", "#8fd0a5", "#dfe3ea", "#f3c6c1", "#e08a83"].map((x) => h("i", { style: `background:${x}` })), "高", h("span", { style: "margin-left:10px" }, "白點：最便宜的 5 天　淺灰：尚無報價")), tip);
   return box;
 }
 /** The fare of one departure day: who flies it, when, and a link to book it. */
