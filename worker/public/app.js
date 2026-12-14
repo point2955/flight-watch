@@ -80,7 +80,7 @@ function spark(prices, cls = "spark") {
   const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, class: cls + " reveal", preserveAspectRatio: "none" });
   svg.append(s("polyline", { points: prices.map((p, i) => `${X(i).toFixed(1)},${Y(p).toFixed(1)}`).join(" "), fill: "none", stroke: "#0071e3", "stroke-width": 1.5, "vector-effect": "non-scaling-stroke" }));
   const i = prices.indexOf(lo);
-  svg.append(s("line", { x1: X(i), x2: X(i), y1: Y(lo), y2: Y(lo), stroke: "#1a9c48", "stroke-width": 7, "stroke-linecap": "round", "vector-effect": "non-scaling-stroke" }));
+  svg.append(s("line", { x1: X(i), x2: X(i), y1: Y(lo), y2: Y(lo), stroke: "var(--pos)", "stroke-width": 7, "stroke-linecap": "round", "vector-effect": "non-scaling-stroke" }));
   return svg;
 }
 const pctl = (arr, q) => { const v = [...arr].sort((a, b) => a - b); return v[Math.floor((v.length - 1) * q)]; };
@@ -125,8 +125,8 @@ function miniChart(prices, deps) {
     svg.append(s("polygon", { points: `${X(0)},${AX} ${line} ${X(prices.length - 1)},${AX}`, fill: "rgba(0,113,227,.06)" }),
       s("line", { x1: L, x2: W - R, y1: Y(avg), y2: Y(avg), stroke: "#86868b", "stroke-dasharray": "3 4" }),
       s("polyline", { points: line, fill: "none", stroke: "#0071e3", "stroke-width": 1.6, "stroke-linejoin": "round" }),
-      s("circle", { cx: X(li), cy: Y(lo), r: 4, fill: "#1a9c48", stroke: "#fff", "stroke-width": 1.5 }));
-    tag(X(li), Y(lo), `最低 ${money(lo)}`, "#1a9c48", false);
+      s("circle", { cx: X(li), cy: Y(lo), r: 4, fill: "var(--pos)", stroke: "#fff", "stroke-width": 1.5 }));
+    tag(X(li), Y(lo), `最低 ${money(lo)}`, "var(--pos)", false);
     const ax = Math.abs(X(li) - (W - R)) < 160 ? L + 2 : W - R - 2;
     svg.append(s("text", { x: ax, y: Y(avg) - 5, "text-anchor": ax < W / 2 ? "start" : "end", style: "paint-order:stroke;stroke:#fff;stroke-width:3px" }, `平均 ${money(avg)}`));
     holder.replaceChildren(svg);
@@ -146,14 +146,14 @@ function bigChart(daily, onPick) {
     if (x.price === lo && !bars.querySelector(".lowtag")) b.append(h("b", { class: "lowtag" }, `最低 ${money(lo)}`)); bars.append(b); });
   bars.append(h("div", { class: "avg", style: `bottom:${H(avg)}%` }, h("em", {}, `全年平均 ${money(avg)}`)), tip);
   const months = []; for (const x of c) { const d = D(x.dep), t = d.getMonth() === 0 ? `${d.getFullYear()}/1` : `${d.getMonth() + 1} 月`; if (months.at(-1) !== t) months.push(t); }
-  return h("div", { class: "vbox" }, h("h4", {}, "各週最低票價", h("span", { class: "lg2" }, h("i", { style: "background:#1a9c48" }), "低價", h("i", { style: "background:#cfd5dd" }), "一般")), bars, h("div", { class: "bars-x" }, months.map((t) => h("span", {}, t))));
+  return h("div", { class: "vbox" }, h("h4", {}, "各週最低票價", h("span", { class: "lg2" }, h("i", { style: "background:var(--pos)" }), "低價", h("i", { style: "background:#cfd5dd" }), "一般")), bars, h("div", { class: "bars-x" }, months.map((t) => h("span", {}, t))));
 }
 /** Price calendar: each checked departure day as a coloured square, cheap = green; unchecked days stay grey. */
 function calendar(c, onPick) {
   const ps = c.map((x) => x.price), lo = Math.min(...ps), hi = Math.max(...ps), by = Object.fromEntries(c.map((x) => [x.dep, x.price])), rowOf = Object.fromEntries(c.map((x) => [x.dep, x]));
   const sorted = [...ps].sort((a, b) => a - b), q = (k) => sorted[Math.min(sorted.length - 1, Math.floor(k * sorted.length))], q20 = q(.2), q40 = q(.4), q60 = q(.6), q80 = q(.8);
   const top5 = new Set([...c].sort((a, b) => a.price - b.price || a.dep.localeCompare(b.dep)).slice(0, 5).map((x) => x.dep));
-  const col = (p) => p <= q20 ? "#1a9c48" : p <= q40 ? "#8fd0a5" : p <= q60 ? "#dfe3ea" : p <= q80 ? "#f3c6c1" : "#e08a83";
+  const col = (p) => p <= q20 ? "var(--pos)" : p <= q40 ? "var(--pos-l)" : p <= q60 ? "#dfe3ea" : p <= q80 ? "var(--neg-ll)" : "var(--neg-l)";
   const box = h("div", { class: "vbox" }, h("h4", {}, "價格日曆", )), tip = h("div", { class: "tip" }), cal = h("div", { class: "cal" });
   const first = D(c[0].dep), last = D(c.at(-1).dep); let n = 0;
   for (let m = new Date(first.getFullYear(), first.getMonth(), 1); m <= last; m.setMonth(m.getMonth() + 1)) {
@@ -165,7 +165,7 @@ function calendar(c, onPick) {
       g.append(cell); }
     cal.append(h("div", {}, h("div", { class: "m" }, `${m.getMonth() + 1} 月`), g));
   }
-  box.append(cal, h("div", { class: "legend" }, "低", ...["#1a9c48", "#8fd0a5", "#dfe3ea", "#f3c6c1", "#e08a83"].map((x) => h("i", { style: `background:${x}` })), "高", h("span", { style: "margin-left:10px" }, "白點：最便宜的 5 天　淺灰：尚無報價")), tip);
+  box.append(cal, h("div", { class: "legend" }, "低", ...["var(--pos)", "var(--pos-l)", "#dfe3ea", "var(--neg-ll)", "var(--neg-l)"].map((x) => h("i", { style: `background:${x}` })), "高", h("span", { style: "margin-left:10px" }, "白點：最便宜的 5 天　淺灰：尚無報價")), tip);
   return box;
 }
 /** The fare of one departure day: who flies it, when, and a link to book it. */
@@ -454,7 +454,7 @@ async function openPanel({ id } = {}) {
   }
   async function openMap(mk = "jp") {
     const M = await mapLoad(mk), { W, H, SHAPES, AIRPORTS, REGIONS } = M, INSETS = M.INSETS || (M.INSET ? [[...M.INSET, "沖繩・先島群島"]] : []), INSET = INSETS[0] || [[0, 0], [0, 0]];
-    const COL = M.COLORS || { 北海道: "#3b82c4", 東北: "#2a9d8f", 關東: "#e76f51", 中部: "#8a5cf6", 關西: "#e0a100", 中國: "#d6336c", 四國: "#1a9c48", 九州: "#f08c00", 沖繩: "#0aa2c0" };
+    const COL = M.COLORS || { 北海道: "#3b82c4", 東北: "#2a9d8f", 關東: "#e76f51", 中部: "#8a5cf6", 關西: "#e0a100", 中國: "#d6336c", 四國: "var(--pos)", 九州: "#f08c00", 沖繩: "#0aa2c0" };
     const byCode = Object.fromEntries(Object.values(mt.places).flatMap((l) => l.map(([city, code]) => [code, city]))), codes = Object.keys(AIRPORTS).filter((c) => byCode[c]);
     const short = (c) => byCode[c].replace(/（.*）/, ""), isOn = (c) => sel.includes(byCode[c]);
     const price = (code) => { const rs = Object.values(DATA.routes).filter((r) => r.spec?.d === code && r.low != null); return rs.length ? Math.min(...rs.map((r) => r.low)) : null; };
@@ -719,3 +719,12 @@ start();
   const check = async () => { try { const r = await fetch("/version.json?t=" + Date.now(), { cache: "no-store" }); if (!r.ok) return; const v = (await r.json()).v; if (mine === null) mine = v; else if (v !== mine) btn.hidden = false; } catch {} };
   check(); setInterval(check, 60000); document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
 })();
+
+// theme preview: ?theme=… shows a switcher; the choice stays for this browser until one is made the default
+(() => { const T = [["", "原本", "#0071e3", "#000"], ["mist", "霧藍", "#4a6274", "#f3f1ed"], ["moss", "苔綠", "#55705a", "#f2f1ea"], ["latte", "奶茶", "#8a6a4f", "#f5f0e8"], ["ink", "墨黑", "#2b2b2b", "#f6f6f3"]];
+  const q = new URLSearchParams(location.search), get = () => { try { return localStorage.getItem("fw_theme") || ""; } catch { return ""; } };
+  const set = (k) => { try { localStorage.setItem("fw_theme", k); } catch {} k ? document.documentElement.setAttribute("data-theme", k) : document.documentElement.removeAttribute("data-theme"); };
+  if (q.has("theme")) set(q.get("theme") === "0" ? "" : q.get("theme")); else set(get());
+  if (!q.has("theme")) return;
+  const bar = h("div", { class: "themebar" }, h("b", {}, "配色"), T.map(([k, n, c, bg]) => h("button", { class: k === get() ? "on" : "", onclick: (e) => { set(k); bar.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === e.currentTarget)); } }, h("i", { style: `background:${c}` }), h("i", { style: `background:${bg};border:1px solid #d5d5d0` }), n)));
+  document.body.append(bar); })();
