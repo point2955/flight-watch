@@ -10,7 +10,7 @@ from statistics import median
 CFG = {
     "near_days": 45, "mid_days": 180, "window": 360,
     "mid_step": 3, "far_step": 4,
-    "watch_cap": 25, "rotate_cap": 15,
+    "watch_cap": 25, "rotate_cap": 15, "dense_months": 2, "dense_cap": 30,
     "percentile": 20, "min_grid_for_pct": 10,
     "z": 2.0, "z_min_samples": 7, "z_window": 60, "sd_floor": 0.02, "min_drop": 0.05,
     "low_window": 30, "low_min_samples": 3,
@@ -72,13 +72,13 @@ def plan_dates(today, mode, latest, last_seen, alerted=(), missing=(),
                weekdays=None, date_from=None, date_to=None, cfg=CFG):
     """Return {'grid': [...], 'watch': [...], 'rotate': [...]} for one query key.
 
-    mode: 'full' (morning) or 'near' (evening: near tier + watchlist only).
+    mode: 'full' (daily), 'near' (evening: near tier + watchlist) or 'watch' (watchlist only, between the two).
     latest: {date: price} newest known price; last_seen: {date: date of last observation}.
     """
     allowed = allowed_dates(today, weekdays, date_from, date_to, cfg)
     aset = set(allowed)
     full_grid = grid_dates(today, allowed, weekdays, cfg)
-    grid = full_grid if mode == "full" else [d for d in full_grid if (d - today).days <= cfg["near_days"]]
+    grid = full_grid if mode == "full" else [] if mode == "watch" else [d for d in full_grid if (d - today).days <= cfg["near_days"]]
     chosen = set(grid)
 
     p20, _ = grid_stats(full_grid, latest, cfg)
@@ -99,9 +99,18 @@ def plan_dates(today, mode, latest, last_seen, alerted=(), missing=(),
     rotate = []
     if mode == "full":
         miss = set(missing)
+        # the cheapest months get every date checked, least recently seen first
+        by_month = {}
+        for d, p in latest.items():
+            if d in aset and p is not None:
+                by_month[(d.year, d.month)] = min(p, by_month.get((d.year, d.month), p))
+        cheap = set(sorted(by_month, key=lambda m: (by_month[m], m))[: cfg["dense_months"]])
+        dense = sorted((d for d in allowed if d not in chosen and (d.year, d.month) in cheap),
+                       key=lambda d: (last_seen.get(d, dt.date.min), d))[: cfg["dense_cap"]]
+        chosen.update(dense)
         rest = [d for d in allowed if d not in chosen]
         rest.sort(key=lambda d: (d not in miss, last_seen.get(d, dt.date.min), d))
-        rotate = rest[: cfg["rotate_cap"]]
+        rotate = rest[: cfg["rotate_cap"]] + dense
     return {"grid": grid, "watch": watch, "rotate": rotate}
 
 

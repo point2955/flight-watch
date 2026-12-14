@@ -32,7 +32,7 @@ def test_plan_watch_and_rotate():
     latest[cheap] = 15000
     p = L.plan_dates(T, "full", latest, {}, alerted=[D(200)], missing=[D(77)])
     assert not set(p["grid"]) & set(p["watch"]) and not set(p["watch"]) & set(p["rotate"])
-    assert len(p["watch"]) <= 25 and len(p["rotate"]) == 15
+    assert len(p["watch"]) <= 25 and 15 <= len(p["rotate"]) <= 45
     assert cheap + dt.timedelta(days=1) in p["watch"]
     assert D(200) in p["watch"] or D(200) in p["grid"]
     assert D(77) in p["grid"] or p["rotate"][0] == D(77)
@@ -92,3 +92,16 @@ def test_judge_and_notify_pipeline():
     if (d2 - d1).days == 1:
         assert len(items) == 1 and items[0]["deps"] == [d1.isoformat(), d2.isoformat()] and items[0]["price"] == 15100
     assert final_items(c, {q["key"]: {d1.isoformat(): {"s": "ok", "p": 17000}}}) == {}
+
+
+def test_watch_mode_and_dense_months():
+    today = dt.date(2026, 12, 14)
+    latest = {today + dt.timedelta(days=i): 20000 for i in range(1, 300, 3)}
+    for i in range(100, 130):
+        latest[today + dt.timedelta(days=i)] = 9000
+    w = L.plan_dates(today, "watch", latest, {})
+    assert w["grid"] == [] and w["rotate"] == [] and 0 < len(w["watch"]) <= L.CFG["watch_cap"]
+    f = L.plan_dates(today, "full", latest, {})
+    cheap_months = {(d.year, d.month) for d, p in latest.items() if p == 9000}
+    assert sum(1 for d in f["rotate"] if (d.year, d.month) in cheap_months) >= 10
+    assert len(set(f["grid"] + f["watch"] + f["rotate"])) == len(f["grid"] + f["watch"] + f["rotate"])

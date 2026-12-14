@@ -1,6 +1,6 @@
 """Job 'plan' (has the secret, no third-party code): decide which dates each route is scanned for.
 
-Usage: python -m runner.plan <am|pm|auto> plan.json
+Usage: python -m runner.plan <am|pm|auto|new|watch> plan.json
 """
 import datetime as dt
 import json
@@ -39,6 +39,7 @@ def load_state(key, day, slot):
 
 def main(argv):
     only_new = argv[1] == "new"      # first scan for newly added routes, between the two daily runs
+    watch = argv[1] == "watch"       # extra looks at the cheapest dates only, between the two daily runs
     slot = slot_now(argv[1])
     info = api.call("GET", "/runner/keys")
     day = info["day"]
@@ -48,9 +49,11 @@ def main(argv):
         st = load_state(k["key"], day, slot)
         if only_new and st["last_seen"]:
             continue
-        p = plan_dates(today, "full" if slot == "am" or only_new else "near", st["latest"], st["last_seen"],
+        p = plan_dates(today, "watch" if watch else "full" if slot == "am" or only_new else "near", st["latest"], st["last_seen"],
                        alerted={d for (_, d) in st["alerts"]}, missing=st["missing"])
         dates = [d.isoformat() for d in p["grid"] + p["watch"] + p["rotate"]]
+        if not dates:
+            continue
         queries.append({**k["spec"], "key": k["key"], "dates": dates})
         total += len(dates) * (2 if k["spec"].get("split") else 1)
     json.dump({"run": {"day": day, "slot": slot}, "queries": queries}, open(argv[2], "w"))

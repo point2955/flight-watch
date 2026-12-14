@@ -330,6 +330,17 @@ function sortable(grid) {
   };
   grid.addEventListener("pointerup", end); grid.addEventListener("pointercancel", end);
 }
+/** Airline promotions found by the daily search (promos.json); the ones touching a monitored destination come first. */
+async function promos(mine) {
+  const r = await fetch("/promos.json", { cache: "no-store" }); if (!r.ok) return null;
+  const j = await r.json(), today = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
+  const L = (j.items || []).filter((p) => p.title && /^https:\/\//.test(p.url || "") && (!p.end || p.end >= today)).map((p) => ({ ...p, hit: (p.dests || []).some((c) => mine.has(c)) })).sort((a, b) => b.hit - a.hit);
+  if (!L.length) return null;
+  return h("section", { class: "promo rise" }, h("div", { class: "promo-h" }, h("b", {}, "航空促銷"), h("small", {}, `更新於 ${fd(j.updated)}`)),
+    ...L.slice(0, 8).map((p) => h("a", { class: "promo-r" + (p.hit ? " hit" : ""), href: p.url, target: "_blank", rel: "noopener" },
+      h("span", { class: "pa" }, p.airline || ""), h("span", { class: "pt" }, h("b", {}, p.title), h("small", {}, [p.sale && `銷售 ${p.sale}`, p.travel && `出發 ${p.travel}`].filter(Boolean).join("　"))),
+      p.hit ? h("span", { class: "ph2" }, "監控航線") : null, h("span", { class: "pgo" }, "›"))));
+}
 function home() {
   const mods = DATA.modules, sum = document.getElementById("sum");
   // every route is one small card; a route belongs to the monitor that created it
@@ -370,7 +381,8 @@ function home() {
   sortable(grid);
   grid.append(h("button", { class: "g-add", onclick: () => openPanel({}) }, h("b", {}, "＋"), "新增航線"));
   sum.textContent = `${items.length} 條航線・下次查價 ${nextRun()}`;
-  $app.replaceChildren(grid, slot);
+  const promo = h("div", {}); $app.replaceChildren(grid, slot, promo);
+  promos(new Set(items.flatMap((x) => String(x.r.spec.d).split("/")))).then((n) => n && promo.replaceWith(n)).catch(() => {});
 }
 
 // ---------- create / edit panel ----------

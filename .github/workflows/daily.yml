@@ -5,11 +5,12 @@ on:
   schedule:
     - cron: "37 4 * * *"   # 12:37 Taipei: after the usual 10:00 / 12:00 promotion launches
     - cron: "7 13 * * *"   # 21:07 Taipei
+    - cron: "37 2,8 * * *"  # 10:37 and 16:37 Taipei: the cheapest dates only
     - cron: "*/15 * * * *"  # first scan for newly added routes
   workflow_dispatch:
     inputs:
       slot:
-        description: am (full scan) / pm (near dates only) / new (only routes never scanned) / auto
+        description: am (full scan) / pm (near dates only) / new (only routes never scanned) / watch (cheapest dates only) / auto
         default: auto
 permissions:
   contents: read
@@ -33,7 +34,7 @@ jobs:
       - id: p
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: python -m runner.plan "${{ inputs.slot || (github.event.schedule == '*/15 * * * *' && 'new') || 'auto' }}" plan.json
+        run: python -m runner.plan "${{ inputs.slot || (github.event.schedule == '*/15 * * * *' && 'new') || (github.event.schedule == '37 2,8 * * *' && 'watch') || 'auto' }}" plan.json
       - uses: actions/upload-artifact@v4
         with: {name: plan, path: plan.json, retention-days: 3}
   scan:
