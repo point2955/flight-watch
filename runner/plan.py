@@ -15,7 +15,7 @@ from runner.logic import allowed_dates, plan_dates
 PER_SHARD = 120
 PER_SHARD_NEW = 30   # a new route is spread over several runners so its first prices arrive in minutes
 MAX_SHARDS = 20
-FULL_BUDGET = 4000   # requests; while every date of every route fits, the daily scan checks all 12 months
+FULL_BUDGET = 8000   # requests; while every date of every route fits, the daily scan checks all 12 months
 
 
 def slot_now(arg):
