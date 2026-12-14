@@ -1,0 +1,73 @@
+name: migrate
+# One-off move to another Cloudflare account: copy the D1 database, set the workers.dev subdomain, deploy.
+# OLD = secrets.CLOUDFLARE_API_TOKEN (current account), NEW = secrets.CLOUDFLARE_API_TOKEN_NEW (target account).
+# The dump stays inside this job: it holds e-mail addresses, so it is never printed or uploaded.
+on:
+  workflow_dispatch:
+    inputs:
+      subdomain:
+        description: workers.dev subdomain for the new account
+        required: true
+permissions:
+  contents: read
+concurrency: deploy
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      WRANGLER: npx --yes wrangler@4
+      OLD: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      NEW: ${{ secrets.CLOUDFLARE_API_TOKEN_NEW }}
+      GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+      GMAIL_USER: ${{ secrets.GMAIL_USER }}
+      GH_DISPATCH_TOKEN: ${{ secrets.GH_DISPATCH_TOKEN }}
+      SUB: ${{ inputs.subdomain }}
+    defaults:
+      run:
+        working-directory: worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - name: Export the database from the old account
+        run: |
+          test -n "$OLD" && test -n "$NEW"
+          CLOUDFLARE_API_TOKEN="$OLD" $WRANGLER d1 export flight-watch --remote --output=/tmp/dump.sql > /dev/null
+          echo "dump lines: $(wc -l < /tmp/dump.sql)"
+      - name: Set the workers.dev subdomain on the new account
+        run: |
+          acct=$(curl -fsS -H "Authorization: Bearer $NEW" https://api.cloudflare.com/client/v4/accounts | jq -r '.result[0].id')
+          test -n "$acct" && test "$acct" != null
+          echo "account: $acct"
+          cur=$(curl -sS -H "Authorization: Bearer $NEW" "https://api.cloudflare.com/client/v4/accounts/$acct/workers/subdomain" | jq -r '.result.subdomain // empty')
+          if [ -z "$cur" ]; then
+            curl -fsS -X PUT -H "Authorization: Bearer $NEW" -H "Content-Type: application/json" \
+              --data "{\"subdomain\":\"$SUB\"}" "https://api.cloudflare.com/client/v4/accounts/$acct/workers/subdomain" | jq -c '{success, subdomain: .result.subdomain}'
+          else
+            echo "subdomain already set: $cur"
+          fi
+      - name: Create the database on the new account and load the copy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_NEW }}
+        run: |
+          id=$($WRANGLER d1 list --json | jq -r '.[] | select(.name=="flight-watch") | .uuid')
+          if [ -n "$id" ]; then echo "a flight-watch database already exists on the new account: stopping"; exit 1; fi
+          $WRANGLER d1 create flight-watch > /dev/null
+          id=$($WRANGLER d1 list --json | jq -r '.[] | select(.name=="flight-watch") | .uuid')
+          test -n "$id"
+          sed -i "s/__D1_ID__/$id/" wrangler.toml
+          $WRANGLER d1 execute flight-watch --remote --file=/tmp/dump.sql -y > /dev/null
+          rm -f /tmp/dump.sql
+          $WRANGLER d1 execute flight-watch --remote --json --command "SELECT (SELECT COUNT(*) FROM modules) AS modules, (SELECT COUNT(*) FROM latest) AS latest, (SELECT COUNT(*) FROM prices) AS prices" | jq -c '.[0].results'
+          $WRANGLER d1 migrations apply flight-watch --remote
+      - name: Deploy to the new account
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_NEW }}
+        run: |
+          echo "{\"v\":\"${GITHUB_SHA::7}\"}" > public/version.json
+          $WRANGLER deploy
+          printf '%s' "flight-watch-runner" | openssl dgst -sha256 -hmac "$CLOUDFLARE_API_TOKEN" -r | cut -d' ' -f1 | $WRANGLER secret put RUNNER_SECRET > /dev/null
+          if [ -n "$GMAIL_APP_PASSWORD" ]; then printf '%s' "$GMAIL_APP_PASSWORD" | $WRANGLER secret put GMAIL_APP_PASSWORD > /dev/null; fi
+          if [ -n "$GMAIL_USER" ]; then printf '%s' "$GMAIL_USER" | $WRANGLER secret put GMAIL_USER > /dev/null; fi
+          if [ -n "$GH_DISPATCH_TOKEN" ]; then printf '%s' "$GH_DISPATCH_TOKEN" | $WRANGLER secret put GH_DISPATCH_TOKEN > /dev/null; fi
