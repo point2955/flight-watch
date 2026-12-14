@@ -408,7 +408,7 @@ if (r === "沖繩") return [INSET[0][0] - 10, INSET[0][1] - 10, INSET[1][0] - IN
         h("div", { class: "mprice" + (p ? " has" : "") }, h("small", {}, "目前最低票價・台灣出發"), h("b", {}, p ? money(p) : "尚未監控"), h("span", {}, p ? "來自看板上已監控的航線" : "加入後下次查價即有報價")),
         h("button", { class: "btn " + (on ? "" : "pri"), style: "width:100%;justify-content:center;margin-top:14px", onclick: () => { toggle(code); info(code); } }, on ? "移出目的地" : "加入目的地"),
         h("button", { class: "btn", style: "width:100%;justify-content:center;margin-top:8px", onclick: () => focus(a.r) }, `查看${a.r}所有機場`)); };
-    // ---- DEMO options ----
+    // ---- price labels and flight arcs ----
     const opt = { price: true, arc: true }, priceOf = price;
     const pg = sv("g", { class: "prices" }), ag = sv("g", { class: "arcs" }); svg.append(ag, pg);
     const O = M.ORIGIN || { x: -60, y: H + 40 };
