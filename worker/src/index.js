@@ -66,6 +66,8 @@ function normalise(b) {
     const spec = { o, d, r: n ? r : null, days: n, time: config.time, stops: config.stops, cabin: config.cabin, adults: config.adults, children: config.children, infants: config.infants, currency: "TWD", ...extra };
     keys.push({ key: `${o}-${d}-${n ? r : ""}|${n}|${spec.time}|${spec.stops}|${spec.cabin}|${spec.adults}.${spec.children}.${spec.infants}|TWD${tail.length ? "|" + tail.join("|") : ""}`, spec });
   }
+  const skip = [...new Set((Array.isArray(c.skip) ? c.skip : []).map(String))].slice(0, 50);
+  if (skip.length) { config.skip = skip; for (let i = keys.length - 1; i >= 0; i--) if (skip.includes(keys[i].key)) keys.splice(i, 1); }
   if (!name) name = destsRaw.join("、").slice(0, 40);
   if (!keys.length) bad("沒有可查詢的航線組合");
   if (keys.length > LIMITS.keys) bad(`這個設定會產生 ${keys.length} 條航線組合，上限是 ${LIMITS.keys} 條。請減少目的地、出發機場或天數，或拆成多個監控。`);
@@ -267,6 +269,29 @@ async function api(request, env, url) {
     if (sub === "" && method === "DELETE") {
       await db.batch(["modules WHERE id", "module_queries WHERE module_id", "confirms WHERE module_id", "alerts WHERE module_id", "tokens WHERE module_id"].map((t) => db.prepare(`DELETE FROM ${t} = ?1`).bind(id)));
       return json({ ok: true });
+    }
+    if (sub === "/detach" && method === "POST") {
+      const key = String(body.key || ""), ks = (await db.prepare("SELECT key FROM module_queries WHERE module_id = ?1").bind(id).all()).results.map((r) => r.key);
+      if (!ks.includes(key)) return fail(404, "找不到這條航線");
+      if (ks.length === 1) return json({ id });
+      const q = await db.prepare("SELECT spec FROM queries WHERE key = ?1").bind(key).first(), sp = JSON.parse(q.spec), old = JSON.parse(mod.config);
+      const city = Object.values(PLACES).flat().find(([, code]) => code === sp.d)?.[0] || sp.d;
+      const cfg = { ...old, dests: [city], origins: sp.r && sp.r !== sp.o ? [sp.o, sp.r] : [sp.o], open_jaw: !!(sp.r && sp.r !== sp.o), days: [sp.days], skip: [] };
+      let n; try { n = normalise({ name: "", emails: JSON.parse(mod.emails), config: cfg, mail: JSON.parse(mod.mail) }); } catch (e) { return fail(400, e.error); }
+      n.config.skip = n.keys.filter((k) => k.key !== key).map((k) => k.key); n.keys = n.keys.filter((k) => k.key === key);
+      if (!n.keys.length) return fail(400, "無法拆分這條航線");
+      n.name = city;
+      const nid = randHex(8), now = nowIso(), cf = (await db.prepare("SELECT email, confirmed_at, sent_at FROM confirms WHERE module_id = ?1").bind(id).all()).results;
+      await db.batch([
+        db.prepare("INSERT INTO modules (id, name, emails, config, mail, is_public, status, token_hash, baseline_sent, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, 1, ?6, ?7, ?8, ?9, ?9)")
+          .bind(nid, n.name, mod.emails, JSON.stringify(n.config), mod.mail, mod.status, await sha256(randHex(32)), mod.baseline_sent, now),
+        ...(await Promise.all(cf.map(async (r) => db.prepare("INSERT INTO confirms (token_hash, module_id, email, confirmed_at, sent_at) VALUES (?1, ?2, ?3, ?4, ?5)").bind(await sha256(randHex(24)), nid, r.email, r.confirmed_at, r.sent_at)))),
+        db.prepare("UPDATE alerts SET module_id = ?2 WHERE module_id = ?1 AND key = ?3").bind(id, nid, key),
+        db.prepare("DELETE FROM module_queries WHERE module_id = ?1 AND key = ?2").bind(id, key),
+        db.prepare("UPDATE modules SET config = json_set(config, '$.skip', json(?2)), updated_at = ?3 WHERE id = ?1").bind(id, JSON.stringify([...new Set([...(old.skip || []), key])]), now),
+      ]);
+      await saveQueries(db, nid, n.keys);
+      return json({ id: nid });
     }
     if (sub === "/resend" && method === "POST") {
       const m2 = { id, name: mod.name, emails: JSON.parse(mod.emails), mail: JSON.parse(mod.mail) };

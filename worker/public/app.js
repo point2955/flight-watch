@@ -221,18 +221,21 @@ function home() {
   if (!DATA.modules.length) return $app.replaceChildren(h("div", { class: "empty rise", style: "margin-top:24px" }, h("b", {}, "尚未建立航線"), "新增航線並設定通知信箱後，系統每日自動查價，出現低價時即時通知。", (document.getElementById("sum").textContent = "", ""), h("div", { style: "margin-top:14px" }, h("button", { class: "btn", style: "display:inline-block", onclick: claimDialog }, "之前建立過？用 EMAIL 找回"))));
   const priced = items.filter((x) => x.r.low != null).sort((a, b) => a.r.low - b.r.low), waiting = items.filter((x) => x.r.low == null), best = priced[0]?.r;
   const slot = h("div", {}), grid = h("div", { class: "g-row" });
-  const del = (m, label) => h("button", { class: "btn danger", onclick: async (e) => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "再次點擊以確認刪除"; setTimeout(() => { delete b.dataset.sure; b.textContent = label; }, 4000); return; } try { await api(`/api/modules/${m.id}`, { method: "DELETE", id: m.id }); store.remove(m.id); toast("航線已刪除。"); await refresh(); } catch (err) { toast(err.message, true); } } }, label);
+  // every card is its own route: split it out of a multi-route monitor before editing or deleting it
+  const own = async (m, key) => (m.keys.length > 1 ? (await api(`/api/modules/${m.id}/detach`, { method: "POST", body: { key } })).id : m.id);
+  const del = (m, label, key) => h("button", { class: "btn danger", onclick: async (e) => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "再次點擊以確認刪除"; setTimeout(() => { delete b.dataset.sure; b.textContent = label; }, 4000); return; } try { const id = await own(m, key); await api(`/api/modules/${id}`, { method: "DELETE", id }); toast("航線已刪除。"); await refresh(); } catch (err) { toast(err.message, true); } } }, label);
+  const edit = async (m, key) => { try { const id = await own(m, key); if (id !== m.id) await load(); openPanel({ id }); } catch (err) { toast(err.message, true); } };
   const open = ({ r, m }) => {
     const n = m.keys.length;
     const bar = h("div", { class: "card", style: "margin-top:16px" }, h("div", { class: "head" }, h("span", { class: "name" }, `${r.place}　${routeText(r.spec)}　${daysText(r.spec)}`), h("span", { class: "sp" }),
-      h("button", { class: "btn", onclick: () => openPanel({ id: m.id }) }, "編輯設定"), h("span", { style: "width:8px" }), del(m, n > 1 ? `刪除（連同同組 ${n} 條）` : "刪除")), h("div", {}));
+      h("button", { class: "btn", onclick: () => edit(m, r.key) }, "編輯設定"), h("span", { style: "width:8px" }), del(m, "刪除", r.key)), h("div", {}));
     slot.replaceChildren(bar); showDetail(bar.lastChild, r, m.id, { bare: true }); bar.scrollIntoView({ behavior: "smooth", block: "nearest" });
   };
   for (const x of priced) grid.append(routeTile(x.r, x.r === best, (r) => (r ? open(x) : slot.replaceChildren())));
   for (const x of waiting) { const t = routeTile(x.r, false, () => {});
     t.append(h("div", { class: "g-sub dark", style: "border-radius:0 0 14px 14px;margin-top:2px" }, x.m.status === "pending"
-      ? [h("div", { class: "g-k" }, "待信箱驗證"), h("div", { style: "display:flex;gap:6px;margin-top:6px" }, h("button", { class: "btn", style: "flex:1", onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await api(`/api/modules/${x.m.id}/resend`, { method: "POST", id: x.m.id }); toast("驗證信已重新寄出。"); } catch (er) { toast(er.message, true); } b.disabled = false; } }, "重寄驗證信"), del(x.m, "刪除"))]
-      : [h("div", { class: "g-k" }, "首次查價進行中"), h("div", { style: "display:flex;gap:6px;margin-top:6px" }, h("button", { class: "btn", style: "flex:1", onclick: () => openPanel({ id: x.m.id }) }, "編輯"), del(x.m, "刪除"))]));
+      ? [h("div", { class: "g-k" }, "待信箱驗證"), h("div", { style: "display:flex;gap:6px;margin-top:6px" }, h("button", { class: "btn", style: "flex:1", onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await api(`/api/modules/${x.m.id}/resend`, { method: "POST", id: x.m.id }); toast("驗證信已重新寄出。"); } catch (er) { toast(er.message, true); } b.disabled = false; } }, "重寄驗證信"), del(x.m, "刪除", x.r.key))]
+      : [h("div", { class: "g-k" }, "首次查價進行中"), h("div", { style: "display:flex;gap:6px;margin-top:6px" }, h("button", { class: "btn", style: "flex:1", onclick: () => edit(x.m, x.r.key) }, "編輯"), del(x.m, "刪除", x.r.key))]));
     t.querySelector(".g-tile").style.borderRadius = "14px 14px 0 0"; grid.append(t); }
   grid.append(h("button", { class: "g-add", onclick: () => openPanel({}) }, h("b", {}, "＋"), "新增航線"));
   sum.textContent = `${items.length} 條航線・下次查價 ${nextRun()}`;
