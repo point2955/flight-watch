@@ -8,9 +8,9 @@ D = lambda n: T + dt.timedelta(days=n)
 def test_grid_density_and_anchor():
     a = L.allowed_dates(T)
     g = L.grid_dates(T, a)
-    assert len(a) == 300
+    assert len(a) == 360
     assert sum((d - T).days <= 45 for d in g) == 45
-    assert 100 <= len(g) <= 115
+    assert 130 <= len(g) <= 140
     # anchored: a far date in today's grid is still in tomorrow's grid
     g2 = set(L.grid_dates(D(1), L.allowed_dates(D(1))))
     assert all(d in g2 for d in g if 46 < (d - T).days <= 180)

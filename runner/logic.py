@@ -8,8 +8,8 @@ import datetime as dt
 from statistics import median
 
 CFG = {
-    "near_days": 45, "mid_days": 180, "window": 300,
-    "mid_step": 3, "far_step": 6,
+    "near_days": 45, "mid_days": 180, "window": 360,
+    "mid_step": 3, "far_step": 4,
     "watch_cap": 25, "rotate_cap": 15,
     "percentile": 20, "min_grid_for_pct": 10,
     "z": 2.0, "z_min_samples": 7, "z_window": 60, "sd_floor": 0.02, "min_drop": 0.05,

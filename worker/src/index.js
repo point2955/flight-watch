@@ -40,7 +40,7 @@ function normalise(b) {
   const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || "");
   const config = {
     dests: destsRaw, airports: codes, origins, open_jaw: !!c.open_jaw && origins.length > 1, days,
-    window: int(c.window, 14, 300, 300), date_from: isDate(c.date_from) ? c.date_from : null, date_to: isDate(c.date_to) ? c.date_to : null,
+    window: int(c.window, 14, 360, 360), date_from: isDate(c.date_from) ? c.date_from : null, date_to: isDate(c.date_to) ? c.date_to : null,
     weekdays: weekdays.length === 7 ? [] : weekdays,
     time: ["morning", "afternoon"].includes(c.time) ? c.time : "any", stops: int(c.stops, 0, 2, 1),
     cabin: ["ECONOMY", "PREMIUM_ECONOMY", "BUSINESS", "FIRST"].includes(c.cabin) ? c.cabin : "ECONOMY",
