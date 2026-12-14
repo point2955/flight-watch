@@ -197,10 +197,10 @@ function verdict(r) {
 // Free checked baggage, economy, Asia routes. [cheapest fare, regular fare]. Checked 2026-12-14 against airline pages and fare guides; fares change.
 // [lowest fare, higher fares] for economy; "" = not included.
 const BAGS = {
-  CI: ["1 件 23 公斤", "2 件 23 公斤"], BR: ["1 件 23 公斤", "2 件 23 公斤"], JX: ["1 件 23 公斤", "2 件 23 公斤"], CX: ["1 件 23 公斤", "2 件 23 公斤"],
-  JL: ["2 件 23 公斤", "2 件 23 公斤"], NH: ["2 件 23 公斤", "2 件 23 公斤"], KE: ["1 件 23 公斤", "1 件 23 公斤"], OZ: ["1 件 23 公斤", "1 件 23 公斤"],
-  IT: ["", "需加購"], MM: ["", "需加購"], GK: ["", "需加購 20 公斤"], TR: ["", "需加購 20 公斤"], AK: ["", "需加購"], D7: ["", "需加購"],
-  "5J": ["", "需加購 20 公斤"], UO: ["", "需加購 20 公斤"],
+  CI: ["1 件 23 kg", "2 件 23 kg"], BR: ["1 件 23 kg", "2 件 23 kg"], JX: ["1 件 23 kg", "2 件 23 kg"], CX: ["1 件 23 kg", "2 件 23 kg"],
+  JL: ["2 件 23 kg", "2 件 23 kg"], NH: ["2 件 23 kg", "2 件 23 kg"], KE: ["1 件 23 kg", "1 件 23 kg"], OZ: ["1 件 23 kg", "1 件 23 kg"],
+  IT: ["", "需加購"], MM: ["", "需加購"], GK: ["", "需加購 20 kg"], TR: ["", "需加購 20 kg"], AK: ["", "需加購"], D7: ["", "需加購"],
+  "5J": ["", "需加購 20 kg"], UO: ["", "需加購 20 kg"],
 };
 const AL_CODE = { "China Airlines": "CI", "EVA Air": "BR", "STARLUX Airlines": "JX", "STARLUX": "JX", "Tigerair Taiwan": "IT", "Cathay Pacific": "CX", "Peach": "MM", "Peach Aviation": "MM", "Jetstar Japan": "GK", "ZIPAIR": "ZG", "ZIPAIR Tokyo": "ZG",
   "Japan Airlines": "JL", "ANA": "NH", "All Nippon Airways": "NH", "Korean Air": "KE", "Asiana": "OZ", "Asiana Airlines": "OZ", "Scoot": "TR", "AirAsia": "AK", "AirAsia X": "D7", "Cebu Pacific": "5J", "HK Express": "UO",
@@ -208,12 +208,12 @@ const AL_CODE = { "China Airlines": "CI", "EVA Air": "BR", "STARLUX Airlines": "
 const LCC = new Set(["IT", "MM", "GK", "ZG", "TR", "AK", "D7", "5J", "UO", "7C", "TW", "LJ", "BX", "VJ"]);
 const alCode = (a) => a?.l?.[0]?.c || AL_CODE[a?.n] || null;
 const bagText = (a) => { const c = alCode(a); if (!c) return null; const b = BAGS[c];
-  if (!b) return LCC.has(c) ? "最低票價通常不含託運" : "經濟艙通常含 1–2 件 23 公斤";
+  if (!b) return LCC.has(c) ? "最低票價通常不含託運" : "經濟艙通常含 1–2 件 23 kg";
   if (!b[0]) return `不含託運，${b[1].replace("需加購", "可加購")}`; return b[0] === b[1] ? `含 ${b[0]}` : `最低票價含 ${b[0]}，較高票價含 ${b[1]}`; };
 const AP_NAME = { TPE: "桃園國際機場", TSA: "松山機場", KHH: "高雄國際機場", RMQ: "台中國際機場" }, CITYNAME = {};
 const apName = (c) => AP_NAME[c] || (CITYNAME[c] ? CITYNAME[c].replace(/（.*）/, "") : c);
 /** Legroom as reported ("31 inches", "79 cm") → centimetres. */
-const legCm = (t) => { const n = parseFloat(t); return !n ? t : /cm/i.test(t) ? `${Math.round(n)} 公分` : `${Math.round(n * 2.54)} 公分`; };
+const legCm = (t) => { const n = parseFloat(t); return !n ? t : /cm/i.test(t) ? `${Math.round(n)} cm` : `${Math.round(n * 2.54)} cm`; };
 /** One outbound itinerary, leg by leg, with the cabin details Google reports. */
 function legsView(a) {
   const L = a?.l || [];
