@@ -160,12 +160,12 @@ function calendar(c, onPick) {
     const g = h("div", { class: "g" }), dim = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
     for (let k = 0; k < (m.getDay() + 6) % 7; k++) g.append(h("span", {}));
     for (let d = 1; d <= dim; d++) { const iso = `${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`, p = by[iso];
-      const cell = h("i", p != null ? { "data-p": p, class: top5.has(iso) ? "best" : "", style: `background:${col(p)}` } : { style: "background:var(--fill)" });
+      const cell = h("i", p != null ? { "data-p": p, class: top5.has(iso) ? "star" : "", style: `background:${col(p)}` } : { style: "background:var(--fill)" }, p != null && top5.has(iso) ? "★" : "");
       if (p != null) { cell.addEventListener("mouseenter", () => { tip.textContent = `${trip(iso)}　${money(p)}`; tip.style.left = cell.offsetLeft + 7 + "px"; tip.style.top = cell.offsetTop + "px"; tip.classList.add("on"); }); cell.addEventListener("mouseleave", () => tip.classList.remove("on")); cell.style.cursor = "pointer"; cell.addEventListener("click", () => { cal.querySelectorAll("i.pk").forEach((e) => e.classList.remove("pk")); cell.classList.add("pk"); onPick?.(rowOf[iso]); }); }
       g.append(cell); }
     cal.append(h("div", {}, h("div", { class: "m" }, `${m.getMonth() + 1} 月`), g));
   }
-  box.append(cal, h("div", { class: "legend" }, "低", ...["var(--pos)", "var(--pos-l)", "var(--bar)", "var(--neg-ll)", "var(--neg-l)"].map((x) => h("i", { style: `background:${x}` })), "高", h("span", { style: "margin-left:10px" }, "白點：最便宜的 5 天　淺灰：尚無報價")), tip);
+  box.append(cal, h("div", { class: "legend" }, "低", ...["var(--pos)", "var(--pos-l)", "var(--bar)", "var(--neg-ll)", "var(--neg-l)"].map((x) => h("i", { style: `background:${x}` })), "高", h("span", { style: "margin-left:10px" }, "★ 最便宜的 5 天　淺灰：尚無報價")), tip);
   return box;
 }
 /** The fare of one departure day: who flies it, when, and a link to book it. */
