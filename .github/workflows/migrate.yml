@@ -1,6 +1,6 @@
 name: migrate
 # One-off move to another Cloudflare account: copy the D1 database, set the workers.dev subdomain, deploy.
-# OLD = secrets.CLOUDFLARE_API_TOKEN (current account), NEW = secrets.CLOUDFLARE_API_TOKEN_NEW (target account).
+# OLD = secrets.CLOUDFLARE_API_TOKEN_OLD (previous account), NEW = secrets.CLOUDFLARE_API_TOKEN (target account).
 # The dump stays inside this job: it holds e-mail addresses, so it is never printed or uploaded.
 on:
   workflow_dispatch:
@@ -17,8 +17,8 @@ jobs:
     timeout-minutes: 15
     env:
       WRANGLER: npx --yes wrangler@4
-      OLD: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      NEW: ${{ secrets.CLOUDFLARE_API_TOKEN_NEW }}
+      OLD: ${{ secrets.CLOUDFLARE_API_TOKEN_OLD }}
+      NEW: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
       GMAIL_USER: ${{ secrets.GMAIL_USER }}
       GH_DISPATCH_TOKEN: ${{ secrets.GH_DISPATCH_TOKEN }}
@@ -54,7 +54,7 @@ jobs:
           fi
       - name: Create the database on the new account and load the copy
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_NEW }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           id=$($WRANGLER d1 list --json | jq -r '.[] | select(.name=="flight-watch") | .uuid')
           if [ -n "$id" ]; then echo "a flight-watch database already exists on the new account: stopping"; exit 1; fi
@@ -68,7 +68,7 @@ jobs:
           $WRANGLER d1 migrations apply flight-watch --remote
       - name: Deploy to the new account
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_NEW }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           echo "{\"v\":\"${GITHUB_SHA::7}\"}" > public/version.json
           $WRANGLER deploy
