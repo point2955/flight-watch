@@ -547,3 +547,11 @@ tbody tr.sel td{background:rgba(0,113,227,.06)}
 .alc em{font-style:normal;font-size:10.5px;color:#86868b;font-weight:500}
 .alc i{display:none}
 .alsum{margin-top:8px;font-size:12.5px;color:#5b6472;line-height:1.6}
+
+.buy .pd{font-size:13px;font-weight:600;margin-top:4px;color:#3a4250}
+.bks{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.bk{background:rgba(255,255,255,.7);border-radius:10px;padding:8px 12px}
+.bk span{display:block;font-size:11.5px;color:#5b6472}.bk b{display:block;font-size:15px;font-weight:700;margin-top:1px;font-variant-numeric:tabular-nums;color:#1d1d1f}
+.bk b.pos{color:#1a9c48}
+.buy.wait .bk b.pos{color:#1d1d1f}
+.top-r{grid-template-columns:26px minmax(150px,1.3fr) 1fr auto}

@@ -29,6 +29,13 @@ async function api(path, { method = "GET", body, id } = {}) {
   return j;
 }
 let toastT; function toast(text, err) { $toast.textContent = text; $toast.className = "toast on" + (err ? " err" : ""); clearTimeout(toastT); toastT = setTimeout(() => ($toast.className = "toast"), err ? 5000 : 2600); }
+let TRIP_DAYS = 0;
+/** Departure + return of a round trip (return = departure + trip length), shown as one range. */
+function trip(dep, days = TRIP_DAYS, short = false) {
+  if (!days) return `${mdw(dep)}出發（單程）`;
+  const back = new Date(Date.parse(dep + "T00:00:00Z") + days * 864e5).toISOString().slice(0, 10), md = (x) => mdw(x).replace(/^\d{4}\//, "");
+  return short ? `${md(dep)} → ${md(back)}` : `${mdw(dep)} → ${md(back)}`;
+}
 function countUp(el, to) { if (still || to == null) return (el.textContent = money(to)); const t0 = performance.now(), from = to * 0.85; const step = (t) => { const k = Math.min(1, (t - t0) / 700), e = 1 - Math.pow(1 - k, 3); el.textContent = money(from + (to - from) * e); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }
 const diffOf = (r) => (r.low != null && r.avg ? ((r.low - r.avg) / r.avg) * 100 : null);
 const diffEl = (r) => { const d = diffOf(r); return d == null ? h("span", { class: "muted" }, "-") : h("span", { class: d <= 0 ? "pos" : "neg" }, `${d <= 0 ? "▼" : "▲"} ${Math.abs(d).toFixed(1)}%`); };
@@ -81,7 +88,7 @@ function routeTile(r, best, onPick) {
   const col = h("div", { class: "g-col pick", tabindex: 0, role: "button", onkeydown: (e) => { if (e.key === "Enter") col.click(); }, onclick: () => { const was = col.classList.contains("sel"); col.parentNode.querySelectorAll(".g-col").forEach((x) => { x.classList.toggle("sel", x === col && !was); x.setAttribute("aria-expanded", x === col && !was); }); onPick(was ? null : r); } }, name,
     h("div", { class: "g-tile" + (best ? " best" : "") }, h("div", { class: "g-k" }, "目前最低"), (() => { const v = h("div", { class: "g-v" }); countUp(v, lo); return v; })(),
       h("div", { class: "g-bars" }, mon.map((x) => h("div", { class: "g-b" }, h("i", { class: x.p === lo ? "min" : "", style: `height:${H(x.p)}%`, title: `${x.m} 月最低　${money(x.p)}　${fd(x.dep)} 出發` }), h("em", {}, x.m))))),
-    h("div", { class: "g-sub" }, h("div", { class: "g-k" }, "最低價出發日"), h("div", { class: "g-s" }, mdw(r.low_dep))),
+    h("div", { class: "g-sub" }, h("div", { class: "g-k" }, r.spec.days ? `最低價行程・${r.spec.days} 天` : "最低價出發日"), h("div", { class: "g-s", style: "font-size:15px" }, trip(r.low_dep, r.spec.days, true))),
     h("div", { class: "g-sub dark" }, h("div", { class: "g-k" }, "比全年平均"), h("div", { class: "g-s" + (off < 0 ? " pos" : "") }, `${off < 0 ? "▼" : "▲"} ${Math.abs(off).toFixed(1)}%`, h("small", {}, `平均 ${money(r.avg)}`))));
   return col;
 }
@@ -118,7 +125,7 @@ function bigChart(daily, onPick) {
   const ps = c.map((x) => x.price), lo = Math.min(...ps), hi = Math.max(...ps, avg), H = (v) => 10 + ((v - lo) / (hi - lo || 1)) * 90;
   const tip = h("div", { class: "tip" }), bars = h("div", { class: "bars big2" });
   c.forEach((x, i) => { const b = h("i", { class: "grow " + (x.price === lo ? "min cheap" : x.price <= p20 ? "cheap" : ""), style: `height:${H(x.price)}%;--i:${i}` });
-    const show = () => { tip.textContent = `${mdw(x.dep)}出發　${money(x.price)}`; tip.style.left = b.offsetLeft + b.offsetWidth / 2 + "px"; tip.style.top = b.offsetTop + "px"; tip.classList.add("on"); };
+    const show = () => { tip.textContent = `${trip(x.dep)}　${money(x.price)}`; tip.style.left = b.offsetLeft + b.offsetWidth / 2 + "px"; tip.style.top = b.offsetTop + "px"; tip.classList.add("on"); };
     b.addEventListener("mouseenter", show); b.addEventListener("click", () => { show(); onPick?.(x); }); b.addEventListener("mouseleave", () => tip.classList.remove("on"));
     if (x.price === lo) b.append(h("b", { class: "lowtag" }, `最低 ${money(lo)}`)); bars.append(b); });
   bars.append(h("div", { class: "avg", style: `bottom:${H(avg)}%` }, h("em", {}, `全年平均 ${money(avg)}`)), tip);
@@ -136,7 +143,7 @@ function calendar(c, onPick) {
     for (let k = 0; k < (m.getDay() + 6) % 7; k++) g.append(h("span", {}));
     for (let d = 1; d <= dim; d++) { const iso = `${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`, p = by[iso];
       const cell = h("i", p != null ? { "data-p": p, class: p === lo ? "best" : "", style: `background:${col(p)}` } : { style: "background:#f3f4f6" });
-      if (p != null) { cell.addEventListener("mouseenter", () => { tip.textContent = `${mdw(iso)}${money(p)}`; tip.style.left = cell.offsetLeft + 7 + "px"; tip.style.top = cell.offsetTop + "px"; tip.classList.add("on"); }); cell.addEventListener("mouseleave", () => tip.classList.remove("on")); cell.style.cursor = "pointer"; cell.addEventListener("click", () => { cal.querySelectorAll("i.pk").forEach((e) => e.classList.remove("pk")); cell.classList.add("pk"); onPick?.(rowOf[iso]); }); }
+      if (p != null) { cell.addEventListener("mouseenter", () => { tip.textContent = `${trip(iso)}　${money(p)}`; tip.style.left = cell.offsetLeft + 7 + "px"; tip.style.top = cell.offsetTop + "px"; tip.classList.add("on"); }); cell.addEventListener("mouseleave", () => tip.classList.remove("on")); cell.style.cursor = "pointer"; cell.addEventListener("click", () => { cal.querySelectorAll("i.pk").forEach((e) => e.classList.remove("pk")); cell.classList.add("pk"); onPick?.(rowOf[iso]); }); }
       g.append(cell); }
     cal.append(h("div", {}, h("div", { class: "m" }, `${m.getMonth() + 1} 月`), g));
   }
@@ -159,22 +166,23 @@ function ticket(r, x, isLow) {
 /** Buy-or-wait verdict, with Google's usual-price scale underneath when available. */
 function verdict(r) {
   const lo = r.low, avg = r.avg, p20 = pctl(r.prices, 0.2), off = ((avg - lo) / avg) * 100;
-  const level = r.typ_lo && r.typ_hi ? (lo < r.typ_lo ? ["低於一般價位", "pos"] : lo > r.typ_hi ? ["高於一般價位", "neg"] : ["一般價位", ""]) : null, good = level ? level[1] === "pos" : off >= 15;
-  const box = h("div", { class: "buy" + (good ? "" : " wait") }, h("div", { class: "v" }, good ? "價格低於一般水準，建議入手" : level ? "價格處於一般水準，建議觀望" : "價格未達低點，建議觀望"), h("div", { class: "p" }, money(lo)),
-    h("div", { style: "font-size:13px;font-weight:600;margin-top:2px;text-transform:none" }, `${mdw(r.low_dep)}出發`),
-    h("div", { class: "s" }, `較全年平均 ${money(avg)} 低 ${off.toFixed(1)}%；低於 ${money(p20)} 即屬全年最低 20% 區間。`));
+  const level = r.typ_lo && r.typ_hi ? (lo < r.typ_lo ? ["低於行情", "pos"] : lo > r.typ_hi ? ["高於行情", "neg"] : ["行情價", ""]) : null, good = level ? level[1] === "pos" : off >= 15;
+  const kv = (k, v, cls = "") => h("div", { class: "bk" }, h("span", {}, k), h("b", { class: cls }, v));
+  const box = h("div", { class: "buy" + (good ? "" : " wait") }, h("div", { class: "v" }, good ? "低於市場行情　建議購入" : level ? "接近市場行情　建議觀望" : "尚未達低點　建議觀望"),
+    h("div", { class: "p" }, money(lo)), h("div", { class: "pd" }, r.spec.days ? `最低價行程　${trip(r.low_dep, r.spec.days)}（${r.spec.days} 天）` : `最低價出發日　${mdw(r.low_dep)}`),
+    h("div", { class: "bks" }, kv("較全年均價", `−${off.toFixed(1)}%`, "pos"), kv("全年均價", money(avg)), kv("建議買點", `${money(p20)} 以下`), kv("買點依據", "全年最低 20% 區間")));
   if (level) { const pos = lo < r.typ_lo ? Math.max(6, 29 - ((r.typ_lo - lo) / r.typ_lo) * 120) : lo > r.typ_hi ? Math.min(94, 71 + ((lo - r.typ_hi) / r.typ_hi) * 120) : 29 + ((lo - r.typ_lo) / (r.typ_hi - r.typ_lo)) * 42;
     box.append(h("div", { class: "scale-in" }, h("div", { class: "scale" }, h("span", { class: "lo" }), h("span", { class: "mid" }), h("span", { class: "hi" }), h("div", { class: "pin", style: `left:${pos}%` }, level[0])),
-      h("div", { class: "scale-l" }, h("span", {}, "偏低"), h("span", {}, `GOOGLE 一般價位 ${money(r.typ_lo)}–${money(r.typ_hi)}`), h("span", {}, "偏高")))); }
+      h("div", { class: "scale-l" }, h("span", {}, "偏低"), h("span", {}, `市場行情 ${money(r.typ_lo)}–${money(r.typ_hi)}`), h("span", {}, "偏高")))); }
   return box;
 }
 /** The cheapest departure days, each one tap away from its ticket. */
 function topDays(curve, onPick, n = 6) {
-  const box = h("div", { class: "vbox top" }, h("h4", {}, "最低價出發日 TOP " + n));
+  const box = h("div", { class: "vbox top" }, h("h4", {}, `最低價行程 TOP ${n}`, h("span", { class: "muted", style: "font-weight:500;font-size:12px;margin-left:8px;text-transform:none" }, TRIP_DAYS ? `來回票價・去回間隔 ${TRIP_DAYS} 天` : "單程票價")));
   const rows = [...curve].sort((a, b) => a.price - b.price || a.dep.localeCompare(b.dep)).slice(0, n);
   box.append(...rows.map((x, i) => { let a = null; try { a = x.info ? JSON.parse(x.info) : null; } catch {}
     const row = h("button", { type: "button", class: "top-r", onclick: () => { box.querySelectorAll(".top-r").forEach((e) => e.classList.toggle("on", e === row)); onPick(x); } },
-      h("span", { class: "rk" }, i + 1), h("span", { class: "dt" }, mdw(x.dep)), h("span", { class: "al" }, a?.n || "—"), h("b", {}, money(x.price)));
+      h("span", { class: "rk" }, i + 1), h("span", { class: "dt" }, trip(x.dep, TRIP_DAYS, true)), h("span", { class: "al" }, a?.n || "—"), h("b", {}, money(x.price)));
     if (!i) row.classList.add("on"); return row; }));
   return box;
 }
@@ -184,11 +192,12 @@ async function showDetail(slot, r, modId, opts = {}) {
     const d = await api(`/api/modules/${modId}/data?key=${encodeURIComponent(r.key)}`, { id: modId });
     slot.lastChild.remove();
     if (d.curve.length < 2) return slot.append(h("div", { class: "empty" }, h("b", {}, "尚無價格資料"), "下次查價後就會出現全年走勢。"));
+    TRIP_DAYS = r.spec?.days || 0;
     const ps = d.curve.map((x) => x.price), lo = Math.min(...ps), hi = Math.max(...ps), avg = ps.reduce((a, b) => a + b, 0) / ps.length, lowDay = d.curve.find((x) => x.price === lo);
     const stat = (k, v, sub, cls = "") => h("div", { class: "kpi" }, h("div", { class: "k" }, k), h("div", { class: "v " + cls }, v), h("div", { class: "s" }, sub));
-    const level = r.typ_lo && r.typ_hi ? (lo < r.typ_lo ? ["低於一般價位", "pos"] : lo > r.typ_hi ? ["高於一般價位", "neg"] : ["一般價位", ""]) : null;
+    const level = r.typ_lo && r.typ_hi ? (lo < r.typ_lo ? ["低於行情", "pos"] : lo > r.typ_hi ? ["高於行情", "neg"] : ["行情價", ""]) : null;
     const p20 = pctl(ps, 0.2), hiDay = d.curve.find((x) => x.price === hi);
-    const stats = h("div", { class: "d-stats" }, stat("最低", money(lo), `${mdw(lowDay.dep)}出發`, "pos"), stat("平均", money(avg), `未來 ${d.curve.length} 個出發日`), stat("最高", money(hi), `${mdw(hiDay.dep)}出發`), stat("建議買點", money(p20), "全年最低 20% 門檻", "pos"));
+    const stats = h("div", { class: "d-stats" }, stat("最低", money(lo), trip(lowDay.dep, TRIP_DAYS, true), "pos"), stat("平均", money(avg), `未來 ${d.curve.length} 個出發日`), stat("最高", money(hi), trip(hiDay.dep, TRIP_DAYS, true)), stat("建議買點", money(p20), "全年最低 20% 門檻", "pos"));
     const tslot = h("div", { class: "tslot" }), choose = (x) => tslot.replaceChildren(ticket(r, x, x.price === lo)); choose(lowDay);
     slot.append(...[h("div", { class: "d-head" }, verdict(r), stats, tslot),
       h("div", { class: "viz" }, h("div", { class: "d-left" }, bigChart(d.curve, choose), topDays(d.curve, choose)), calendar(d.curve, choose)),
