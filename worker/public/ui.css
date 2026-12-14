@@ -442,3 +442,4 @@ tbody tr.sel td{background:rgba(0,113,227,.06)}
 .jpmap .inset-t{font-size:12px;font-weight:700;fill:#86868b}
 .apt .albl{font-size:12.5px}
 .mapmodal .pf{display:flex;align-items:center;gap:8px;padding:12px 16px;border-top:1px solid #eceff3}
+.ctile small{min-height:14px}

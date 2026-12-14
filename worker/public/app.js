@@ -278,11 +278,11 @@ async function openPanel({ id } = {}) {
   let JP = null; const jpLoad = () => (JP ||= import("/map-jp.js"));
   async function drawCities() {
     const list = mt.places[country.value] || [];
-    const tile = ([city, code], note) => h("button", { type: "button", class: "ctile" + (sel.includes(city) ? " on" : ""), onclick: () => pickCity(city) }, h("b", {}, city, h("em", {}, code)), note ? h("small", {}, note) : null);
+    const tile = ([city, code], note) => h("button", { type: "button", class: "ctile" + (sel.includes(city) ? " on" : ""), title: note || "", onclick: () => pickCity(city) }, h("b", {}, city, h("em", {}, code)), note ? h("small", {}, note) : null);
     if (country.value !== "日本") return cityBox.replaceChildren(...(list.length ? [h("div", { class: "cgrid" }, list.map((x) => tile(x)))] : []));
     const { AIRPORTS, REGIONS } = await jpLoad();
     cityBox.replaceChildren(h("button", { type: "button", class: "mapbtn", onclick: () => openMap() }, h("span", { class: "mapico" }), h("span", {}, h("b", {}, "在地圖上選擇"), h("small", {}, "依地區查看各機場位置與目前票價")), h("i", { class: "chev", style: "transform:rotate(-90deg)" })),
-      ...REGIONS.map((r) => { const xs = list.filter(([, code]) => AIRPORTS[code]?.r === r); return xs.length ? h("div", { class: "creg" }, h("div", { class: "creg-h" }, r), h("div", { class: "cgrid" }, xs.map((x) => tile(x, ((n) => (n && !x[0].includes(n) && !n.includes(x[0]) ? n : ""))(AIRPORTS[x[1]].note.split("・")[1] || ""))))) : null; }).filter(Boolean));
+      ...REGIONS.map((r) => { const xs = list.filter(([, code]) => AIRPORTS[code]?.r === r); return xs.length ? h("div", { class: "creg" }, h("div", { class: "creg-h" }, r), h("div", { class: "cgrid" }, xs.map((x) => tile(x, AIRPORTS[x[1]].note)))) : null; }).filter(Boolean));
   }
   async function openMap() {
     const { W, H, LAND, OKI, INSET, AIRPORTS, REGIONS } = await jpLoad();
