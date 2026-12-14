@@ -1,0 +1,27 @@
+name: cleanup
+# One-off: remove the leftovers of the move (explicit account ids, nothing else is touched).
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      NEW: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      OLD: ${{ secrets.CLOUDFLARE_API_TOKEN_OLD }}
+      NEW_ACCT: b46c2455efe4ada55741c72d4fa10765
+      OLD_ACCT: e04d3a09186946be7439f6382a6669eb
+      API: https://api.cloudflare.com/client/v4
+    steps:
+      - name: Personal account - remove the renamed-away worker flight-watch (the live one is fly)
+        run: |
+          curl -sS -H "Authorization: Bearer $NEW" "$API/accounts/$NEW_ACCT/workers/scripts" | jq -r '[.result[].id] | join(", ")'
+          curl -sS -X DELETE -H "Authorization: Bearer $NEW" "$API/accounts/$NEW_ACCT/workers/scripts/flight-watch" | jq -c '{success, errors}'
+      - name: Company account - remove worker flight-watch and database flight-watch
+        run: |
+          curl -sS -X DELETE -H "Authorization: Bearer $OLD" "$API/accounts/$OLD_ACCT/workers/scripts/flight-watch" | jq -c '{success, errors}'
+          db=$(curl -sS -H "Authorization: Bearer $OLD" "$API/accounts/$OLD_ACCT/d1/database?name=flight-watch" | jq -r '.result[] | select(.name=="flight-watch") | .uuid')
+          echo "old db: $db"
+          test -n "$db"
+          curl -sS -X DELETE -H "Authorization: Bearer $OLD" "$API/accounts/$OLD_ACCT/d1/database/$db" | jq -c '{success, errors}'
