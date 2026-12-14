@@ -150,16 +150,27 @@ function ticket(r, x, isLow) {
     h("a", { class: "btn pri", href: url, target: "_blank", rel: "noopener", style: "margin-top:12px;width:100%;justify-content:center;text-decoration:none" }, "前往 GOOGLE FLIGHTS 訂票"));
 }
 /** Buy-or-wait box and Google's usual-price scale, from the route summary. */
-function verdict(r, extra) {
+/** Buy-or-wait verdict, with Google's usual-price scale underneath when available. */
+function verdict(r) {
   const lo = r.low, avg = r.avg, p20 = pctl(r.prices, 0.2), off = ((avg - lo) / avg) * 100;
   const level = r.typ_lo && r.typ_hi ? (lo < r.typ_lo ? ["低於一般價位", "pos"] : lo > r.typ_hi ? ["高於一般價位", "neg"] : ["一般價位", ""]) : null, good = level ? level[1] === "pos" : off >= 15;
-  const buy = h("div", { class: "buy" + (good ? "" : " wait") }, h("div", { class: "v" }, good ? "價格低於一般水準，建議入手" : level ? "價格處於一般水準，建議觀望" : "價格未達低點，建議觀望"), h("div", { class: "p" }, money(lo)),
+  const box = h("div", { class: "buy" + (good ? "" : " wait") }, h("div", { class: "v" }, good ? "價格低於一般水準，建議入手" : level ? "價格處於一般水準，建議觀望" : "價格未達低點，建議觀望"), h("div", { class: "p" }, money(lo)),
     h("div", { style: "font-size:13px;font-weight:600;margin-top:2px;text-transform:none" }, `${mdw(r.low_dep)}出發`),
-    h("div", { class: "s" }, `未來一年最低價出發日，較全年平均 ${money(avg)} 低 ${off.toFixed(1)}%。低於 ${money(p20)} 即屬全年最低 20% 區間。`));
-  if (!level) return h("div", { class: "d-top" }, buy, h("div", {}, extra));
-  const pos = lo < r.typ_lo ? Math.max(6, 29 - ((r.typ_lo - lo) / r.typ_lo) * 120) : lo > r.typ_hi ? Math.min(94, 71 + ((lo - r.typ_hi) / r.typ_hi) * 120) : 29 + ((lo - r.typ_lo) / (r.typ_hi - r.typ_lo)) * 42;
-  return h("div", { class: "d-top" }, buy, h("div", {}, h("div", { class: "scale" }, h("span", { class: "lo" }), h("span", { class: "mid" }), h("span", { class: "hi" }), h("div", { class: "pin", style: `left:${pos}%` }, `${money(lo)}　${level[0]}`)),
-    h("div", { class: "scale-l" }, h("span", {}, "偏低"), h("span", {}, `一般價位 ${money(r.typ_lo)}–${money(r.typ_hi)}`), h("span", {}, "偏高")), h("div", { class: "muted", style: "font-size:11.5px;margin:6px 0 14px;text-transform:none" }, "一般價位依 Google 近 60 日同行程票價統計"), extra));
+    h("div", { class: "s" }, `較全年平均 ${money(avg)} 低 ${off.toFixed(1)}%；低於 ${money(p20)} 即屬全年最低 20% 區間。`));
+  if (level) { const pos = lo < r.typ_lo ? Math.max(6, 29 - ((r.typ_lo - lo) / r.typ_lo) * 120) : lo > r.typ_hi ? Math.min(94, 71 + ((lo - r.typ_hi) / r.typ_hi) * 120) : 29 + ((lo - r.typ_lo) / (r.typ_hi - r.typ_lo)) * 42;
+    box.append(h("div", { class: "scale-in" }, h("div", { class: "scale" }, h("span", { class: "lo" }), h("span", { class: "mid" }), h("span", { class: "hi" }), h("div", { class: "pin", style: `left:${pos}%` }, level[0])),
+      h("div", { class: "scale-l" }, h("span", {}, "偏低"), h("span", {}, `GOOGLE 一般價位 ${money(r.typ_lo)}–${money(r.typ_hi)}`), h("span", {}, "偏高")))); }
+  return box;
+}
+/** The cheapest departure days, each one tap away from its ticket. */
+function topDays(curve, onPick, n = 6) {
+  const box = h("div", { class: "vbox top" }, h("h4", {}, "最低價出發日 TOP " + n));
+  const rows = [...curve].sort((a, b) => a.price - b.price || a.dep.localeCompare(b.dep)).slice(0, n);
+  box.append(...rows.map((x, i) => { let a = null; try { a = x.info ? JSON.parse(x.info) : null; } catch {}
+    const row = h("button", { type: "button", class: "top-r", onclick: () => { box.querySelectorAll(".top-r").forEach((e) => e.classList.toggle("on", e === row)); onPick(x); } },
+      h("span", { class: "rk" }, i + 1), h("span", { class: "dt" }, mdw(x.dep)), h("span", { class: "al" }, a?.n || "—"), h("b", {}, money(x.price)));
+    if (!i) row.classList.add("on"); return row; }));
+  return box;
 }
 async function showDetail(slot, r, modId, opts = {}) {
   slot.replaceChildren(opts.bare ? h("span", {}) : h("div", { class: "sec" }, `${r.place}　${routeText(r.spec)}　${daysText(r.spec)}`), h("div", { class: "muted", style: "padding:8px 0" }, "LOADING"));
@@ -172,9 +183,10 @@ async function showDetail(slot, r, modId, opts = {}) {
     const level = r.typ_lo && r.typ_hi ? (lo < r.typ_lo ? ["低於一般價位", "pos"] : lo > r.typ_hi ? ["高於一般價位", "neg"] : ["一般價位", ""]) : null;
     const p20 = pctl(ps, 0.2), hiDay = d.curve.find((x) => x.price === hi);
     const stats = h("div", { class: "d-stats" }, stat("最低", money(lo), `${mdw(lowDay.dep)}出發`, "pos"), stat("平均", money(avg), `未來 ${d.curve.length} 個出發日`), stat("最高", money(hi), `${mdw(hiDay.dep)}出發`), stat("建議買點", money(p20), "全年最低 20% 門檻", "pos"));
-    const tslot = h("div", {}), choose = (x) => tslot.replaceChildren(ticket(r, x, x.price === lo)); choose(lowDay);
-    slot.append(...[h("div", { class: "d-head" }, verdict(r, stats), tslot),
-      h("div", { class: "viz" }, h("div", { class: "d-left" }, bigChart(d.curve, choose)), calendar(d.curve, choose)), r.split ? h("div", { class: "note" }, "這條航線查不到來回票，價格為去程與回程兩張單程票相加。") : null].filter(Boolean));
+    const tslot = h("div", { class: "tslot" }), choose = (x) => tslot.replaceChildren(ticket(r, x, x.price === lo)); choose(lowDay);
+    slot.append(...[h("div", { class: "d-head" }, verdict(r), stats, tslot),
+      h("div", { class: "viz" }, h("div", { class: "d-left" }, bigChart(d.curve, choose), topDays(d.curve, choose)), calendar(d.curve, choose)),
+      r.split ? h("div", { class: "note" }, "此航線無來回票報價，價格為去程與回程兩張單程票合計。") : null].filter(Boolean));
   } catch (e) { slot.lastChild.textContent = e.message; }
 }
 function routeTable(rows, withMod, onPick) {
