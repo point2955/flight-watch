@@ -9,7 +9,7 @@ const md = (iso) => (iso ? `${iso.slice(5, 7)}/${iso.slice(8, 10)}` : "-");
 const fd = (iso) => (iso ? iso.slice(0, 10).replace(/-/g, "/") : "-");
 const mdw = (iso) => (iso ? `${fd(iso)}（${WD[D(iso).getDay()]}）` : "-");
 const routeText = (sp) => (sp.days ? (sp.r && sp.r !== sp.o ? `${sp.o} → ${sp.d} → ${sp.r}` : `${sp.o} ⇄ ${sp.d}`) : `${sp.o} → ${sp.d}`);
-const METRO = { TPE: "台北", TSA: "台北", NRT: "東京", HND: "東京", KIX: "大阪", UKB: "大阪", ICN: "首爾", GMP: "首爾", BKK: "曼谷", DMK: "曼谷", LHR: "倫敦", LGW: "倫敦", IST: "伊斯坦堡", SAW: "伊斯坦堡" };
+const METRO = { CTS: "北海道", HKD: "北海道", AKJ: "北海道", FUK: "福岡", KKJ: "福岡", OKA: "沖繩", ISG: "沖繩", SHI: "沖繩", TPE: "台北", TSA: "台北", NRT: "東京", HND: "東京", KIX: "大阪", UKB: "大阪", ICN: "首爾", GMP: "首爾", BKK: "曼谷", DMK: "曼谷", LHR: "倫敦", LGW: "倫敦", IST: "伊斯坦堡", SAW: "伊斯坦堡" };
 const metroOf = (c) => METRO[c] || c;
 /** Merge the routes of one monitor that differ only by airports of the same city into one card (cheapest per date). */
 function mergeRoutes(rs) {
@@ -19,7 +19,7 @@ function mergeRoutes(rs) {
   const deps = [...by.keys()].sort(), prices = deps.map((d) => by.get(d).p), best = rs.filter((r) => r.low != null).sort((a, b) => a.low - b.low)[0];
   const low = prices.length ? Math.min(...prices) : null;
   return { ...(best || rs[0]), key: "M:" + rs.map((r) => r.key).sort().join("+"), keys: rs.map((r) => r.key), group: rs, deps, prices, low, avg: prices.length ? prices.reduce((a, b) => a + b, 0) / prices.length : null,
-    low_dep: low != null ? deps[prices.indexOf(low)] : null, place: rs[0].place.replace(/\S+$/, "") + metroOf(sp0.d), spec: { ...sp0, o: ap("o").join("/"), d: ap("d").join("/"), r: sp0.r ? ap("r").join("/") : null }, parts };
+    low_dep: low != null ? deps[prices.indexOf(low)] : null, place: METRO[sp0.d] ? rs[0].place.replace(/\S+$/, "") + METRO[sp0.d] : rs[0].place, spec: { ...sp0, o: ap("o").join("/"), d: ap("d").join("/"), r: sp0.r ? ap("r").join("/") : null }, parts };
 }
 const daysText = (sp) => (sp.days ? `${sp.days} 天` : "單程");
 const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
@@ -515,7 +515,7 @@ if (r === "沖繩") return [INSET[0][0] - 10, INSET[0][1] - 10, INSET[1][0] - IN
   drawPicked();
   const stdO = ["TPE", "TSA", "KHH", "RMQ"], oName = { TPE: "桃園", TSA: "松山", KHH: "高雄", RMQ: "台中" }, curO = c.origins || ["TPE"];
   const origins = seg(stdO.map((o) => [o, h("span", { class: "o2" }, oName[o], h("small", {}, o))]), curO.filter((o) => stdO.includes(o)).length ? curO.filter((o) => stdO.includes(o)) : ["TPE"], true, () => count());
-  const merge = toggleSw("同城市機場合併比價", "成田＋羽田、桃園＋松山等合為一張卡，取最低價", c.merge !== false, () => {});
+  const merge = toggleSw("同區域機場合併比價", "東京成田＋羽田、北海道各機場等合為一張卡，取最低價", c.merge !== false, () => {});
   const jaw = toggleSw("去回程可不同機場", "例：桃園出發、松山返回，一併比價", !!c.open_jaw, () => count());
   // trip length: a grid of day counts. One click = that length; a second click = the range between the two.
   const d0 = (c.days || [7]).slice().sort((x, y) => x - y), DMAX = Math.max(30, d0.at(-1)), SPAN = mt.limits.days - 1;
