@@ -246,7 +246,7 @@ function home() {
   for (const x of waiting) { const t = routeTile(x.r, false, () => {});
     t.append(h("div", { class: "g-sub dark", style: "border-radius:0 0 14px 14px;margin-top:2px" }, x.m.status === "pending"
       ? [h("div", { class: "g-k" }, "待信箱驗證"), h("div", { style: "display:flex;gap:6px;margin-top:6px" }, h("button", { class: "btn", style: "flex:1", onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await api(`/api/modules/${x.m.id}/resend`, { method: "POST", id: x.m.id }); toast("驗證信已重新寄出。"); } catch (er) { toast(er.message, true); } b.disabled = false; } }, "重寄驗證信"), del(x.m, "刪除", x.r.key))]
-      : [h("div", { class: "g-k" }, "等待首次查價"), h("div", { style: "display:flex;gap:6px;margin-top:6px" }, scanNow(x.m), h("button", { class: "btn", onclick: () => edit(x.m, x.r.key) }, "編輯"), del(x.m, "刪除", x.r.key))]));
+      : [h("div", { class: "g-k" }, "首次查價進行中・約 10 分鐘"), h("div", { style: "display:flex;gap:6px;margin-top:6px" }, h("button", { class: "btn", style: "flex:1", onclick: () => edit(x.m, x.r.key) }, "編輯"), del(x.m, "刪除", x.r.key))]));
     t.querySelector(".g-tile").style.borderRadius = "14px 14px 0 0"; grid.append(t); }
   grid.append(h("button", { class: "g-add", onclick: () => openPanel({}) }, h("b", {}, "＋"), "新增航線"));
   sum.textContent = `${items.length} 條航線・下次查價 ${nextRun()}`;
@@ -456,7 +456,7 @@ async function openPanel({ id } = {}) {
   const act = async (fn, okText) => { try { await fn(); closePanel(); toast(okText); await refresh(); } catch (e) { fail(e); } };
   const save = h("button", { class: "btn pri", onclick: async () => { save.disabled = true; try {
     if (edit) { await api(`/api/modules/${id}`, { method: "PUT", id, body: read() }); closePanel(); toast("設定已儲存。"); }
-    else { const r = await api("/api/modules", { method: "POST", body: read() }); store.add(r.id, r.token); closePanel(); toast(r.mailed ? "航線已建立，請至信箱完成驗證以啟動監控。" : "航線已建立，但驗證信寄送失敗，請稍後重寄。", !r.mailed); }
+    else { const r = await api("/api/modules", { method: "POST", body: read() }); store.add(r.id, r.token); closePanel(); toast(r.active ? "航線已建立，開始查價。" : r.mailed ? "航線已建立，請至信箱完成驗證以啟動監控。" : "航線已建立，但驗證信寄送失敗，請稍後重寄。", !r.mailed); }
     await refresh(); } catch (e) { fail(e); } finally { save.disabled = false; } } }, edit ? "儲存設定" : "開始監控");
   let sure = false;
   $panel.replaceChildren(

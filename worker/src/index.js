@@ -220,9 +220,16 @@ async function api(request, env, url) {
     await db.prepare("INSERT INTO modules (id, name, emails, config, mail, is_public, status, token_hash, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'pending', ?7, ?8, ?8)")
       .bind(id, n.name, JSON.stringify(n.emails), JSON.stringify(n.config), JSON.stringify(n.mail), n.is_public, await sha256(token), now).run();
     await saveQueries(db, id, n.keys);
+    // addresses already verified on any route count as verified here too: the route starts at once
+    const known = (await db.prepare("SELECT DISTINCT email FROM confirms WHERE confirmed_at IS NOT NULL AND email IN (SELECT value FROM json_each(?1))").bind(JSON.stringify(n.emails.to)).all()).results.map((r) => r.email);
+    if (known.length) {
+      await db.batch([...(await Promise.all(known.map(async (e) => db.prepare("INSERT INTO confirms (token_hash, module_id, email, confirmed_at, sent_at) VALUES (?1, ?2, ?3, ?4, ?4)").bind(await sha256(randHex(24)), id, e, now)))),
+        db.prepare("UPDATE modules SET status = 'active' WHERE id = ?1").bind(id)]);
+      env.ctx?.waitUntil(kickScan(env));
+    }
     let mailed = true;
     try { await sendConfirms(env, origin, { id, ...n }, token); } catch (e) { mailed = false; console.log("confirm mail failed:", e.message); }
-    return json({ id, token, keys: n.keys.length, mailed });
+    return json({ id, token, keys: n.keys.length, mailed, active: known.length > 0 });
   }
 
   let m = p.match(/^\/api\/modules\/([0-9a-f]{16})(\/\w+)?$/);
