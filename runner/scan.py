@@ -6,14 +6,16 @@ Outcome per date: ok (priced) / none (page loaded, no matching flight) / fail (n
 from __future__ import annotations
 
 import datetime as dt
+from copy import deepcopy
 import json
 import logging
 import sys
 import time
 
-from fli.models import Airline, Airport, DateSearchFilters, FlightSegment, PassengerInfo
+from fli.models import Airline, Airport, DateSearchFilters, FlightSearchFilters, FlightSegment, PassengerInfo
 from fli.models.google_flights.base import MaxStops, SeatType, TimeRestrictions, TripType
 from fli.search._tfs import apply_client_side_filters, build_tfs, fetch_payload, page_url
+from fli.search import SearchFlights
 from fli.search.client import get_client
 from fli.search.dates import _flights_in
 
@@ -99,6 +101,18 @@ def insights(payload) -> dict | None:
         return None
 
 
+def return_legs(f, best):
+    """The cheapest return for the outbound we priced: one extra request, the same way Google shows the second leg."""
+    rf = FlightSearchFilters(trip_type=f.trip_type, passenger_info=f.passenger_info, stops=f.stops, seat_type=f.seat_type,
+                             flight_segments=deepcopy(f.flight_segments), airlines=f.airlines, airlines_exclude=f.airlines_exclude,
+                             max_duration=f.max_duration)
+    rf.flight_segments[0].selected_flight = best
+    got = SearchFlights().search(rf, top_n=1, currency="TWD") or []
+    got = [x[-1] if isinstance(x, tuple) else x for x in got]
+    got = [x for x in got if x and x.legs]
+    return min(got, key=lambda x: (x.price or 1e12)) if got else None
+
+
 def fetch_one(q: dict, dep: str, detail: bool = False) -> dict:
     if q.get("split") and q.get("days"):
         ret = (dt.date.fromisoformat(dep) + dt.timedelta(days=int(q["days"]))).isoformat()
@@ -142,6 +156,13 @@ def fetch_one(q: dict, dep: str, detail: bool = False) -> dict:
                     "ac": (lg.aircraft or "")[:30], "lr": (lg.legroom or "")[:20],
                     "tv": getattr(am, "in_seat_video", None), "pw": getattr(am, "power", None), "usb": getattr(am, "usb_power", None), "wf": getattr(am, "wifi", None)}
         out["a"]["l"] = [_leg(lg) for lg in legs[:3]]
+        if dep in (q.get("ret") or ()) and int(q.get("days") or 0) and not q.get("split"):
+            try:
+                rt = return_legs(f, best)
+                if rt:
+                    out["a"]["r"] = [_leg(lg) for lg in rt.legs[:3]]
+            except Exception:      # noqa: BLE001 — the return leg is extra detail, never a reason to fail the fare
+                pass
     except Exception:              # noqa: BLE001
         pass
     if detail:

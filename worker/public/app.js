@@ -217,17 +217,40 @@ const apName = (c) => AP_NAME[c] || (CITYNAME[c] ? CITYNAME[c].replace(/（.*）
 /** Legroom as reported ("31 inches", "79 cm") → centimetres. */
 const legCm = (t) => { const n = parseFloat(t); return !n ? t : /cm|公分/i.test(t) || n > 45 ? `${Math.round(n)} cm` : `${Math.round(n * 2.54)} cm`; };
 /** One outbound itinerary, leg by leg, with the cabin details Google reports. */
-function legsView(a) {
-  const L = a?.l || [];
-  if (!L.length) return h("div", {}, bagText(a) ? h("div", { class: "bagline" }, `託運行李：${bagText(a)}`) : null, h("div", { class: "lg-empty" }, "航班時刻與機上設備將於下次查價後提供。"));
+// economy seat layout by airline and aircraft; [pattern, layout], first match wins, then the aircraft family
+const SEAT_AL = {
+  JX: [[/A321/, "3-3"], [/A330/, "2-4-2"], [/A350/, "3-3-3"]],
+  BR: [[/A321/, "3-3"], [/A330/, "2-4-2"], [/787/, "3-3-3"], [/777/, "3-4-3"]],
+  CI: [[/737|A321/, "3-3"], [/A330/, "2-4-2"], [/A350|787/, "3-3-3"], [/777/, "3-4-3"]],
+  CX: [[/A32/, "3-3"], [/A330/, "2-4-2"], [/A350/, "3-3-3"], [/777/, "3-4-3"]],
+  JL: [[/737|A32/, "3-3"], [/767/, "2-3-2"], [/787/, "2-4-2"], [/A350-1000/, "3-3-3"], [/A350/, "3-3-3"], [/777/, "3-3-3"]],
+  NH: [[/737|A32/, "3-3"], [/767/, "2-3-2"], [/787-8/, "2-4-2"], [/787/, "3-3-3"], [/777/, "3-3-3"]],
+  KE: [[/737|A32/, "3-3"], [/A330/, "2-4-2"], [/787/, "3-3-3"], [/777/, "3-3-3"]],
+  OZ: [[/A32/, "3-3"], [/A330/, "2-4-2"], [/A350/, "3-3-3"], [/777/, "3-3-3"]],
+};
+const SEAT_FAM = [[/A220|E1[79]\d|E-?Jet|Embraer/, "2-2"], [/ATR|Dash|Q400/, "2-2"], [/A31\d|A32\d|737/, "3-3"], [/757/, "3-3"], [/767/, "2-3-2"], [/A330|A340/, "2-4-2"], [/A350|787/, "3-3-3"], [/777|A380/, "3-4-3"], [/747/, "3-4-3"]];
+const seatOf = (c, ac) => { if (!ac) return null; const hit = (SEAT_AL[c] || []).find(([re]) => re.test(ac)) || SEAT_FAM.find(([re]) => re.test(ac)); return hit ? hit[1] : null; };
+const mealOf = (c) => (!c ? null : LCC.has(c) ? "餐點需加購" : "含機上餐點");
+const hm = (t) => { const [x, y] = String(t || "").split(":").map(Number); return x * 60 + y; };
+const dur = (m) => `${Math.floor(m / 60)} 小時 ${m % 60} 分`;
+/** One direction of a trip, leg by leg: times, airports, aircraft, seat layout and the cabin details Google reports. */
+function legBlock(L, title, a, withBag) {
   const yes = (v, t, n) => (v == null ? null : h("li", { class: v ? "" : "no" }, v ? t : n));
-  return h("div", { class: "legs" }, ...L.map((g, i) => [
-    i ? h("div", { class: "lay" }, `${apName(g.o)}（${g.o}）轉機`) : null,
+  return h("div", { class: "legs" }, title ? h("div", { class: "lg-t" }, title) : null, ...L.map((g, i) => [
+    i ? h("div", { class: "lay" }, `${apName(g.o)}（${g.o}）轉機・等候 ${dur((hm(g.dt) - hm(L[i - 1].at) + 1440) % 1440)}`) : null,
     h("div", { class: "leg" },
-      h("div", { class: "tl" }, h("div", { class: "pt" }, h("b", {}, g.dt), `・${apName(g.o)}（${g.o}）`), h("div", { class: "du" }, `飛行時間 ${Math.floor(g.m / 60)} 小時 ${g.m % 60} 分`), h("div", { class: "pt" }, h("b", {}, g.at + (g.on ? " +1" : "")), `・${apName(g.d)}（${g.d}）`),
+      h("div", { class: "tl" }, h("div", { class: "pt" }, h("b", {}, g.dt), `・${apName(g.o)}（${g.o}）`), h("div", { class: "du" }, `飛行時間 ${dur(g.m)}`), h("div", { class: "pt" }, h("b", {}, g.at + (g.on ? " +1" : "")), `・${apName(g.d)}（${g.d}）`),
         h("div", { class: "meta" }, [g.c && g.f ? `${g.c} ${g.f}` : null, g.ac || null].filter(Boolean).join("・"))),
-      h("ul", { class: "am" }, !i && bagText(a) ? h("li", { class: "bag" }, `託運行李：${bagText(a)}`) : null, g.lr ? h("li", {}, `腿部空間 ${legCm(g.lr)}`) : null, yes(g.tv, "座椅螢幕", "無座椅螢幕"), g.usb ? h("li", {}, "USB 充電") : yes(g.pw, "座位電源", "無座位電源"), yes(g.wf, "機上 Wi-Fi", "無 Wi-Fi"))),
+      h("ul", { class: "am" }, withBag && !i && bagText(a) ? h("li", { class: "bag" }, `託運行李：${bagText(a)}`) : null,
+        seatOf(g.c, g.ac) ? h("li", {}, `座位排列 ${seatOf(g.c, g.ac)}`) : null, g.lr ? h("li", {}, `腿部空間 ${legCm(g.lr)}`) : null,
+        !i && mealOf(g.c) ? h("li", { class: LCC.has(g.c) ? "no" : "" }, mealOf(g.c)) : null,
+        yes(g.tv, "座椅螢幕", "無座椅螢幕"), g.usb ? h("li", {}, "USB 充電") : yes(g.pw, "座位電源", "無座位電源"), yes(g.wf, "機上 Wi-Fi", "無 Wi-Fi"))),
   ]).flat());
+}
+function legsView(a) {
+  const L = a?.l || [], R = a?.r || [];
+  if (!L.length) return h("div", {}, bagText(a) ? h("div", { class: "bagline" }, `託運行李：${bagText(a)}`) : null, h("div", { class: "lg-empty" }, "航班時刻與機上設備將於下次查價後提供。"));
+  return h("div", { class: "trip-legs" + (R.length ? " two" : "") }, legBlock(L, R.length ? "去程" : null, a, true), R.length ? legBlock(R, "回程", a, false) : null);
 }
 /** The cheapest trips: dates, carrier, timing, how it compares, and a booking link. */
 function topDays(curve, onPick, n = 10, r = null, onN = null) {
@@ -244,7 +267,7 @@ function topDays(curve, onPick, n = 10, r = null, onN = null) {
     const sp = x.spec || r?.spec || {}, off = ((x.price - avg) / avg) * 100, many = (x.grp?.length || 1) > 1;
     const fl = a ? [a.t ? `${a.t} 起飛` : null, a.s ? `轉機 ${a.s} 次` : "直飛", a.m ? `${Math.floor(a.m / 60)}h${String(a.m % 60).padStart(2, "0")}` : null].filter(Boolean).join("・") : "待下次查價更新";
     const row = h("div", { class: "top-r", role: "button", tabindex: 0, onclick: (e) => { if (e.target.closest("a")) return; const open = row.classList.contains("open"); box.querySelectorAll(".top-r").forEach((el) => { el.classList.toggle("on", el === row); el.classList.remove("open"); }); box.querySelectorAll(".top-x").forEach((el) => el.remove());
-      if (!open) { row.classList.add("open"); row.after(h("div", { class: "top-x" }, many ? h("div", { class: "grp" }, h("span", {}, "同價出發日"), x.grp.map((dp) => h("a", { class: "btn", href: gfUrl(sp, dp), target: "_blank", rel: "noopener" }, trip(dp, TRIP_DAYS, true)))) : null, legsView(a), h("div", { class: "xnote" }, "回程班機請於 Google Flights 選擇；票價為來回總價。"))); } onPick(x); } },
+      if (!open) { row.classList.add("open"); row.after(h("div", { class: "top-x" }, many ? h("div", { class: "grp" }, h("span", {}, "同價出發日"), x.grp.map((dp) => h("a", { class: "btn", href: gfUrl(sp, dp), target: "_blank", rel: "noopener" }, trip(dp, TRIP_DAYS, true)))) : null, legsView(a), (a?.r?.length ? h("div", { class: "xnote" }, "票價為來回總價；座位排列依機型推估，實際以訂票頁為準。") : h("div", { class: "xnote" }, "回程班機於下次查價後提供；票價為來回總價。")))); } onPick(x); } },
       h("span", { class: "rk" + (i == null ? " ex" : "") }, i == null ? "選" : i + 1),
       h("span", { class: "c1" }, h("b", {}, many ? `${sd(x.grp[0])} – ${sd(x.grp.at(-1))} 出發` : trip(x.dep, TRIP_DAYS, true)), h("small", {}, [many ? `${x.grp.length} 個出發日同價` : null, r?.group ? routeText(sp) : TRIP_DAYS ? `來回・${TRIP_DAYS} 天` : "單程"].filter(Boolean).join("・"))),
       h("span", { class: "c2" }, h("b", {}, a?.n || "—"), h("small", {}, fl)),

@@ -15,6 +15,7 @@ from runner.logic import allowed_dates, plan_dates
 PER_SHARD = 120
 PER_SHARD_NEW = 30   # a new route is spread over several runners so its first prices arrive in minutes
 MAX_SHARDS = 20
+RETURN_DETAIL = 10   # cheapest dates per route that also get their return flight (one extra request each)
 FULL_BUDGET = 8000   # requests; while every date of every route fits, the daily scan checks all 12 months
 
 
@@ -57,7 +58,9 @@ def main(argv):
         dates = [d.isoformat() for d in (every if all_dates else p["grid"] + p["watch"] + p["rotate"])]
         if not dates:
             continue
-        queries.append({**k["spec"], "key": k["key"], "dates": dates})
+        cheap = [d.isoformat() for d, _ in sorted(st["latest"].items(), key=lambda x: (x[1], x[0]))[:RETURN_DETAIL]]
+        ret = [d for d in cheap if d in set(dates)]
+        queries.append({**k["spec"], "key": k["key"], "dates": dates, "ret": ret})
         total += len(dates) * (2 if k["spec"].get("split") else 1)
     json.dump({"run": {"day": day, "slot": slot}, "queries": queries}, open(argv[2], "w"))
     shards = min(MAX_SHARDS, max(1, math.ceil(total / (PER_SHARD_NEW if only_new else PER_SHARD))))
