@@ -372,3 +372,4 @@
 - 名稱由「機票監控」改為「SKUMA FLIGHTS」（sky＋kuma〈日文：熊〉，後綴比照 Google Flights；一律全大寫）。
 - 套用範圍：頁首、分頁標題（SKUMA FLIGHTS｜低價機票；V 1.26.1 由「機票低價追蹤」縮短，避免分頁被截斷）、驗證信與系統信主旨、通知信預設寄件名稱；既有航線的寄件名稱以 migration 0006 一併更新（使用者自訂過的不動）。
 - 未變：網址（flight-watch.kenlu.workers.dev）、repo 名稱、標誌圖形（仍為紙飛機）。
+- V 1.26.2：分頁標題改為「SKUMA FLIGHTS｜熊便宜」（使用者選定）。
