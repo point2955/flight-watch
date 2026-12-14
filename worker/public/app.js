@@ -721,7 +721,7 @@ start();
 })();
 
 // theme preview: ?theme=… shows a switcher; the choice stays for this browser until one is made the default
-(() => { const T = [["", "原本", "#0071e3", "#000"], ["mist", "霧藍", "#4a6274", "#f3f1ed"], ["moss", "苔綠", "#55705a", "#f2f1ea"], ["latte", "奶茶", "#8a6a4f", "#f5f0e8"], ["ink", "墨黑", "#2b2b2b", "#f6f6f3"]];
+(() => { const T = [["", "原本", "#0071e3", "#000"], ["indigo", "靛藍", "#3b5bfd", "#151a3d"], ["teal", "青綠", "#00a3a3", "#06343a"], ["coral", "珊瑚", "#ff5a3c", "#2a1613"], ["violet", "紫羅蘭", "#7a4dff", "#22164d"], ["sun", "日光橘", "#ff9500", "#2b2010"]];
   const q = new URLSearchParams(location.search), get = () => { try { return localStorage.getItem("fw_theme") || ""; } catch { return ""; } };
   const set = (k) => { try { localStorage.setItem("fw_theme", k); } catch {} k ? document.documentElement.setAttribute("data-theme", k) : document.documentElement.removeAttribute("data-theme"); };
   if (q.has("theme")) set(q.get("theme") === "0" ? "" : q.get("theme")); else set(get());
