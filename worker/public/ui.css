@@ -562,3 +562,37 @@ tbody tr.sel td{background:rgba(0,113,227,.06)}
 .g-row.sorting .g-col:not(.dragging){transition:none}
 .g-row.sorting{cursor:grabbing}
 .g-row{position:relative}
+
+.rprev:empty{display:none}
+.rprev{margin:0 16px 0;padding:10px 12px;border:1px solid #d7e3f3;background:#f5f9ff;border-radius:10px;font-size:12.5px}
+.rprev-h{font-weight:700;color:#0b4fa0;margin-bottom:4px}
+.rprev-l{display:flex;flex-direction:column;gap:2px;color:#3a4250;max-height:120px;overflow:auto}
+
+.jpmap .ctx{fill:#e9eef4;stroke:#fff;stroke-width:.8;pointer-events:none}
+.jpmap .orig path{fill:#1d1d1f;stroke:#fff;stroke-width:1.5;transform:scale(calc(1 / var(--z,1)));transform-box:fill-box;transform-origin:center}
+.jpmap .orig text{font-size:calc(11px / var(--z,1));font-weight:700;fill:#1d1d1f;paint-order:stroke;stroke:#fff;stroke-width:calc(3.5px / var(--z,1))}
+.jpmap.focus .pref.fr{fill:color-mix(in srgb,var(--c) 22%,#fff)}
+.jpmap.focus .apt.fr{opacity:1}
+.jpmap.dimming .apt{opacity:.3}.jpmap.dimming .apt.dr{opacity:1}
+.jpmap.dimming .pref.dr{fill:color-mix(in srgb,var(--c) 34%,#fff)}
+.jpmap .pref.sel{fill:color-mix(in srgb,var(--c) 62%,#fff)!important}
+
+/* map demo options */
+.mdemo{display:flex;align-items:center;gap:4px;margin-left:10px;padding:3px;border-radius:9px;background:#f1f3f6}
+.mdemo span{font-size:10.5px;font-weight:800;color:#86868b;padding:0 6px;letter-spacing:.06em}
+.mdemo button{height:26px;padding:0 10px;border:0;border-radius:7px;background:none;font:inherit;font-size:12.5px;font-weight:600;color:#5b6472;cursor:pointer}
+.mdemo button.on{background:#fff;color:var(--primary,#0071e3);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.msearch{width:150px;height:30px;margin-left:12px;font-size:13px}
+.jpmap.searching .apt{opacity:.25}.jpmap.searching .apt.hit{opacity:1}.jpmap .apt.hit .halo{opacity:.35}
+.jpmap .pz text{font-size:calc(10.5px / var(--z,1));font-weight:800;fill:color-mix(in srgb,#1a9c48 calc((1 - var(--k)) * 100%),#c2410c);paint-order:stroke;stroke:#fff;stroke-width:calc(3px / var(--z,1));pointer-events:none}
+.jpmap .arc{fill:none;stroke:var(--primary,#0071e3);stroke-width:calc(1.6px / var(--z,1));stroke-dasharray:5 5;opacity:.7;animation:fwdash 1s linear infinite}
+@keyframes fwdash{to{stroke-dashoffset:-10}}
+.jpmap .plane{fill:var(--primary,#0071e3);transform:scale(calc(1.3 / var(--z,1)))}
+.mapmodal.dark .mwrap{background:radial-gradient(120% 90% at 70% 20%,#1d2a3a 0,#111a26 70%)}
+.mapmodal.dark .jpmap .pref{fill:color-mix(in srgb,var(--c) 30%,#1f2b3b);stroke:#0f1722}
+.mapmodal.dark .jpmap .pref.sel{fill:color-mix(in srgb,var(--c) 80%,#1f2b3b)!important}
+.mapmodal.dark .jpmap .ctx{fill:#243244;stroke:#0f1722}
+.mapmodal.dark .jpmap .apt .albl{fill:#e7edf5;stroke:#0f1722}.mapmodal.dark .jpmap .apt.on .albl{fill:#fff}
+.mapmodal.dark .jpmap .inset{fill:rgba(255,255,255,.04);stroke:#3b4b60}.mapmodal.dark .jpmap .inset-t{fill:#8a98ab}
+.mapmodal.dark .jpmap rect[fill^="url"]{opacity:.08}
+.mapmodal.dark .jpmap .pz text{stroke:#0f1722}
