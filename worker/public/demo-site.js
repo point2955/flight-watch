@@ -139,6 +139,32 @@ function H(R) {
       h("footer", {}, h("span", {}, "SKUMA FLIGHTS"), h("span", {}, "票價來源 Google Flights・實際價格以訂票頁為準"))));
 }
 
+/* I: F + D + a little of G — headline and numbers (F), live low-fare board (D), paper body, mono labels and wordmark (G); green, no yellow */
+function heroI(R, best) {
+  const clock = h("span", { class: "mono iclock" }); const tick = () => { clock.textContent = new Date(Date.now() + 8 * 3600e3).toISOString().slice(11, 19) + "  TAIPEI"; }; tick(); setInterval(tick, 1000);
+  const rows = R.slice(0, 6);
+  return h("div", { class: "hero heroI", style: `background-image:linear-gradient(90deg,rgba(11,15,14,.94) 30%,rgba(11,15,14,.6)),url(${HERO})` }, h("div", { class: "wrap" },
+    h("nav", {}, h("div", { class: "brand" }, h("i", { html: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l6.5 2.5L12 19.5l3-5.5 5.5 3z"/></svg>' }), "SKUMA FLIGHTS"), clock,
+      h("div", { class: "links" }, h("a", { href: "#routes" }, "我的航線"), h("a", { href: "#how" }, "運作方式")), h("button", { class: "cta" }, "＋ 新增航線")),
+    h("div", { class: "igrid" },
+      h("div", {}, h("div", { class: "mono ieyebrow rise" }, `www / skuma flights / ${String(R.length).padStart(3, "0")}`),
+        h("h1", { class: "rise", style: "animation-delay:.06s" }, "全年最低價，", h("br"), "每天替你", h("em", {}, "盯著"), "。"),
+        h("div", { class: "sub rise", style: "animation-delay:.12s" }, "未來一年的每個出發日，每天查價四次。跌破低點、出現疑似錯價，第一時間通知你。"),
+        h("div", { class: "dbtns rise", style: "animation-delay:.18s" }, h("a", { class: "p", href: "#" }, "＋ 新增航線"), h("a", { class: "s", href: "#routes" }, "查看全部航線"))),
+      h("div", { class: "board rise", style: "animation-delay:.1s" }, h("div", { class: "btop mono" }, h("span", {}, "LOW FARE BOARD"), h("span", { class: "live" }, "LIVE")),
+        h("div", { class: "bh mono" }, h("span", {}, "目的地"), h("span", {}, "出發"), h("span", {}, "票價"), h("span", {}, "狀態")),
+        rows.map((r, i) => h("div", { class: "br" }, h("span", {}, r.place.split(" ").pop()), flap(h("span", { class: "mono" }), md(r.dep).replace(/（.）/, ""), 300 + i * 120),
+          flap(h("span", { class: "mono pr" }), money(r.low), 400 + i * 120), h("span", { class: "st" + (off(r) >= 20 ? " hot" : "") }, off(r) >= 20 ? `低點 ▼${off(r)}%` : `▼${off(r)}%`))))),
+    h("div", { class: "fstats rise", style: "animation-delay:.24s" }, h("div", {}, h("b", {}, R.length), h("span", { class: "mono" }, "ROUTES・條航線")), best ? h("div", {}, h("b", {}, money(best.low)), h("span", { class: "mono" }, `BEST・${best.place.split(" ").pop()}`)) : null,
+      h("div", {}, h("b", {}, nextRun()), h("span", { class: "mono" }, "NEXT CHECK・下次查價")), h("div", {}, h("b", {}, "12"), h("span", { class: "mono" }, "MONTHS・查價範圍")))));
+}
+function I(R) {
+  const el = A(R, heroI, "tI");
+  el.querySelector("footer").before(h("div", { class: "wrap" }, h("div", { class: "iword" }, "SKUMA FLIGHTS")));
+  el.querySelectorAll(".A .card .rt").forEach((x) => x.classList.add("mono"));
+  return el;
+}
+
 /* ---------- B: floating card over a large visual ---------- */
 const HUES = [["#ff7a59", "#ffb36b"], ["#3a7bd5", "#6fb1fc"], ["#11998e", "#38ef7d"], ["#8e54e9", "#c38cff"], ["#e65c00", "#f9d423"], ["#0f2027", "#2c5364"]];
 function B(R) {
@@ -185,11 +211,11 @@ function C(R) {
       h("footer", { class: "mono" }, h("span", {}, "© 2026 SKUMA FLIGHTS"), h("span", {}, "Fares from Google Flights"))));
 }
 
-const V = { A: ["A 深藍搜尋列", (R) => A(R)], F: ["F 搜尋卡片版", (R) => A(R, heroF, "tD")], D: ["D 低價看板", (R) => A(R, heroD, "tD")], E: ["E 今日最划算", (R) => A(R, heroE, "tE")], B: ["B 浮動卡片", B], C: ["C 暗色精品", C], G: ["G 亮色精品", G], H: ["H 雜誌編排", H] };
+const V = { I: ["I 綜合版（F+D+G）", I], A: ["A 深藍搜尋列", (R) => A(R)], F: ["F 搜尋卡片版", (R) => A(R, heroF, "tD")], D: ["D 低價看板", (R) => A(R, heroD, "tD")], E: ["E 今日最划算", (R) => A(R, heroE, "tE")], B: ["B 浮動卡片", B], C: ["C 暗色精品", C], G: ["G 亮色精品", G], H: ["H 雜誌編排", H] };
 const R = await load();
-let cur = new URLSearchParams(location.search).get("v") || "A";
+let cur = new URLSearchParams(location.search).get("v") || "I";
 function draw() {
-  if (!V[cur]) cur = "A";
+  if (!V[cur]) cur = "I";
   document.getElementById("switch").replaceChildren(...Object.entries(V).map(([k, [n]]) => h("button", { class: k === cur ? "on" : "", onclick: () => { cur = k; history.replaceState(0, "", "?v=" + k); draw(); scrollTo(0, 0); } }, n)));
   document.getElementById("root").replaceChildren(V[cur][1](R));
 }
