@@ -573,8 +573,8 @@ async function promos() {
       L.map(row)));
 }
 // where the route detail opens on a wide screen; ?dt= shows a switcher to compare (bottom / inline / drawer / modal)
-const DT = [["bottom", "卡片最下方（目前）"], ["inline", "插在那一排正下方"], ["drawer", "右側抽屜"], ["modal", "置中視窗"]];
-let DT_MODE = (() => { const q = new URLSearchParams(location.search).get("dt"); return DT.some(([k]) => k === q) ? q : "bottom"; })();
+const DT = [["bottom", "卡片最下方"], ["inline", "插在那一排正下方（目前）"], ["drawer", "右側抽屜"], ["modal", "置中視窗"]];
+let DT_MODE = (() => { const q = new URLSearchParams(location.search).get("dt"); return DT.some(([k]) => k === q) ? q : "inline"; })();
 if (new URLSearchParams(location.search).has("dt")) addEventListener("load", () => {
   const bar = h("div", { class: "wmbar" }, h("b", {}, "詳細頁開啟方式"), DT.map(([k, n]) => h("button", { class: k === DT_MODE ? "on" : "", onclick: (e) => {
     DT_MODE = k; history.replaceState(0, "", "?dt=" + k); bar.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === e.currentTarget));
