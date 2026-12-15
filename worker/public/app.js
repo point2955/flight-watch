@@ -546,22 +546,26 @@ function sortable(grid) {
 }
 /** Airline promotions found by the daily search (promos.json); the ones touching a monitored destination come first. */
 async function promos() {
-  // only promotions that were priced on Google Flights and came in below the usual range for that trip
+  // a notice board of current airline promotions; each one was priced on Google Flights and carries the verdict
   const r = await fetch("/api/promos", { cache: "no-store" }); if (!r.ok) return null;
   const j = await r.json(), today = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
-  const L = (j.items || []).filter((p) => p.check && /^https:\/\//.test(p.url || "") && (!p.end || p.end >= today));
+  const L = (j.items || []).filter((p) => /^https:\/\//.test(p.url || "") && (!p.end || p.end >= today)).map((p) => ({ ...p, status: p.status || (p.check ? "cheap" : "unknown") }));
   if (!L.length) return null;
-  const left = (end) => { if (!end) return null; const n = Math.round((Date.parse(end) - Date.parse(today)) / 864e5); return n <= 0 ? "今天截止" : `剩 ${n} 天`; };
-  return h("section", { class: "deals", id: "deals" }, h("h2", {}, planeIcon(), "真的便宜的促銷"),
-    h("div", { class: "h2s" }, "每檔促銷都實際查過票價，只列出低於一般行情的"),
-    h("div", { class: "deal-row" }, L.slice(0, 6).map((p) => { const c = p.check;
-      return h("a", { class: "deal", href: p.url, target: "_blank", rel: "noopener" },
-        h("div", { class: "dl-top" }, h("b", {}, p.airline), c.watched ? h("i", { class: "dl-tag" }, "等待中的航線") : null, p.end ? h("span", { class: "dl-left mono" }, left(p.end)) : null),
-        h("div", { class: "dl-title" }, p.title),
-        h("div", { class: "dl-route mono" }, h("span", {}, c.o), h("i", { class: "dots" }), planeIcon("sm"), h("i", { class: "dots" }), h("span", {}, c.d), h("em", {}, c.days ? `來回・${c.days} 天` : "單程")),
-        h("div", { class: "dl-price" }, h("b", {}, money(c.p)), h("span", { class: "dl-off" }, "低於行情 ", dropEl(c.off))),
-        h("div", { class: "dl-sub" }, `${apName(c.d)}・${md(c.dep)} 出發・一般行情 ${money(c.lo)}${c.hi ? `–${money(c.hi).replace("NT$", "")}` : ""}`),
-        h("div", { class: "dl-go" }, "查看活動 ↗")); })));
+  const left = (end) => { if (!end) return "—"; const n = Math.round((Date.parse(end) - Date.parse(today)) / 864e5); return n <= 0 ? "今天" : `${n} 天`; };
+  const VERDICT = { cheap: "真的便宜", dear: "未低於行情", unknown: "無法實查" };
+  const row = (p) => { const c = p.check;
+    const detail = c ? h("div", { class: "nb-chk mono" }, h("span", {}, `${c.o} ✈ ${c.d}`), h("span", {}, apName(c.d)), h("span", {}, c.days ? `來回 ${c.days} 天` : "單程"), h("span", {}, `${md(c.dep)} 出發`),
+      h("b", {}, money(c.p)), h("span", { class: "nb-typ" }, `行情 ${money(c.lo)}${c.hi ? `–${money(c.hi).replace("NT$", "")}` : ""}`)) : null;
+    return h("a", { class: "nb-row " + p.status, href: p.url, target: "_blank", rel: "noopener" },
+      h("div", { class: "nb-al" }, p.airline), h("div", { class: "nb-main" }, h("div", { class: "nb-t" }, p.title), detail),
+      h("div", { class: "nb-end mono" }, h("small", {}, "截止"), left(p.end)),
+      h("div", { class: "nb-v" }, h("span", { class: "nb-badge" }, VERDICT[p.status], p.status === "cheap" && c ? [" ", dropEl(c.off)] : null))); };
+  const n = L.filter((p) => p.status === "cheap").length;
+  return h("section", { class: "deals", id: "deals" }, h("h2", {}, planeIcon(), "促銷布告欄"),
+    h("div", { class: "h2s" }, `本日 ${L.length} 檔航空促銷，每檔都實際查過票價；其中 ${n} 檔低於一般行情`),
+    h("div", { class: "nboard" }, h("div", { class: "nb-head mono" }, h("span", {}, "NOTICE・AIRLINE PROMOTIONS"), h("span", {}, `UPDATED ${String(j.day || today).slice(5).replace("-", "/")}`)),
+      h("div", { class: "nb-cols mono" }, h("span", {}, "航空"), h("span", {}, "促銷內容・實查行程"), h("span", {}, "截止"), h("span", {}, "實查結果")),
+      L.map(row)));
 }
 function home() {
   const mods = DATA.modules, sum = document.getElementById("sum");
