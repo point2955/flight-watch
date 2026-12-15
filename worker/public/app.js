@@ -161,7 +161,8 @@ function siteChrome() {
 const STEPS = [["寫下目的地", "想去的城市、想待的天數，信箱可以晚點再填。"], ["交給時間", "每天四次，替你走完未來一年的每一天。"], ["收到那封信", "當價格落到低點，或出現罕見的錯價，信會先抵達。"]];
 // ---------- wordmark: several animated treatments to compare (?wm shows a switcher) ----------
 // each treatment goes by its standard motion-design name (中文＋English), so it can be asked for precisely
-const WM = [["now", "目前・靜態", "Static"],
+const WM = [["pass", "登機證＋翻牌", "Boarding Pass・Split Flap"], ["cloud", "雲中字", "Text Mask Pattern"], ["scroll", "巨字滑過", "Huge Text Scroll"], ["swap", "目的地切換", "Headline Swap"],
+  ["now", "目前・靜態", "Static"],
   ["flap", "翻牌", "Split Flap"], ["slot", "拉霸", "Slot Text"], ["type", "打字機", "Typewriter"], ["led", "LED 看板", "LED Text"], ["split", "上下裂開", "Split Halves"],
   ["hit", "逐字敲擊", "Letter Sequence"], ["stamp", "印章", "Text Stamp"],
   ["marquee", "跑馬燈", "Marquee"], ["ribbon", "封鎖膠帶", "Tape Cross"],
@@ -194,13 +195,47 @@ function wordmark() {
   else if (k === "mark") el = h("div", { class: "word wm-mark" }, h("div", { class: "wmk" }, h("span", {}, "SKUMA"), " ", h("span", { class: "hl" }, "FLIGHTS")), wmLine());
   else if (k === "invert") el = h("div", { class: "word wm-invert" }, h("div", { class: "wiv" }, h("div", { class: "wiv-a" }, "SKUMA FLIGHTS"), h("div", { class: "wiv-b" }, "SKUMA FLIGHTS")), wmLine());
   else if (k === "echo") el = h("div", { class: "word wm-echo" }, h("div", { class: "wec" }, ...[4, 3, 2, 1].map((n) => h("span", { class: "ec", style: `--n:${n}` }, "SKUMA FLIGHTS")), h("span", { class: "ec0" }, "SKUMA FLIGHTS")), wmLine());
+  else if (k === "pass") el = boardingPass();
+  else if (k === "cloud") el = h("div", { class: "word wm-cloud" }, h("div", { class: "wcl", style: `background-image:url(${U(CLOUDS, 2000)})` }, "SKUMA FLIGHTS"), wmLine());
+  else if (k === "scroll") { const ph = (sp) => h("i", { class: "wsc-ph", style: `background-image:url(${photo(sp, 400)})` });
+    const sps = destSpecs(), row = (cls, parts) => h("div", { class: "wsc-row " + cls }, h("div", { class: "wsc-track" }, ...[0, 1].map(() => h("div", { class: "wsc-run" }, parts()))));
+    el = h("div", { class: "word wm-scroll" }, row("r1", () => ["SKUMA", ph(sps[0]), "FLIGHTS", ph(sps[1] || sps[0]), "SKUMA", ph(sps[2] || sps[0]), "FLIGHTS", ph(sps[3] || sps[0])]),
+      row("r2", () => ["熊便宜", planeIcon("wsc"), "下一趟旅行，從等待開始", planeIcon("wsc"), "熊便宜", planeIcon("wsc"), "SEE YOU IN THE SKY", planeIcon("wsc")]), wmLine()); }
+  else if (k === "swap") { const names = destNames(), w = h("span", { class: "wsw-w" }, ...names.map((n) => h("b", {}, n)), h("b", {}, names[0]));
+    el = h("div", { class: "word wm-swap" }, h("div", { class: "wsw" }, h("span", {}, "飛往"), h("span", { class: "wsw-box" }, w), h("span", {}, "的那天，"), h("br"), h("span", {}, "比你想的還近。")), h("div", { class: "wsw-brand mono" }, "SKUMA FLIGHTS", planeIcon("sm"), "熊便宜"));
+    w.style.setProperty("--n", names.length); }
   else el = h("div", { class: "word" }, h("span", { class: "w1" }, "SKUMA"), h("span", { class: "w2" }, "FLIGHTS"), wmLine());
+  if (k === "pass") passFlap(el);
   if (k === "shadow") longShadow(el.querySelector(".wsh"));
   // animations start when the wordmark scrolls into view, and play again each time it comes back
   if (!still && "IntersectionObserver" in window) new IntersectionObserver((es) => es.forEach((e) => {
     if (e.isIntersecting) { el.classList.remove("go"); void el.offsetWidth; el.classList.add("go"); if (k === "flap") flapWord(el); if (k === "type") typeWord(el); }
   }), { threshold: 0.4 }).observe(el); else { el.classList.add("go"); if (k === "type") el.querySelector(".wt-t").textContent = "SKUMA FLIGHTS"; }
   return el;
+}
+// destinations being watched, for the designed wordmarks (falls back to a few cities before data loads)
+const destNames = () => { const n = [...new Set(Object.values(DATA.routes || {}).map((r) => r.place.split(" ").pop()))]; return (n.length >= 3 ? n : ["東京", "福岡", "釜山", "北海道", "首爾"]).slice(0, 6); };
+const destSpecs = () => { const v = Object.values(DATA.routes || {}).map((r) => r.spec); return v.length ? v : [{ d: "NRT" }, { d: "FUK" }, { d: "PUS" }, { d: "CTS" }]; };
+// 登機證 Boarding Pass: the name printed on a ticket; the destination rolls through every watched city (翻牌 Split Flap)
+function boardingPass() {
+  const cell = (k, v, cls = "") => h("div", { class: "bp-c " + cls }, h("small", { class: "mono" }, k), h("b", { class: "mono" }, v));
+  const bars = h("div", { class: "bp-bar" }, ...Array.from({ length: 46 }, (_, i) => h("i", { style: `width:${[1, 2, 1, 3, 1, 2, 2, 1][i % 8]}px` })));
+  return h("div", { class: "word wm-pass" }, h("div", { class: "bp" },
+    h("div", { class: "bp-main" }, h("div", { class: "bp-top mono" }, h("span", {}, "BOARDING PASS・登機證"), h("span", {}, "SK 365")),
+      h("div", { class: "bp-name" }, h("span", {}, "SKUMA"), h("span", { class: "acc" }, "FLIGHTS")),
+      h("div", { class: "bp-route" }, h("div", {}, h("small", { class: "mono" }, "FROM"), h("b", {}, "TPE"), h("span", {}, "台北")), h("i", { class: "dots" }), planeIcon("bp"), h("i", { class: "dots" }),
+        h("div", { class: "to" }, h("small", { class: "mono" }, "TO"), h("b", { class: "bp-to mono" }), h("span", { class: "bp-toname" }))),
+      h("div", { class: "bp-row" }, cell("PASSENGER", "熊便宜"), cell("DATE", "365 DAYS"), cell("GATE", "LOW"), cell("SEAT", "WINDOW"))),
+    h("div", { class: "bp-stub" }, h("small", { class: "mono" }, "SINCE 2026"), h("div", { class: "bp-big" }, "熊"), bars, h("small", { class: "mono" }, "SEE YOU IN THE SKY"))));
+}
+function passFlap(el) {
+  const sp = Object.values(DATA.routes || {}).map((r) => [String(r.spec.d).split("/")[0], r.place.split(" ").pop()]), L = sp.length ? sp : [["NRT", "東京"], ["FUK", "福岡"], ["PUS", "釜山"]];
+  const to = el.querySelector(".bp-to"), nm = el.querySelector(".bp-toname"); let i = 0; const AZ = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  const show = () => { if (!el.isConnected) return; const [code, name] = L[i++ % L.length]; nm.textContent = name;
+    to.replaceChildren(...[...code].map(() => h("span", { class: "fl" }, " ")));
+    [...code].forEach((c, j) => { let n = 0; const steps = still ? 0 : 6 + j * 3; const t = setInterval(() => { to.children[j].textContent = n++ < steps ? AZ[(Math.random() * 26) | 0] : c; if (n > steps) clearInterval(t); }, 50); });
+    setTimeout(show, 3200); };
+  show();
 }
 // 長陰影 Long Shadow: a long stepped shadow whose angle turns slowly while on screen
 function longShadow(t) {
