@@ -8,7 +8,6 @@ import datetime as dt
 import json
 import re
 import sys
-import urllib.request
 
 from runner import api
 
@@ -51,8 +50,7 @@ def spread(lo, hi, n):
 
 def main(out):
     today = (dt.datetime.utcnow() + dt.timedelta(hours=8)).date()
-    with urllib.request.urlopen(api.BASE + "/promos.json", timeout=30) as r:
-        promos = json.load(r).get("items", [])
+    promos = json.load(open("worker/public/promos.json", encoding="utf-8")).get("items", [])   # the checked-out copy
     watched = {k["spec"]["d"] for k in api.call("GET", "/runner/keys").get("keys", [])}
     checks, queries = [], []
     for i, p in enumerate(promos):
