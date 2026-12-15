@@ -965,3 +965,51 @@ main h2{display:flex;align-items:center;gap:10px;font-family:var(--serif);font-s
 @keyframes wrise{from{transform:translateY(105%)}}
 @media (max-width:720px){.wm-fill .wfl,.wr-l.o .ch,.wq-run .w2{-webkit-text-stroke-width:1.2px}}
 .wq-run .pl-ic{flex:0 0 .42em;width:.42em!important;height:.42em!important;max-width:.42em}
+
+.wmbar button{display:inline-flex;flex-direction:column;align-items:center;line-height:1.2}.wmbar button small{font-size:9.5px;font-weight:500;opacity:.6;letter-spacing:.02em}
+/* 打字機 Typewriter */
+.wm-type .wt{display:flex;align-items:center;font-weight:500;letter-spacing:.02em;color:var(--text);font-size:min(120px,calc((100vw - 64px) / 8));min-height:1.1em}
+.wt-c{display:inline-block;width:.07em;height:.9em;margin-left:.06em;background:var(--acc);animation:fwblink .9s steps(1) infinite}
+/* 故障切片 Glitch Slice */
+.wg{position:relative;color:var(--text);white-space:nowrap}
+.wg:before,.wg:after{content:attr(data-t);position:absolute;inset:0;opacity:0}
+.wg:before{color:var(--acc)}.wg:after{color:#9fbbd3}
+.wm-glitch.go .wg{animation:wgmain 3.2s steps(1) infinite}
+.wm-glitch.go .wg:before{animation:wga 3.2s steps(1) infinite}.wm-glitch.go .wg:after{animation:wgb 3.2s steps(1) infinite}
+@keyframes wgmain{0%,86%,100%{transform:none}88%{transform:translateX(-.02em) skewX(-6deg)}91%{transform:translateX(.03em)}94%{transform:none}}
+@keyframes wga{0%,85%,100%{opacity:0}86%{opacity:1;clip-path:inset(12% 0 62% 0);transform:translateX(-.06em)}89%{opacity:1;clip-path:inset(55% 0 20% 0);transform:translateX(.08em)}92%{opacity:1;clip-path:inset(30% 0 48% 0);transform:translateX(-.04em)}95%{opacity:0}}
+@keyframes wgb{0%,86%,100%{opacity:0}87%{opacity:1;clip-path:inset(68% 0 8% 0);transform:translateX(.07em)}90%{opacity:1;clip-path:inset(20% 0 66% 0);transform:translateX(-.07em)}93%{opacity:1;clip-path:inset(44% 0 36% 0);transform:translateX(.05em)}96%{opacity:0}}
+/* LED 看板 LED Dot Matrix */
+.wm-led .wl{flex-basis:100%;overflow:hidden;border-radius:16px;background:#16212e radial-gradient(circle,rgba(255,255,255,.07) 1.4px,transparent 1.8px) 0 0/9px 9px;padding:.12em 0;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06),0 18px 40px rgba(29,42,58,.18)}
+.wl-track{display:flex;width:max-content;animation:wq 30s linear infinite;font-weight:500;letter-spacing:.04em;font-size:.78em;color:#dfeaf6;text-shadow:0 0 18px rgba(159,187,211,.55);
+  -webkit-mask:radial-gradient(circle,#000 2.6px,transparent 3.2px) 0 0/9px 9px;mask:radial-gradient(circle,#000 2.6px,transparent 3.2px) 0 0/9px 9px}
+.wl-run{white-space:nowrap;padding-right:.4em}
+/* 交叉緞帶 Ribbon Ticker */
+.wm-ribbon .wb-box{flex-basis:100%;position:relative;height:1.55em;overflow:hidden;margin:0 -32px}
+.wb{position:absolute;left:-5%;right:-5%;top:50%;overflow:hidden;font-size:.3em;font-weight:500;letter-spacing:.14em;padding:.55em 0}
+.wb.a{background:var(--text);color:#fff;transform:translateY(-50%) rotate(-4deg);z-index:2;box-shadow:0 10px 24px rgba(29,42,58,.2)}
+.wb.b{background:#dbe6f1;color:var(--text);transform:translateY(-50%) rotate(3.5deg)}
+.wb-track{display:flex;width:max-content;animation:wq 22s linear infinite}.wb.b .wb-track{animation-direction:reverse}
+.wb-track span{display:inline-flex;align-items:center;gap:.9em;padding-right:.9em;white-space:nowrap}
+.pl-ic.wbp{width:.9em;height:.9em;color:inherit;opacity:.7}
+/* 拉霸滾動 Slot Roll */
+.ws{display:flex;color:var(--text);line-height:1}
+.ws-c{display:inline-block;height:1em;overflow:hidden}.ws-gap{width:.28em}
+.ws-s{display:flex;flex-direction:column;transform:translateY(-6em)}.ws-s b{height:1em;font-weight:inherit;display:block}
+.wm-slot.go .ws-s{animation:wslot 1.3s cubic-bezier(.15,.7,.2,1.08) calc(var(--k) * 70ms) both}
+@keyframes wslot{from{transform:translateY(0)}to{transform:translateY(-6em)}}
+/* 印章 Stamp */
+.wsp{display:flex;flex-wrap:wrap;align-items:center;gap:0 .22em}
+.wsp>span{display:inline-block}
+.sp3{font-family:var(--serif);font-size:.38em;font-weight:900;color:var(--acc);border:.06em solid currentColor;border-radius:.12em;padding:.08em .22em;transform:rotate(-8deg);letter-spacing:.06em;margin-left:.2em}
+.wm-stamp.go .sp1{animation:wstamp .45s cubic-bezier(.3,1.6,.5,1) both}
+.wm-stamp.go .sp2{animation:wstamp .45s cubic-bezier(.3,1.6,.5,1) .35s both}
+.wm-stamp.go .sp3{animation:wstamp3 .5s cubic-bezier(.3,1.6,.5,1) .8s both}
+.wm-stamp.go .wsp{animation:wshake .3s ease .45s,wshake .3s ease .8s,wshake .35s ease 1.3s}
+@keyframes wstamp{from{opacity:0;transform:scale(2.4)}}
+@keyframes wstamp3{from{opacity:0;transform:scale(3) rotate(-24deg)}to{transform:rotate(-8deg)}}
+@keyframes wshake{30%{transform:translate(2px,-2px)}60%{transform:translate(-2px,1px)}}
+
+.ws-c{position:relative;overflow:visible;clip-path:inset(0 -.5em)}.ws-z{visibility:hidden}
+.ws-s{position:absolute;left:50%;top:0;margin-left:-.5em;width:1em;align-items:center}
+.ws-s b{text-align:center;width:1em}

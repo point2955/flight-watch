@@ -160,7 +160,9 @@ function siteChrome() {
 }
 const STEPS = [["寫下目的地", "想去的城市、想待的天數，信箱可以晚點再填。"], ["交給時間", "每天四次，替你走完未來一年的每一天。"], ["收到那封信", "當價格落到低點，或出現罕見的錯價，信會先抵達。"]];
 // ---------- wordmark: several animated treatments to compare (?wm shows a switcher) ----------
-const WM = [["now", "目前"], ["flap", "翻牌"], ["plane", "飛機拉字"], ["fill", "描邊填色"], ["marquee", "跑馬燈"], ["rise", "逐字浮起"]];
+// each treatment goes by its standard motion-design name (中文＋English), so it can be asked for precisely
+const WM = [["now", "目前・靜態", "Static"], ["flap", "翻牌", "Split Flap"], ["plane", "遮罩揭露", "Mask Reveal"], ["fill", "描邊填色", "Outline Fill"], ["marquee", "跑馬燈", "Marquee"],
+  ["rise", "逐字浮起", "Staggered Rise"], ["type", "打字機", "Typewriter"], ["glitch", "故障切片", "Glitch Slice"], ["led", "LED 看板", "LED Dot Matrix"], ["ribbon", "交叉緞帶", "Ribbon Ticker"], ["slot", "拉霸滾動", "Slot Roll"], ["stamp", "印章", "Stamp"]];
 let wmStyle = (() => { const q = new URLSearchParams(location.search).get("wm"); return WM.some(([k]) => k === q) ? q : "now"; })();
 const wmLine = () => h("div", { class: "w3 mono" }, h("span", {}, "熊便宜"), h("i", { class: "dots" }), planeIcon("sm"), h("i", { class: "dots" }), h("span", {}, "SINCE 2026"));
 const letters = (t, cls = "") => [...t].map((c, i) => h("span", { class: "ch " + cls, style: `--k:${i}` }, c === " " ? "\u00a0" : c));
@@ -172,12 +174,26 @@ function wordmark() {
   else if (k === "marquee") { const run = () => h("div", { class: "wq-run" }, h("span", { class: "w1" }, "SKUMA"), planeIcon("wq"), h("span", { class: "w2" }, "FLIGHTS"), planeIcon("wq"), h("span", { class: "wq-tc" }, "熊便宜"), planeIcon("wq"));
     el = h("div", { class: "word wm-marquee" }, h("div", { class: "wq" }, h("div", { class: "wq-track" }, run(), run())), wmLine()); }
   else if (k === "rise") el = h("div", { class: "word wm-rise" }, h("div", { class: "wr" }, h("span", { class: "wr-l" }, letters("SKUMA")), h("span", { class: "wr-l o" }, letters("FLIGHTS"))), wmLine());
+  else if (k === "type") el = h("div", { class: "word wm-type" }, h("div", { class: "wt mono" }, h("span", { class: "wt-t" }), h("i", { class: "wt-c" })), wmLine());
+  else if (k === "glitch") el = h("div", { class: "word wm-glitch" }, h("div", { class: "wg", "data-t": "SKUMA FLIGHTS" }, "SKUMA FLIGHTS"), wmLine());
+  else if (k === "led") { const run = () => h("span", { class: "wl-run" }, "SKUMA FLIGHTS ✈ 熊便宜 ✈ 低點出現的那天，信會先到 ✈ ");
+    el = h("div", { class: "word wm-led" }, h("div", { class: "wl" }, h("div", { class: "wl-track mono" }, run(), run())), wmLine()); }
+  else if (k === "ribbon") { const tape = (cls, t) => h("div", { class: "wb " + cls }, h("div", { class: "wb-track mono" }, ...Array.from({ length: 8 }, () => h("span", {}, t, planeIcon("wbp")))));
+    el = h("div", { class: "word wm-ribbon" }, h("div", { class: "wb-box" }, tape("a", "SKUMA FLIGHTS"), tape("b", "熊便宜・SINCE 2026")), wmLine()); }
+  else if (k === "slot") { const AZ = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    el = h("div", { class: "word wm-slot" }, h("div", { class: "ws" }, [..."SKUMA FLIGHTS"].map((c, i) => c === " " ? h("span", { class: "ws-gap" }) :
+      h("span", { class: "ws-c", style: `--k:${i}` }, h("span", { class: "ws-z" }, c), h("span", { class: "ws-s" }, ...Array.from({ length: 6 }, (_, j) => h("b", {}, AZ[(i * 7 + j * 5) % 26])), h("b", {}, c))))), wmLine()); }
+  else if (k === "stamp") el = h("div", { class: "word wm-stamp" }, h("div", { class: "wsp" }, h("span", { class: "w1 sp1" }, "SKUMA"), h("span", { class: "w2 sp2" }, "FLIGHTS"), h("span", { class: "sp3" }, "熊便宜")), wmLine());
   else el = h("div", { class: "word" }, h("span", { class: "w1" }, "SKUMA"), h("span", { class: "w2" }, "FLIGHTS"), wmLine());
   // animations start when the wordmark scrolls into view, and play again each time it comes back
   if (!still && "IntersectionObserver" in window) new IntersectionObserver((es) => es.forEach((e) => {
-    if (e.isIntersecting) { el.classList.remove("go"); void el.offsetWidth; el.classList.add("go"); if (k === "flap") flapWord(el); }
-  }), { threshold: 0.4 }).observe(el); else el.classList.add("go");
+    if (e.isIntersecting) { el.classList.remove("go"); void el.offsetWidth; el.classList.add("go"); if (k === "flap") flapWord(el); if (k === "type") typeWord(el); }
+  }), { threshold: 0.4 }).observe(el); else { el.classList.add("go"); if (k === "type") el.querySelector(".wt-t").textContent = "SKUMA FLIGHTS"; }
   return el;
+}
+function typeWord(el) {
+  const t = el.querySelector(".wt-t"), full = "SKUMA FLIGHTS"; clearInterval(el._ty); t.textContent = ""; let i = 0;
+  el._ty = setInterval(() => { t.textContent = full.slice(0, ++i); if (i >= full.length) clearInterval(el._ty); }, 110);
 }
 function flapWord(el) {
   const AZ = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -185,9 +201,9 @@ function flapWord(el) {
     const t = setInterval(() => { ch.textContent = n++ < steps ? AZ[(Math.random() * 26) | 0] : c; if (n > steps) clearInterval(t); }, 55); });
 }
 if (new URLSearchParams(location.search).has("wm")) addEventListener("load", () => {
-  const bar = h("div", { class: "wmbar" }, h("b", {}, "底部大字"), WM.map(([k, n]) => h("button", { class: k === wmStyle ? "on" : "", onclick: (e) => {
+  const bar = h("div", { class: "wmbar" }, h("b", {}, "底部大字"), WM.map(([k, n, en]) => h("button", { title: en, class: k === wmStyle ? "on" : "", onclick: (e) => {
     wmStyle = k; history.replaceState(0, "", "?wm=" + k); bar.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === e.currentTarget));
-    const old = document.querySelector(".word"); if (old) { const n = wordmark(); old.replaceWith(n); n.scrollIntoView({ block: "center", behavior: "smooth" }); } } }, n)));
+    const old = document.querySelector(".word"); if (old) { const n = wordmark(); old.replaceWith(n); n.scrollIntoView({ block: "center", behavior: "smooth" }); } } }, n, h("small", {}, en))));
   document.body.append(bar); setTimeout(() => document.querySelector(".word")?.scrollIntoView({ block: "center" }), 600);
 });
 // thin line icons for the three steps: pen, clock, envelope
