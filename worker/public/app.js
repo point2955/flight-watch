@@ -50,7 +50,7 @@ function trip(dep, days = TRIP_DAYS, short = false) {
 }
 function countUp(el, to) { if (still || to == null) return (el.textContent = money(to)); const t0 = performance.now(), from = to * 0.85; const step = (t) => { const k = Math.min(1, (t - t0) / 700), e = 1 - Math.pow(1 - k, 3); el.textContent = money(from + (to - from) * e); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }
 const diffOf = (r) => (r.low != null && r.avg ? ((r.low - r.avg) / r.avg) * 100 : null);
-const diffEl = (r) => { const d = diffOf(r); return d == null ? h("span", { class: "muted" }, "-") : h("span", { class: d <= 0 ? "pos" : "neg" }, `${d <= 0 ? "▼" : "▲"} ${Math.abs(d).toFixed(1)}%`); };
+const diffEl = (r) => { const d = diffOf(r); return d == null ? h("span", { class: "muted" }, "-") : h("span", { class: d <= 0 ? "pos" : "neg" }, dropEl(-d, 1)); };
 
 /** Single-select segmented control with a sliding highlight. */
 function slide(el, onChange) {
@@ -92,22 +92,81 @@ function weekly(curve) {
   return out;
 }
 /** One tinted tile per route: price, monthly-low bars, cheapest date, vs average. */
+// destination photos (Unsplash, free licence); clouds when the destination has none
+const U = (id, w = 1200) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=70`;
+const PHOTO = [[/HND|NRT|TYO/, "photo-1513407030348-c983a97b98d8"], [/PUS/, "photo-1638591751482-1a7d27fcea15"], [/AKJ/, "photo-1738394620508-55f7b4f79a09"], [/CTS|SPK/, "photo-1695059564034-a6f547b330cd"], [/HKD/, "photo-1686672712107-d2d4b269b124"],
+  [/FUK/, "photo-1605088298038-2876387a80c1"], [/ICN|GMP|SEL/, "photo-1546874177-9e664107314e"], [/KIX|ITM|UKB|OSA/, "photo-1589452271712-64b8a66c7b71"],
+  [/TAS|SKD|BHK/, "photo-1733586092622-1b3201e802a5"], [/CMB/, "photo-1566296314736-6eaac1ca0cb9"]];
+const CLOUDS = "photo-1504608524841-42fe6f032b4b";
+const photo = (sp, w) => U((PHOTO.find(([re]) => re.test(sp.d)) || [0, CLOUDS])[1], w);
+const PLANE = '<path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/>';
+const planeIcon = (cls = "") => { const i = h("i", { class: "pl-ic " + cls }); i.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor"><g transform="rotate(90 12 12)">${PLANE}</g></svg>`; return i; };
+const offPct = (r) => (r.low != null && r.avg ? Math.round(((r.avg - r.low) / r.avg) * 100) : null);
+// a thin arrow plus the percentage: down-right when cheaper than usual, up-right when dearer
+const ARR = (up) => `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${up ? "M4 12l8-8M6 4h6v6" : "M4 4l8 8M12 6v6H6"}"/></svg>`;
+const dropEl = (n, digits = 0) => { const i = h("i", { class: "dic" }); i.innerHTML = ARR(n < 0); return h("span", { class: "drop" }, i, `${Math.abs(n).toFixed(digits)}%`); };
+const ticketLine = (sp) => h("div", { class: "tkt mono" }, h("span", {}, String(sp.o).split("/")[0]), h("i", { class: "dots" }), planeIcon("sm"), h("i", { class: "dots" }), h("span", {}, String(sp.d).split("/")[0]), h("em", {}, daysText(sp)));
+
 function routeTile(r, best, onPick) {
-  const name = h("div", { class: "g-name" }, h("div", { class: "g-nm" }, h("b", {}, r.place, best ? h("i", { class: "bestb" }, "最划算") : null), h("span", {}, `${routeText(r.spec)}・${daysText(r.spec)}`)), r.low == null ? null : h("i", { class: "chev", "aria-hidden": "true" }));
-  if (r.low == null) return h("div", { class: "g-col" }, name, h("div", { class: "g-tile", style: "border-radius:14px" }, h("div", { class: "g-k" }, "目前最低"), h("div", { class: "g-v muted", style: "font-size:18px;font-weight:600;margin-top:6px" }, "查價中"), h("div", { class: "g-bars" }, Array.from({ length: 11 }, (_, k) => h("div", { class: "g-b" }, h("i", { class: "wait", style: `height:${24 + ((k * 37) % 40)}%` }))))));
+  const ph = h("div", { class: "ph" }, h("img", { src: photo(r.spec, 700), alt: "", loading: "lazy", draggable: "false" }));
+  const head = [ph, h("div", { class: "c-pl" }, h("b", {}, r.place), best ? h("i", { class: "bestb" }, "最划算") : null), ticketLine(r.spec)];
+  if (r.low == null) return h("div", { class: "g-col wait" }, ...head, h("div", { class: "c-in" }, h("div", { class: "c-pr muted" }, "查價中"),
+    h("div", { class: "g-bars" }, Array.from({ length: 12 }, (_, k) => h("div", { class: "g-b" }, h("i", { class: "wait", style: `height:${24 + ((k * 37) % 40)}%` }))))));
   const mon = []; r.prices.forEach((p, k) => { const d = D(r.deps[k]), key = d.getFullYear() * 12 + d.getMonth(), l = mon.at(-1); if (l && l.key === key) { if (p < l.p) { l.p = p; l.dep = r.deps[k]; } } else mon.push({ key, p, dep: r.deps[k], m: d.getMonth() + 1 }); });
   // always show the next 12 months; a month without fares is a faint stub, so gaps are visible rather than hidden
   { const now = new Date(Date.now() + 8 * 3600e3), have = new Map(mon.map((x) => [x.key, x])), all = [];
     for (let i = 0; i < 12; i++) { const y = now.getUTCFullYear(), m0 = now.getUTCMonth() + i, key = y * 12 + m0; all.push(have.get(key) || { key, p: null, m: (m0 % 12) + 1 }); }
     mon.splice(0, mon.length, ...all); }
-  const got = mon.filter((x) => x.p != null), lo = r.low, hi = Math.max(...got.map((x) => x.p)), H = (v) => 16 + ((v - lo) / (hi - lo || 1)) * 84, off = ((r.low - r.avg) / r.avg) * 100;
-  const col = h("div", { class: "g-col pick", tabindex: 0, role: "button", onkeydown: (e) => { if (e.key === "Enter") col.click(); }, onclick: () => { const was = col.classList.contains("sel"); col.parentNode.querySelectorAll(".g-col").forEach((x) => { x.classList.toggle("sel", x === col && !was); x.setAttribute("aria-expanded", x === col && !was); }); onPick(was ? null : r); } }, name,
-    h("div", { class: "g-tile" + (best ? " best" : "") }, h("div", { class: "g-k" }, "目前最低"), (() => { const v = h("div", { class: "g-v" }); countUp(v, lo); return v; })(),
-      h("div", { class: "g-bars" }, mon.map((x) => h("div", { class: "g-b" }, x.p == null ? h("i", { class: "none", title: `${x.m} 月目前沒有符合條件的報價` }) : h("i", { class: x.p === lo ? "min" : "", style: `height:${H(x.p)}%`, title: `${x.m} 月最低　${money(x.p)}　${trip(x.dep, r.spec.days, true)}` }), h("em", {}, x.m))))),
-    h("div", { class: "g-sub" }, h("div", { class: "g-k" }, r.spec.days ? `最低價行程・${r.spec.days} 天` : "最低價出發日"), h("div", { class: "g-s", style: "font-size:15px" }, trip(r.low_dep, r.spec.days, true))),
-    h("div", { class: "g-sub dark" }, h("div", { class: "g-k" }, "較全年平均"), h("div", { class: "g-s" + (off < 0 ? " pos" : "") }, `${off < 0 ? "▼" : "▲"} ${Math.abs(off).toFixed(1)}%`, h("small", {}, `平均 ${money(r.avg)}`))));
+  const got = mon.filter((x) => x.p != null), lo = r.low, hi = Math.max(...got.map((x) => x.p)), H = (v) => 16 + ((v - lo) / (hi - lo || 1)) * 84, n = offPct(r);
+  const col = h("div", { class: "g-col pick", tabindex: 0, role: "button", onkeydown: (e) => { if (e.key === "Enter") col.click(); }, onclick: () => { const was = col.classList.contains("sel"); col.parentNode.querySelectorAll(".g-col").forEach((x) => { x.classList.toggle("sel", x === col && !was); x.setAttribute("aria-expanded", x === col && !was); }); onPick(was ? null : r); } },
+    ...head, h("div", { class: "c-in" }, (() => { const v = h("div", { class: "c-pr" }); countUp(v, lo); return v; })(), h("div", { class: "c-dt" }, trip(r.low_dep, r.spec.days, true)),
+      h("div", { class: "g-bars" }, mon.map((x) => h("div", { class: "g-b" }, x.p == null ? h("i", { class: "none", title: `${x.m} 月目前沒有符合條件的報價` }) : h("i", { class: x.p === lo ? "min" : "", style: `height:${H(x.p)}%`, title: `${x.m} 月最低　${money(x.p)}　${trip(x.dep, r.spec.days, true)}` }), h("em", {}, x.m)))),
+      h("div", { class: "c-off" }, h("span", { class: "off" + (n < 0 ? " up" : "") }, "較全年平均 ", dropEl(n)), h("small", {}, `平均 ${money(r.avg)}`))));
   return col;
 }
+
+// ---------- hero ----------
+const FLAP = "0123456789";
+function flap(el, text, delay) {
+  const chars = [...text]; el.replaceChildren(...chars.map(() => h("span", { class: "fl" }, " ")));
+  if (still) { chars.forEach((c, i) => (el.children[i].textContent = c)); return el; }
+  chars.forEach((c, i) => { let n = 0; const steps = /\d/.test(c) ? 6 + ((i * 7) % 9) : 0; setTimeout(function step() { el.children[i].textContent = n++ < steps ? FLAP[(Math.random() * FLAP.length) | 0] : c; if (n <= steps) setTimeout(step, 45); }, delay + i * 25); });
+  return el;
+}
+function heroBody(items) {
+  const priced = items.filter((x) => x.r.low != null).map((x) => x.r), best = [...priced].sort((a, b) => a.low - b.low)[0], deep = [...priced].sort((a, b) => offPct(b) - offPct(a))[0];
+  const short = (r) => r.place.split(" ").pop();
+  document.getElementById("heroBody").replaceChildren(
+    h("div", { class: "hgrid" },
+      h("div", {}, h("div", { class: "mono eyebrow rise" }, `boarding soon / ${String(items.length).padStart(3, "0")} routes`),
+        h("h1", { class: "rise" }, "下一趟旅行，", h("br"), "從", h("em", {}, "等待"), "開始"),
+        h("div", { class: "sub rise" }, "寫下目的地，其餘的交給我們。", h("br"), "低點出現的那天，信會先到。"),
+        h("div", { class: "hbtns rise" }, h("button", { class: "p", onclick: () => openPanel() }, "寫下下一個目的地"), h("a", { class: "s", href: "#routes" }, "看看正在等的航線"))),
+      priced.length ? h("div", { class: "board rise" }, h("div", { class: "btop mono" }, h("span", {}, "DEPARTURES・低價看板"), h("span", { class: "live" }, "LIVE")),
+        h("div", { class: "bh mono" }, h("span", {}, "目的地"), h("span", {}, "出發"), h("span", {}, "票價"), h("span", {}, "狀態")),
+        [...priced].sort((a, b) => offPct(b) - offPct(a)).slice(0, 6).map((r, i) => h("div", { class: "br" }, h("span", {}, short(r)), flap(h("span", { class: "mono" }), md(r.low_dep), 300 + i * 120),
+          flap(h("span", { class: "mono" }), money(r.low), 400 + i * 120), h("span", { class: "st" + (offPct(r) >= 20 ? " hot" : "") }, offPct(r) >= 20 ? [h("span", { class: "lw" }, "低點 "), dropEl(offPct(r))] : dropEl(offPct(r)))))) : h("div", {})),
+    h("div", { class: "stats rise" }, h("div", {}, h("b", {}, items.length), h("span", { class: "mono" }, "條航線，正在等待")),
+      best ? h("div", {}, h("b", {}, money(best.low)), h("span", { class: "mono" }, `此刻最溫柔的價格・${short(best)}`)) : null,
+      deep ? h("div", {}, h("b", {}, dropEl(offPct(deep))), h("span", { class: "mono" }, `比平時更低，最多・${short(deep)}`)) : null,
+      h("div", {}, h("b", {}, "365"), h("span", { class: "mono" }, "天，每一天都看"))));
+}
+function siteChrome() {
+  const fp = document.getElementById("fpath");
+  if (fp && !fp.firstChild) fp.innerHTML = `<svg viewBox="0 0 1200 260" preserveAspectRatio="none"><path id="fpl" d="M-40 230 C 280 40, 760 20, 1240 120" fill="none" stroke="currentColor" stroke-opacity=".3" stroke-width="1.6" stroke-dasharray="3 10" stroke-linecap="round"/>
+    <g><svg x="-14" y="-14" width="28" height="28" viewBox="0 0 24 24" fill="currentColor" overflow="visible"><g transform="rotate(90 12 12)">${PLANE}</g></svg>${still ? "" : '<animateMotion dur="14s" repeatCount="indefinite" rotate="auto"><mpath href="#fpl"/></animateMotion>'}</g></svg>`;
+  const ck = document.getElementById("clock"); if (ck && !ck.dataset.on) { ck.dataset.on = 1; const t = () => (ck.textContent = new Date(Date.now() + 8 * 3600e3).toISOString().slice(11, 19) + "  TAIPEI"); t(); setInterval(t, 1000); }
+  document.getElementById("hero").style.setProperty("--photo", `url(${U(CLOUDS, 2000)})`);
+}
+const STEPS = [["寫下目的地", "想去的城市、想待的天數，信箱可以晚點再填。"], ["交給時間", "每天四次，替你走完未來一年的每一天。"], ["收到那封信", "當價格落到低點，或出現罕見的錯價，信會先抵達。"]];
+const siteFoot = () => [
+  h("section", { class: "why", id: "about" }, h("div", { class: "why-img", style: `background-image:url(${U("photo-1543797414-a0c3ad076f7c", 1600)})` }),
+    h("div", {}, h("div", { class: "kick mono" }, "ABOUT"), h("h2", {}, "不必每天盯著票價"),
+      h("p", {}, "票價像天氣，每個小時都在變。促銷總在上午十點、中午十二點悄悄開賣，錯價則往往只停留幾個小時。我們把未來一年的每一天都看過一遍，記下它們的高低起伏，等到對的那一天，再輕輕提醒你。"),
+      h("ul", {}, ["未來十二個月，每一個出發日", "去程與回程、機型與座位，一次看清楚", "疑似錯價，當場複查後立刻寄出"].map((t) => h("li", {}, t))))),
+  h("section", { class: "how" }, h("h2", {}, planeIcon(), "三件事，交給我們"), h("div", { class: "steps" }, STEPS.map(([t, p], i) => h("div", {}, h("b", {}, i + 1), h("h3", {}, t), h("p", {}, p))))),
+  h("div", { class: "word" }, "SKUMA FLIGHTS", planeIcon("big")),
+  h("footer", { class: "foot mono" }, h("span", {}, "© 2026 SKUMA FLIGHTS"), h("span", {}, "fares from google flights・see you in the sky"))];
 /** Card chart, stock style: price line by departure date with high, low and average marked. */
 function miniChart(prices, deps) {
   const holder = h("div", { class: "mini" });
@@ -190,7 +249,7 @@ function verdict(r) {
   const kv = (k, v, cls = "", sub) => h("div", { class: "bk" }, h("span", {}, k), h("b", { class: cls }, v), sub ? h("small", {}, sub) : null);
   const box = h("div", { class: "buy" + (good ? "" : " wait") }, h("div", { class: "bl" }, h("div", { class: "v" }, good ? "低於行情・建議購入" : level ? "接近行情・建議觀望" : "未達低點・建議觀望"),
     (() => { const v = h("div", { class: "p" }); countUp(v, lo); return v; })(), h("div", { class: "pd" }, r.spec.days ? `最低價行程　${trip(r.low_dep, r.spec.days)}（${r.spec.days} 天）` : `最低價出發日　${mdw(r.low_dep)}`)),
-    h("div", { class: "bks" }, kv("較全年平均", `${off >= 0 ? "▼" : "▲"} ${Math.abs(off).toFixed(1)}%`, off >= 0 ? "pos" : ""), kv("全年平均", money(avg)), kv("全年最高", money(Math.max(...r.prices.filter((x) => x != null)))), kv("低價門檻", money(p20), "", "最低 20% 出發日")));
+    h("div", { class: "bks" }, kv("較全年平均", dropEl(off, 1), off >= 0 ? "pos" : ""), kv("全年平均", money(avg)), kv("全年最高", money(Math.max(...r.prices.filter((x) => x != null)))), kv("低價門檻", money(p20), "", "最低 20% 出發日")));
   // a scale bar (low / market / high) used to sit here; it repeated the comparison with the yearly average above
   return box;
 }
@@ -272,7 +331,7 @@ function topDays(curve, onPick, n = 10, r = null, onN = null) {
       h("span", { class: "rk" + (i == null ? " ex" : "") }, i == null ? "選" : i + 1),
       h("span", { class: "c1" }, h("b", {}, many ? `${sd(x.grp[0])} – ${sd(x.grp.at(-1))} 出發` : trip(x.dep, TRIP_DAYS, true)), h("small", {}, [many ? `${x.grp.length} 個出發日同價` : null, r?.group ? routeText(sp) : TRIP_DAYS ? `來回・${TRIP_DAYS} 天` : "單程"].filter(Boolean).join("・"))),
       h("span", { class: "c2" + (a?.n ? "" : " none") }, a?.n ? h("b", {}, a.n) : null, h("small", {}, a?.n ? fl : "航班資訊待更新")),
-      h("span", { class: "c3" }, h("b", {}, x.x ? h("i", { class: "errb", title: "票價低於全年中位數一半，已複查仍可查得；航空公司可能事後取消" }, "疑似錯價") : null, money(x.price)), h("small", { class: off < 0 ? "pos" : "" }, `${off < 0 ? "▼" : "▲"} ${Math.abs(off).toFixed(0)}% 均價`)),
+      h("span", { class: "c3" }, h("b", {}, x.x ? h("i", { class: "errb", title: "票價低於全年中位數一半，已複查仍可查得；航空公司可能事後取消" }, "疑似錯價") : null, money(x.price)), h("small", { class: off < 0 ? "pos" : "" }, "較均價 ", dropEl(-off))),
       h("span", { class: "c4" }, h("i", { class: "chev" })));
     return row; };
   const list = rows.map(mk); list[0]?.classList.add("on"); box.append(...list);
@@ -397,6 +456,7 @@ function home() {
     const g = new Map(); for (const r of rs) { const [, ...rest] = r.key.split("|"), sp = r.spec, sig = `${metroOf(sp.o)}-${metroOf(sp.d)}-${sp.r ? metroOf(sp.r) : ""}|${rest.join("|")}`; (g.get(sig) || g.set(sig, []).get(sig)).push(r); }
     return [...g.values()].map((list) => ({ r: list.length > 1 ? mergeRoutes(list) : list[0], m }));
   });
+  siteChrome(); heroBody(items);
   if (!DATA.modules.length) return $app.replaceChildren(h("div", { class: "empty rise", style: "margin-top:24px" }, h("b", {}, "尚未建立航線"), "新增航線並設定通知信箱後，系統每日自動查價，出現低價時即時通知。", (document.getElementById("sum").textContent = "", ""), h("div", { style: "margin-top:14px" }, h("button", { class: "btn", style: "display:inline-block", onclick: claimDialog }, "之前建立過？用 EMAIL 找回"))));
   const rank = {}; (DATA.order || []).forEach((k, i) => { if (!(k in rank)) rank[k] = i; }); const pos = (x) => rank[`${x.m.id}|${x.r.key}`] ?? 1e6;
   const priced = items.filter((x) => x.r.low != null).sort((a, b) => pos(a) - pos(b) || a.r.low - b.r.low), waiting = items.filter((x) => x.r.low == null).sort((a, b) => pos(a) - pos(b));
@@ -425,14 +485,15 @@ function home() {
   };
   for (const x of priced) { const t = routeTile(x.r, x.r === best, (r) => (r ? open(x) : (slot.replaceChildren(), document.body.classList.remove("sheet-open")))); t.dataset.key = `${x.m.id}|${x.r.key}`; grid.append(t); }
   for (const x of waiting) { const t = routeTile(x.r, false, () => {});
-    t.append(h("div", { class: "g-sub dark", style: "border-radius:0 0 14px 14px;margin-top:2px" }, x.m.status === "pending"
+    t.append(h("div", { class: "c-wait" }, x.m.status === "pending"
       ? [h("div", { class: "g-k" }, "待信箱驗證"), h("div", { style: "display:flex;gap:6px;margin-top:6px" }, h("button", { class: "btn", style: "flex:1", onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await api(`/api/modules/${x.m.id}/resend`, { method: "POST", id: x.m.id }); toast("驗證信已重新寄出。"); } catch (er) { toast(er.message, true); } b.disabled = false; } }, "重寄驗證信"), del(x.m, "刪除", x.r.key))]
       : [h("div", { class: "g-k" }, "首次查價進行中・約 10 分鐘"), h("div", { style: "display:flex;gap:6px;margin-top:6px" }, h("button", { class: "btn", style: "flex:1", onclick: () => edit(x.m, x.r.key) }, "編輯"), del(x.m, "刪除", x.r.key))]));
-    t.querySelector(".g-tile").style.borderRadius = "14px 14px 0 0"; t.dataset.key = `${x.m.id}|${x.r.key}`; grid.append(t); }
+    t.dataset.key = `${x.m.id}|${x.r.key}`; grid.append(t); }
   sortable(grid);
   grid.append(h("button", { class: "g-add", onclick: () => openPanel({}) }, h("b", {}, "＋"), "新增航線"));
   sum.replaceChildren(h("span", {}, h("b", {}, items.length), " 條航線"), h("span", {}, "下次查價 ", h("b", {}, nextRun())), h("span", {}, "每日查價 4 次"));
-  const promo = h("div", {}); $app.replaceChildren(grid, slot, promo);
+  const promo = h("div", {});
+  $app.replaceChildren(h("section", { id: "routes" }, h("h2", {}, planeIcon(), "正在等待的航線"), h("div", { class: "h2s" }, "依低於平時的程度排列，越前面越值得出發"), grid, slot), promo, ...siteFoot());
   promos(new Set(items.flatMap((x) => String(x.r.spec.d).split("/")))).then((n) => n && promo.replaceWith(n)).catch(() => {});
 }
 
@@ -756,12 +817,3 @@ start();
   const check = async () => { try { const r = await fetch("/version.json?t=" + Date.now(), { cache: "no-store" }); if (!r.ok) return; const v = (await r.json()).v; if (mine === null) mine = v; else if (v !== mine) btn.hidden = false; } catch {} };
   check(); setInterval(check, 60000); document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
 })();
-
-// theme preview: ?theme=… shows a switcher; the choice stays for this browser until one is made the default
-(() => { const T = [["", "原本", "#0071e3", "#000"], ["indigo", "靛藍", "#3b5bfd", "#151a3d"], ["teal", "青綠", "#00a3a3", "#06343a"], ["coral", "珊瑚", "#ff5a3c", "#2a1613"], ["violet", "紫羅蘭", "#7a4dff", "#22164d"], ["sun", "日光橘", "#ff9500", "#2b2010"]];
-  const q = new URLSearchParams(location.search), get = () => { try { return localStorage.getItem("fw_theme") || ""; } catch { return ""; } };
-  const set = (k) => { try { localStorage.setItem("fw_theme", k); } catch {} k ? document.documentElement.setAttribute("data-theme", k) : document.documentElement.removeAttribute("data-theme"); };
-  if (q.has("theme")) set(q.get("theme") === "0" ? "" : q.get("theme")); else set(get());
-  if (!q.has("theme")) return;
-  const bar = h("div", { class: "themebar" }, h("b", {}, "配色"), T.map(([k, n, c, bg]) => h("button", { class: k === get() ? "on" : "", onclick: (e) => { set(k); bar.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === e.currentTarget)); } }, h("i", { style: `background:${c}` }), h("i", { style: `background:${bg};border:1px solid #d5d5d0` }), n)));
-  document.body.append(bar); })();

@@ -63,7 +63,7 @@ const PALS = [
 ];
 /* ways to show "this much below the yearly average" */
 const MARKS = [["minus", "−38%"], ["arrow", "↘ 線條箭頭"], ["save", "省 38%"], ["trend", "下降折線"]];
-let markI = Math.max(0, MARKS.findIndex(([k]) => k === new URLSearchParams(location.search).get("m")));
+let markI = Math.max(0, MARKS.findIndex(([k]) => k === (new URLSearchParams(location.search).get("m") || "arrow")));
 const ARROW = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l8 8M12 6v6H6"/></svg>';
 const TREND = '<svg viewBox="0 0 22 14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M1 3l6 5 4-3 9 7"/><path d="M15 12h5V7"/></svg>';
 // n = percent below average; returns a small inline element in the chosen style
@@ -73,7 +73,7 @@ function drop(n) {
   if (k === "save") return h("span", { class: "drop" }, `省 ${n}%`);
   return h("span", { class: "drop" }, h("i", { class: "dic", html: k === "arrow" ? ARROW : TREND }), `${n}%`);
 }
-let palI = Math.max(0, PALS.findIndex(([k]) => k === new URLSearchParams(location.search).get("p")));
+let palI = Math.max(0, PALS.findIndex(([k]) => k === new URLSearchParams(location.search).get("p"))); if (!new URLSearchParams(location.search).get("p")) palI = PALS.findIndex(([k]) => k === "mist");
 
 function hero(R, best) {
   const clock = h("span", { class: "mono clock" }); const tick = () => { clock.textContent = new Date(Date.now() + 8 * 3600e3).toISOString().slice(11, 19) + "  TAIPEI"; }; tick(); setInterval(tick, 1000);
