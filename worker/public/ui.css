@@ -893,3 +893,25 @@ main h2{display:flex;align-items:center;gap:10px;font-family:var(--serif);font-s
 .g-add:hover .a-btn{background:var(--primary-hover)}
 .g-add b{transition:none}.g-add:hover b{transform:none}
 @media (max-width:720px){.g-add .a-art{height:110px}.g-add .a-in{padding:14px}.g-add .a-btn{margin-top:14px}}
+
+/* steps: boarding-pass style cards, joined by a dotted route */
+.steps{position:relative;gap:22px}
+.steps .step{position:relative;background:#fff;border-radius:16px;padding:20px 22px 22px;box-shadow:0 1px 2px rgba(29,42,58,.05),0 8px 24px rgba(29,42,58,.06);overflow:hidden}
+.s-top{display:flex;align-items:center;justify-content:space-between;font-size:11px;letter-spacing:.16em;color:var(--text-muted);padding-bottom:14px;border-bottom:1.5px dashed #dfe5ec}
+.s-ic{width:22px;height:22px;color:var(--acc);display:block}.s-ic svg{width:100%;height:100%;display:block}
+.s-no{position:absolute;right:16px;bottom:-14px;font-family:var(--serif);font-size:92px;font-weight:900;line-height:1;color:#eef2f6;pointer-events:none}
+.steps h3{position:relative;font-family:var(--serif);font-size:18px;font-weight:900;margin:16px 0 0}
+.steps p{position:relative;font-size:13.5px;color:var(--text-muted);margin:8px 0 0;line-height:1.75;max-width:30ch}
+.s-cut{position:absolute;top:44px;width:16px;height:16px;border-radius:50%;background:var(--bg);left:-8px;box-shadow:inset -1px 0 2px rgba(29,42,58,.05)}
+.s-cut:after{content:"";position:absolute;top:0;left:calc(100% - 16px + 100vw);}
+.steps .step:after{content:"";position:absolute;top:44px;right:-8px;width:16px;height:16px;border-radius:50%;background:var(--bg)}
+.steps .step:not(:last-child):before{content:"";position:absolute;z-index:1;top:51px;right:-22px;width:22px;border-top:1.5px dotted var(--bar)}
+@media (max-width:900px){.steps .step:not(:last-child):before{display:none}}
+
+/* wordmark */
+.word{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 .22em;font-family:Inter,var(--font-ui);font-weight:900;font-size:min(140px,calc((100vw - 64px) / 6.55));letter-spacing:-.035em;line-height:.95;margin-top:96px;white-space:normal;overflow:visible}
+.word .w1{color:var(--text)}
+.word .w2{color:transparent;-webkit-text-stroke:2px var(--text)}
+.word .w3{flex-basis:100%;display:flex;align-items:center;gap:12px;font-size:12px;font-weight:500;letter-spacing:.2em;color:var(--text-muted);margin-top:22px}
+.word .w3 .dots{flex:1;height:0;border-top:1.5px dotted var(--bar)}
+@media (max-width:720px){.word .w2{-webkit-text-stroke:1.2px var(--text)}.word{margin-top:64px}}

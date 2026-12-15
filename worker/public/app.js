@@ -159,13 +159,20 @@ function siteChrome() {
   document.getElementById("hero").style.setProperty("--photo", `url(${U(CLOUDS, 2000)})`);
 }
 const STEPS = [["寫下目的地", "想去的城市、想待的天數，信箱可以晚點再填。"], ["交給時間", "每天四次，替你走完未來一年的每一天。"], ["收到那封信", "當價格落到低點，或出現罕見的錯價，信會先抵達。"]];
+// thin line icons for the three steps: pen, clock, envelope
+const STEP_IC = ['<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg>',
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M4 7l8 6 8-6"/></svg>'];
 const siteFoot = () => [
   h("section", { class: "why", id: "about" }, h("div", { class: "why-img", style: `background-image:url(${U("photo-1543797414-a0c3ad076f7c", 1600)})` }),
     h("div", {}, h("div", { class: "kick mono" }, "ABOUT"), h("h2", {}, "不必每天盯著票價"),
       h("p", {}, "票價像天氣，每個小時都在變。促銷總在上午十點、中午十二點悄悄開賣，錯價則往往只停留幾個小時。我們把未來一年的每一天都看過一遍，記下它們的高低起伏，等到對的那一天，再輕輕提醒你。"),
       h("ul", {}, ["未來十二個月，每一個出發日", "去程與回程、機型與座位，一次看清楚", "疑似錯價，當場複查後立刻寄出"].map((t) => h("li", {}, t))))),
-  h("section", { class: "how" }, h("h2", {}, planeIcon(), "三件事，交給我們"), h("div", { class: "steps" }, STEPS.map(([t, p], i) => h("div", {}, h("b", {}, i + 1), h("h3", {}, t), h("p", {}, p))))),
-  h("div", { class: "word" }, "SKUMA FLIGHTS", planeIcon("big")),
+  h("section", { class: "how" }, h("h2", {}, planeIcon(), "三件事，交給我們"), h("div", { class: "steps" }, STEPS.map(([t, p], i) => {
+    const ic = h("i", { class: "s-ic" }); ic.innerHTML = STEP_IC[i];
+    return h("div", { class: "step" }, h("div", { class: "s-top mono" }, h("span", {}, `STEP ${String(i + 1).padStart(2, "0")}`), ic), h("div", { class: "s-no" }, String(i + 1).padStart(2, "0")), h("h3", {}, t), h("p", {}, p), h("div", { class: "s-cut" }));
+  }))),
+  h("div", { class: "word" }, h("span", { class: "w1" }, "SKUMA"), h("span", { class: "w2" }, "FLIGHTS"), h("div", { class: "w3 mono" }, h("span", {}, "熊便宜"), h("i", { class: "dots" }), planeIcon("sm"), h("i", { class: "dots" }), h("span", {}, "SINCE 2026"))),
   h("footer", { class: "foot mono" }, h("span", {}, "© 2026 SKUMA FLIGHTS"), h("span", {}, "fares from google flights・see you in the sky"))];
 /** Card chart, stock style: price line by departure date with high, low and average marked. */
 function miniChart(prices, deps) {
