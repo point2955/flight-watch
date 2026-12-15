@@ -139,29 +139,47 @@ function H(R) {
       h("footer", {}, h("span", {}, "SKUMA FLIGHTS"), h("span", {}, "票價來源 Google Flights・實際價格以訂票頁為準"))));
 }
 
-/* I: F + D + a little of G — headline and numbers (F), live low-fare board (D), paper body, mono labels and wordmark (G); green, no yellow */
+/* I: F + D + a little of G — headline and numbers (F), live low-fare board (D), mono labels and wordmark (G).
+   Muted sage, ink and cream; a plane crosses the hero on a dotted route. */
+const PLANE = '<path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/>';
+function flightPath() {
+  return h("div", { class: "fpath", html: `<svg viewBox="0 0 1200 260" preserveAspectRatio="none"><path id="fp" d="M-40 230 C 280 40, 760 20, 1240 120" fill="none" stroke="rgba(244,241,234,.35)" stroke-width="1.6" stroke-dasharray="3 10" stroke-linecap="round"/>
+    <g><svg x="-14" y="-14" width="28" height="28" viewBox="0 0 24 24" fill="#f4f1ea" overflow="visible"><g transform="rotate(90 12 12)">${PLANE}</g></svg>
+    <animateMotion dur="14s" repeatCount="indefinite" rotate="auto"><mpath href="#fp"/></animateMotion></g></svg>` });
+}
+const planeIcon = (cls = "") => h("i", { class: "pl-ic " + cls, html: `<svg viewBox="0 0 24 24" fill="currentColor"><g transform="rotate(90 12 12)">${PLANE}</g></svg>` });
 function heroI(R, best) {
   const clock = h("span", { class: "mono iclock" }); const tick = () => { clock.textContent = new Date(Date.now() + 8 * 3600e3).toISOString().slice(11, 19) + "  TAIPEI"; }; tick(); setInterval(tick, 1000);
   const rows = R.slice(0, 6);
-  return h("div", { class: "hero heroI", style: `background-image:linear-gradient(90deg,rgba(11,15,14,.94) 30%,rgba(11,15,14,.6)),url(${HERO})` }, h("div", { class: "wrap" },
-    h("nav", {}, h("div", { class: "brand" }, h("i", { html: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l6.5 2.5L12 19.5l3-5.5 5.5 3z"/></svg>' }), "SKUMA FLIGHTS"), clock,
-      h("div", { class: "links" }, h("a", { href: "#routes" }, "我的航線"), h("a", { href: "#how" }, "運作方式")), h("button", { class: "cta" }, "＋ 新增航線")),
+  return h("div", { class: "hero heroI", style: `background-image:linear-gradient(90deg,rgba(30,36,34,.95) 32%,rgba(30,36,34,.62)),url(${HERO})` }, flightPath(), h("div", { class: "wrap" },
+    h("nav", {}, h("div", { class: "brand" }, h("i", { html: `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><g transform="rotate(45 12 12)">${PLANE}</g></svg>` }), "SKUMA FLIGHTS"), clock,
+      h("div", { class: "links" }, h("a", { href: "#routes" }, "正在等待的航線"), h("a", { href: "#how" }, "關於")), h("button", { class: "cta" }, "＋ 新增航線")),
     h("div", { class: "igrid" },
-      h("div", {}, h("div", { class: "mono ieyebrow rise" }, `www / skuma flights / ${String(R.length).padStart(3, "0")}`),
-        h("h1", { class: "rise", style: "animation-delay:.06s" }, "全年最低價，", h("br"), "每天替你", h("em", {}, "盯著"), "。"),
-        h("div", { class: "sub rise", style: "animation-delay:.12s" }, "未來一年的每個出發日，每天查價四次。跌破低點、出現疑似錯價，第一時間通知你。"),
-        h("div", { class: "dbtns rise", style: "animation-delay:.18s" }, h("a", { class: "p", href: "#" }, "＋ 新增航線"), h("a", { class: "s", href: "#routes" }, "查看全部航線"))),
-      h("div", { class: "board rise", style: "animation-delay:.1s" }, h("div", { class: "btop mono" }, h("span", {}, "LOW FARE BOARD"), h("span", { class: "live" }, "LIVE")),
+      h("div", {}, h("div", { class: "mono ieyebrow rise" }, `boarding soon / ${String(R.length).padStart(3, "0")} routes`),
+        h("h1", { class: "rise", style: "animation-delay:.06s" }, "好的票價，", h("br"), "值得", h("em", {}, "慢慢等"), "。"),
+        h("div", { class: "sub rise", style: "animation-delay:.12s" }, "我們替你看著未來一年的每一天。", h("br"), "當價格安靜地落到低點，信會比你先抵達。"),
+        h("div", { class: "dbtns rise", style: "animation-delay:.18s" }, h("a", { class: "p", href: "#" }, "寫下下一個目的地"), h("a", { class: "s", href: "#routes" }, "看看正在等的航線"))),
+      h("div", { class: "board rise", style: "animation-delay:.1s" }, h("div", { class: "btop mono" }, h("span", {}, "DEPARTURES・低價看板"), h("span", { class: "live" }, "LIVE")),
         h("div", { class: "bh mono" }, h("span", {}, "目的地"), h("span", {}, "出發"), h("span", {}, "票價"), h("span", {}, "狀態")),
         rows.map((r, i) => h("div", { class: "br" }, h("span", {}, r.place.split(" ").pop()), flap(h("span", { class: "mono" }), md(r.dep).replace(/（.）/, ""), 300 + i * 120),
           flap(h("span", { class: "mono pr" }), money(r.low), 400 + i * 120), h("span", { class: "st" + (off(r) >= 20 ? " hot" : "") }, off(r) >= 20 ? `低點 ▼${off(r)}%` : `▼${off(r)}%`))))),
-    h("div", { class: "fstats rise", style: "animation-delay:.24s" }, h("div", {}, h("b", {}, R.length), h("span", { class: "mono" }, "ROUTES・條航線")), best ? h("div", {}, h("b", {}, money(best.low)), h("span", { class: "mono" }, `BEST・${best.place.split(" ").pop()}`)) : null,
-      h("div", {}, h("b", {}, nextRun()), h("span", { class: "mono" }, "NEXT CHECK・下次查價")), h("div", {}, h("b", {}, "12"), h("span", { class: "mono" }, "MONTHS・查價範圍")))));
+    h("div", { class: "fstats rise", style: "animation-delay:.24s" }, h("div", {}, h("b", {}, R.length), h("span", { class: "mono" }, "條航線，正在等待")), best ? h("div", {}, h("b", {}, money(best.low)), h("span", { class: "mono" }, `此刻最溫柔的價格・${best.place.split(" ").pop()}`)) : null,
+      h("div", {}, h("b", {}, nextRun()), h("span", { class: "mono" }, "下一次看看天空")), h("div", {}, h("b", {}, "365"), h("span", { class: "mono" }, "天，每一天都看")))));
 }
+const COPY_I = { routes: ["正在等待的航線", "依低於平時的程度排列，越前面越值得出發"], kick: "ABOUT", why: "不必每天盯著票價", whyP: "票價像天氣，每個小時都在變。促銷總在上午十點、中午十二點悄悄開賣，錯價則往往只停留幾個小時。我們把未來一年的每一天都看過一遍，記下它們的高低起伏，等到對的那一天，再輕輕提醒你。",
+  whyL: ["未來十二個月，每一個出發日", "去程與回程、機型與座位，一次看清楚", "疑似錯價，當場複查後立刻寄出"], how: "三件事，交給我們", steps: [["寫下目的地", "想去的城市、想待的天數，信箱可以晚點再填。"], ["交給時間", "每天四次，替你走完未來一年的每一天。"], ["收到那封信", "當價格落到低點，或出現罕見的錯價，信會先抵達。"]] };
 function I(R) {
   const el = A(R, heroI, "tI");
-  el.querySelector("footer").before(h("div", { class: "wrap" }, h("div", { class: "iword" }, "SKUMA FLIGHTS")));
-  el.querySelectorAll(".A .card .rt").forEach((x) => x.classList.add("mono"));
+  const q = (sel) => el.querySelector(sel);
+  q("#routes h2").replaceChildren(planeIcon(), COPY_I.routes[0]); q("#routes .h2s").textContent = COPY_I.routes[1];
+  q(".why .kick").textContent = COPY_I.kick; q(".why h2").textContent = COPY_I.why; q(".why p").textContent = COPY_I.whyP;
+  q(".why ul").replaceChildren(...COPY_I.whyL.map((t) => h("li", {}, t)));
+  q("#how h2").replaceChildren(planeIcon(), COPY_I.how);
+  el.querySelectorAll("#how .steps > div").forEach((d, i) => { d.querySelector("h3").textContent = COPY_I.steps[i][0]; d.querySelector("p").textContent = COPY_I.steps[i][1]; });
+  // each card reads like a ticket stub: TPE ✈ destination with a dotted route
+  el.querySelectorAll("#routes .card").forEach((c, i) => { const r = R[i]; c.querySelector(".rt").replaceWith(h("div", { class: "tkt mono" }, h("span", {}, r.spec.o.split("/")[0]), h("i", { class: "dots" }), planeIcon("sm"), h("i", { class: "dots" }), h("span", {}, r.spec.d.split("/")[0]), h("em", {}, r.spec.days ? `${r.spec.days} 天` : "單程"))); });
+  el.querySelector("footer").before(h("div", { class: "wrap" }, h("div", { class: "iword" }, "SKUMA FLIGHTS", planeIcon("big"))));
+  el.querySelector("footer .wrap").replaceChildren(h("span", {}, "© 2026 SKUMA FLIGHTS"), h("span", {}, "fares from google flights・see you in the sky"));
   return el;
 }
 
