@@ -58,7 +58,21 @@ const PALS = [
   ["ink", "墨黑全暗", "全深色"],
   ["grove", "森林卡片", "淺色首屏・深綠內頁配米白卡片"],
   ["sage", "鼠尾草", "原本的版本"],
+  ["navy", "深藍亮藍", "深藍首屏・亮藍重點・淺灰藍內頁"],
+  ["paper", "白與米", "白色首屏・米色內頁"],
 ];
+/* ways to show "this much below the yearly average" */
+const MARKS = [["minus", "−38%"], ["arrow", "↘ 線條箭頭"], ["save", "省 38%"], ["trend", "下降折線"]];
+let markI = Math.max(0, MARKS.findIndex(([k]) => k === new URLSearchParams(location.search).get("m")));
+const ARROW = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l8 8M12 6v6H6"/></svg>';
+const TREND = '<svg viewBox="0 0 22 14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M1 3l6 5 4-3 9 7"/><path d="M15 12h5V7"/></svg>';
+// n = percent below average; returns a small inline element in the chosen style
+function drop(n) {
+  const k = MARKS[markI][0];
+  if (k === "minus") return h("span", { class: "drop" }, `−${n}%`);
+  if (k === "save") return h("span", { class: "drop" }, `省 ${n}%`);
+  return h("span", { class: "drop" }, h("i", { class: "dic", html: k === "arrow" ? ARROW : TREND }), `${n}%`);
+}
 let palI = Math.max(0, PALS.findIndex(([k]) => k === new URLSearchParams(location.search).get("p")));
 
 function hero(R, best) {
@@ -75,17 +89,17 @@ function hero(R, best) {
       h("div", { class: "board rise", style: "animation-delay:.1s" }, h("div", { class: "btop mono" }, h("span", {}, "DEPARTURES・低價看板"), h("span", { class: "live" }, "LIVE")),
         h("div", { class: "bh mono" }, h("span", {}, "目的地"), h("span", {}, "出發"), h("span", {}, "票價"), h("span", {}, "狀態")),
         R.slice(0, 6).map((r, i) => h("div", { class: "br" }, h("span", {}, r.place.split(" ").pop()), flap(h("span", { class: "mono" }), md(r.dep).replace(/（.）/, ""), 300 + i * 120),
-          flap(h("span", { class: "mono" }), money(r.low), 400 + i * 120), h("span", { class: "st" + (off(r) >= 20 ? " hot" : "") }, off(r) >= 20 ? `低點 ▼${off(r)}%` : `▼${off(r)}%`))))),
+          flap(h("span", { class: "mono" }), money(r.low), 400 + i * 120), h("span", { class: "st" + (off(r) >= 20 ? " hot" : "") }, off(r) >= 20 ? ["低點 ", drop(off(r))] : drop(off(r))))))),
     h("div", { class: "stats rise", style: "animation-delay:.24s" }, h("div", {}, h("b", {}, R.length), h("span", { class: "mono" }, "條航線，正在等待")),
       best ? h("div", {}, h("b", {}, money(best.low)), h("span", { class: "mono" }, `此刻最溫柔的價格・${best.place.split(" ").pop()}`)) : null,
-      deep ? h("div", {}, h("b", {}, `▼${off(deep)}%`), h("span", { class: "mono" }, `比平時更低，最多・${deep.place.split(" ").pop()}`)) : null,
+      deep ? h("div", {}, h("b", {}, drop(off(deep))), h("span", { class: "mono" }, `比平時更低，最多・${deep.place.split(" ").pop()}`)) : null,
       h("div", {}, h("b", {}, "365"), h("span", { class: "mono" }, "天，每一天都看")))));
 }
 const card = (r, i) => h("div", { class: "card rise", style: `animation-delay:${0.05 * i}s` },
   h("div", { class: "ph" }, h("img", { src: photo(r, 700), alt: r.place, loading: "lazy" })),
   h("div", { class: "in" }, h("div", { class: "pl" }, r.place),
     h("div", { class: "tkt mono" }, h("span", {}, r.spec.o.split("/")[0]), h("i", { class: "dots" }), planeIcon("sm"), h("i", { class: "dots" }), h("span", {}, r.spec.d.split("/")[0]), h("em", {}, r.spec.days ? `${r.spec.days} 天` : "單程")),
-    countUp(h("div", { class: "pr" }), r.low), h("div", { class: "dt" }, trip(r.dep, r.spec.days)), bars(r), h("span", { class: "off" }, `較全年平均 ▼ ${off(r)}%`)));
+    countUp(h("div", { class: "pr" }), r.low), h("div", { class: "dt" }, trip(r.dep, r.spec.days)), bars(r), h("span", { class: "off" }, "較全年平均 ", drop(off(r)))));
 const STEPS = [["寫下目的地", "想去的城市、想待的天數，信箱可以晚點再填。"], ["交給時間", "每天四次，替你走完未來一年的每一天。"], ["收到那封信", "當價格落到低點，或出現罕見的錯價，信會先抵達。"]];
 function page(R) {
   const best = [...R].sort((a, b) => a.low - b.low)[0];
@@ -102,8 +116,9 @@ function page(R) {
 
 const R = await load();
 function draw() {
-  document.getElementById("switch").replaceChildren(h("span", { class: "lab" }, "配色"), ...PALS.map(([k, n, d], i) => h("button", { class: i === palI ? "on" : "", title: d, onclick: () => { palI = i; history.replaceState(0, "", "?p=" + k); draw(); } }, h("i", { class: "sw sw-" + k }), n)),
-    h("div", { class: "desc" }, PALS[palI][2]));
+  document.getElementById("switch").replaceChildren(h("span", { class: "lab" }, "配色"), ...PALS.map(([k, n, d], i) => h("button", { class: i === palI ? "on" : "", title: d, onclick: () => { palI = i; history.replaceState(0, "", `?p=${k}&m=${MARKS[markI][0]}`); draw(); } }, h("i", { class: "sw sw-" + k }), n)),
+    h("div", { class: "desc" }, PALS[palI][2]),
+    h("div", { class: "row2" }, h("span", { class: "lab" }, "降幅標示"), ...MARKS.map(([k, n], i) => h("button", { class: i === markI ? "on" : "", onclick: () => { markI = i; history.replaceState(0, "", `?p=${PALS[palI][0]}&m=${k}`); draw(); } }, n))));
   document.getElementById("root").replaceChildren(page(R));
 }
 draw();
