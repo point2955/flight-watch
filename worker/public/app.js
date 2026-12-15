@@ -94,10 +94,10 @@ function weekly(curve) {
 /** One tinted tile per route: price, monthly-low bars, cheapest date, vs average. */
 // destination photos (Unsplash, free licence); clouds when the destination has none
 const U = (id, w = 1200) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=70`;
-const PHOTO = [[/HND|NRT|TYO/, "photo-1513407030348-c983a97b98d8"], [/PUS/, "photo-1638591751482-1a7d27fcea15"], [/AKJ/, "photo-1738394620508-55f7b4f79a09"], [/CTS|SPK/, "photo-1695059564034-a6f547b330cd"], [/HKD/, "photo-1686672712107-d2d4b269b124"],
+const PHOTO = [[/HND|NRT|TYO/, "photo-1513407030348-c983a97b98d8"], [/PUS/, "photo-1638591751482-1a7d27fcea15"], [/AKJ/, "photo-1640295506398-e862fe2e515c"], [/CTS|SPK/, "photo-1645611539916-e9b328d3832c"], [/HKD/, "photo-1637410909576-39822b1f254e"],
   [/FUK/, "photo-1605088298038-2876387a80c1"], [/ICN|GMP|SEL/, "photo-1546874177-9e664107314e"], [/KIX|ITM|UKB|OSA/, "photo-1589452271712-64b8a66c7b71"],
-  [/TAS|SKD|BHK/, "photo-1733586092622-1b3201e802a5"], [/CMB/, "photo-1566296314736-6eaac1ca0cb9"]];
-const CLOUDS = "photo-1504608524841-42fe6f032b4b";
+  [/TAS|SKD|BHK/, "photo-1733586092622-1b3201e802a5"], [/CMB/, "photo-1566296314736-6eaac1ca0cb9"], [/NGO/, "photo-1747546314703-6c4fc20c5a37"], [/OKA/, "photo-1754228811035-d220f70b86d9"]];
+const CLOUDS = "photo-1603437873662-dc1f44901825";
 const photo = (sp, w) => U((PHOTO.find(([re]) => re.test(sp.d)) || [0, CLOUDS])[1], w);
 const PLANE = '<path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/>';
 const planeIcon = (cls = "") => { const i = h("i", { class: "pl-ic " + cls }); i.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor"><g transform="translate(0 0.5) rotate(90 12 12)">${PLANE}</g></svg>`; return i; };
