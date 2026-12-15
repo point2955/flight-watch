@@ -13,3 +13,6 @@ binding = "DB"
 database_name = "flight-watch"
 database_id = "__D1_ID__"
 migrations_dir = "migrations"
+
+[triggers]
+crons = ["30 2 * * *", "30 4 * * *", "30 8 * * *", "10 13 * * *"]

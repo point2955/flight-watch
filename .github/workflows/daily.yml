@@ -2,11 +2,10 @@ name: daily
 # Jobs with secrets (plan, judge, notify) never install third-party code.
 # Jobs that run the scraper (scan, confirm) never receive secrets.
 on:
+  # The four daily scans are started on time by the site's Cloudflare cron (worker/wrangler.toml):
+  # 10:30 and 16:30 cheapest dates, 12:30 full scan, 21:10 near dates (Taipei). GitHub's schedule (often 30–120 minutes late) is used only for the hourly backup below.
   schedule:
-    - cron: "30 4 * * *"   # 12:30 Taipei: after the usual 10:00 / 12:00 promotion launches
-    - cron: "10 13 * * *"  # 21:10 Taipei
-    - cron: "30 2,8 * * *"  # 10:30 and 16:30 Taipei: the cheapest dates only
-    - cron: "*/15 * * * *"  # first scan for newly added routes
+    - cron: "7 * * * *"     # hourly backup: first scan for routes that never got one (new routes are normally started at once by the site)
   workflow_dispatch:
     inputs:
       slot:
@@ -16,7 +15,7 @@ permissions:
   contents: read
 # first scans of new routes run in their own lane, so they never cancel a queued daily scan (or the reverse)
 concurrency:
-  group: daily-${{ (inputs.slot == 'new' || github.event.schedule == '*/15 * * * *') && 'new' || 'full' }}
+  group: daily-${{ (inputs.slot == 'new' || github.event.schedule == '7 * * * *') && 'new' || 'full' }}
   cancel-in-progress: false
 env:
   FW_URL: https://fly.skumaflights.workers.dev
@@ -34,7 +33,7 @@ jobs:
       - id: p
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: python -m runner.plan "${{ inputs.slot || (github.event.schedule == '*/15 * * * *' && 'new') || (github.event.schedule == '30 2,8 * * *' && 'watch') || 'auto' }}" plan.json
+        run: python -m runner.plan "${{ inputs.slot || (github.event.schedule == '7 * * * *' && 'new') || 'auto' }}" plan.json
       - uses: actions/upload-artifact@v4
         with: {name: plan, path: plan.json, retention-days: 3}
   scan:

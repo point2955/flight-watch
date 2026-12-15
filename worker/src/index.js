@@ -143,13 +143,13 @@ function unmask(list, real) {
 const legsOf = (l) => (Array.isArray(l) ? l.slice(0, 3).map((g) => ({ c: String(g?.c || "").slice(0, 3), f: String(g?.f || "").slice(0, 8), o: String(g?.o || "").slice(0, 4), d: String(g?.d || "").slice(0, 4),
   dt: String(g?.dt || "").slice(0, 5), at: String(g?.at || "").slice(0, 5), on: !!g?.on, m: Number(g?.m) || 0, ac: String(g?.ac || "").slice(0, 30), lr: String(g?.lr || "").slice(0, 20),
   tv: g?.tv == null ? null : !!g.tv, pw: g?.pw == null ? null : !!g.pw, usb: g?.usb == null ? null : !!g.usb, wf: g?.wf == null ? null : !!g.wf })) : []);
-async function kickScan(env) {
+async function kickScan(env, slot = "new") {
   if (!env.GH_DISPATCH_TOKEN) return "未設定查價權杖";
-  if (!(await allow(env.DB, `kick:${nowIso().slice(0, 13)}`, 20))) return "本小時查價次數已達上限，請稍後再試";
+  if (slot === "new" && !(await allow(env.DB, `kick:${nowIso().slice(0, 13)}`, 20))) return "本小時查價次數已達上限，請稍後再試";
   try {
     const r = await fetch("https://api.github.com/repos/point2955/flight-watch/actions/workflows/daily.yml/dispatches", {
       method: "POST", headers: { authorization: `Bearer ${env.GH_DISPATCH_TOKEN}`, accept: "application/vnd.github+json", "user-agent": "flight-watch", "content-type": "application/json" },
-      body: JSON.stringify({ ref: "main", inputs: { slot: "new" } }) });
+      body: JSON.stringify({ ref: "main", inputs: { slot } }) });
     if (!r.ok) { const t = await r.text(); console.log("kick failed", r.status, t); return `GitHub 回應 ${r.status}`; }
     return "";
   } catch (e) { console.log("kick failed", e.message); return "無法連線 GitHub"; }
@@ -453,7 +453,13 @@ async function runner(request, env, url) {
   return fail(404, "not found");
 }
 
+// The daily scans start from here: GitHub's own schedule often runs 30 minutes to 2 hours late, Cloudflare's runs on the minute.
+const CRON_SLOT = { "30 2 * * *": "watch", "30 4 * * *": "am", "30 8 * * *": "watch", "10 13 * * *": "pm" };
 export default {
+  async scheduled(event, env, ctx) {
+    const slot = CRON_SLOT[event.cron];
+    if (slot) ctx.waitUntil(kickScan(env, slot).then((e) => e && console.log("scheduled scan", slot, e)));
+  },
   async fetch(request, env, ctx) {
     env = { ...env, ctx };
     const url = new URL(request.url);
