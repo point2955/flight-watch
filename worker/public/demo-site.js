@@ -40,17 +40,22 @@ const nextRun = () => { const t = new Date(Date.now() + 8 * 3600e3), m = t.getUT
 const STEPS = [["設定航線", "選目的地、天數與航空公司，收件信箱可留空。"], ["每天自動查價", "未來 12 個月的每個出發日，每天查 4 次。"], ["低價即時通知", "跌破歷史低點或出現疑似錯價，立即寄信。"]];
 
 /* ---------- A: navy hero with search bar ---------- */
-function A(R) {
+function A(R, heroOf = heroA, theme = "") {
   const best = R[0];
-  return h("div", { class: "A" },
-    h("div", { class: "hero", style: `background-image:linear-gradient(180deg,rgba(5,32,60,.82),rgba(5,32,60,.94)),url(${HERO})` }, h("div", { class: "wrap" },
+  return h("div", { class: "A " + theme }, heroOf(R, best), ...bodyA(R));
+}
+function heroA(R, best) {
+  return h("div", { class: "hero", style: `background-image:linear-gradient(180deg,rgba(5,32,60,.82),rgba(5,32,60,.94)),url(${HERO})` }, h("div", { class: "wrap" },
       h("nav", {}, h("div", { class: "brand" }, h("i", { html: '<svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M21 3 3 10.5l6.5 2.5L12 19.5l3-5.5 5.5 3z"/></svg>' }), "SKUMA FLIGHTS"),
         h("div", { class: "links" }, h("a", { href: "#routes" }, "我的航線"), h("a", { href: "#promo" }, "航空促銷"), h("a", { href: "#how" }, "運作方式")), h("button", { class: "cta" }, "新增航線")),
       h("div", { class: "tabs" }, h("span", { class: "on" }, "✈ 航線監控"), h("span", {}, "航空促銷"), h("span", {}, "錯價通知")),
       h("h1", { class: "rise" }, "全年最低價，", h("br"), "每天替你盯著。"),
       h("div", { class: "sub rise", style: "animation-delay:.08s" }, "未來 12 個月每個出發日每天查價四次，跌到低點立即寄信通知。"),
       h("div", { class: "search rise", style: "animation-delay:.16s" }, h("div", {}, h("small", {}, "目的地"), h("b", {}, "城市、機場或地區")), h("div", {}, h("small", {}, "出發地"), h("b", { style: "color:#0b1b33" }, "桃園 TPE")), h("div", {}, h("small", {}, "旅遊天數"), h("b", { style: "color:#0b1b33" }, "7 天")), h("button", {}, "開始監控")),
-      h("div", { class: "stats rise", style: "animation-delay:.24s" }, h("div", {}, "監控中航線", h("b", {}, R.length)), best ? h("div", {}, "目前最划算", h("b", {}, `${best.place.split(" ").pop()} ${money(best.low)}`)) : null, h("div", {}, "下次查價", h("b", {}, nextRun()))))),
+      h("div", { class: "stats rise", style: "animation-delay:.24s" }, h("div", {}, "監控中航線", h("b", {}, R.length)), best ? h("div", {}, "目前最划算", h("b", {}, `${best.place.split(" ").pop()} ${money(best.low)}`)) : null, h("div", {}, "下次查價", h("b", {}, nextRun())))));
+}
+function bodyA(R) {
+  return [
     h("section", { id: "routes" }, h("div", { class: "wrap" }, h("h2", {}, "我的航線"), h("div", { class: "h2s" }, "依低於全年平均的幅度排序"),
       h("div", { class: "grid" }, R.map((r, i) => h("div", { class: "card rise", style: `animation-delay:${0.05 * i}s` }, h("div", { class: "ph" }, h("img", { src: photo(r, 700), alt: r.place, loading: "lazy" })), h("div", { class: "pl" }, r.place), h("div", { class: "rt" }, rtext(r.spec)),
         countUp(h("div", { class: "pr" }), r.low), h("div", { class: "dt" }, trip(r.dep, r.spec.days)), bars(r), h("span", { class: "off" }, `較全年平均 ▼ ${off(r)}%`)))))),
@@ -58,7 +63,41 @@ function A(R) {
       h("div", {}, h("div", { class: "kick" }, "WHY SKUMA"), h("h2", {}, "不用每天自己查票價"), h("p", {}, "航空公司的票價隨時在變，促銷常在上午 10 點或中午 12 點開賣，錯價往往只存在幾個小時。SKUMA FLIGHTS 每天四次查完未來一整年的每個出發日，替你記住每一天的價格走勢。"),
         h("ul", {}, h("li", {}, "未來 12 個月、每個出發日"), h("li", {}, "去回程班機、機型、座位排列一次看"), h("li", {}, "疑似錯價當場複查後立即通知"))))),
     h("section", { id: "how" }, h("div", { class: "wrap" }, h("h2", {}, "運作方式"), h("div", { class: "steps" }, STEPS.map(([t, p], i) => h("div", {}, h("b", {}, i + 1), h("h3", {}, t), h("p", {}, p)))))),
-    h("footer", {}, h("div", { class: "wrap" }, h("span", {}, "© 2026 SKUMA FLIGHTS"), h("span", {}, "票價來源 Google Flights，實際價格以訂票頁為準"))));
+    h("footer", {}, h("div", { class: "wrap" }, h("span", {}, "© 2026 SKUMA FLIGHTS"), h("span", {}, "票價來源 Google Flights，實際價格以訂票頁為準")))];
+}
+const navD = () => h("nav", {}, h("div", { class: "brand" }, h("i", { html: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l6.5 2.5L12 19.5l3-5.5 5.5 3z"/></svg>' }), "SKUMA FLIGHTS"),
+  h("div", { class: "links" }, h("a", { href: "#routes" }, "我的航線"), h("a", { href: "#how" }, "運作方式")), h("button", { class: "cta" }, "＋ 新增航線"));
+
+/* D: departure board — the product's own idea: a live board of what is cheap right now */
+const FLAP = "0123456789NT$,./（）一二三四五六日→ ";
+function flap(el, text, delay) {
+  const chars = [...text]; el.replaceChildren(...chars.map(() => h("span", { class: "fl" }, " ")));
+  chars.forEach((c, i) => { let n = 0; const steps = 6 + ((i * 7) % 9); setTimeout(function step() { el.children[i].textContent = n++ < steps ? FLAP[(Math.random() * FLAP.length) | 0] : c; if (n <= steps) setTimeout(step, 45); }, delay + i * 25); });
+  return el;
+}
+function heroD(R, best) {
+  const rows = R.slice(0, 6);
+  return h("div", { class: "hero heroD", style: `background-image:linear-gradient(90deg,rgba(14,17,22,.92) 35%,rgba(14,17,22,.55)),url(${HERO})` }, h("div", { class: "wrap" }, navD(),
+    h("div", { class: "dgrid" },
+      h("div", {}, h("div", { class: "kick rise" }, "LOW FARE BOARD"), h("h1", { class: "rise", style: "animation-delay:.06s" }, "低價起飛前，", h("br"), "先替你看好。"),
+        h("div", { class: "sub rise", style: "animation-delay:.12s" }, "每天四次查完未來一年的每個出發日。跌破低點、出現疑似錯價，第一時間寄到你的信箱。"),
+        h("div", { class: "dbtns rise", style: "animation-delay:.18s" }, h("a", { class: "p", href: "#routes" }, "查看全部航線"), h("a", { class: "s", href: "#how" }, "運作方式")),
+        h("div", { class: "stats rise", style: "animation-delay:.24s" }, h("div", {}, "監控中航線", h("b", {}, R.length)), h("div", {}, "下次查價", h("b", {}, nextRun())), h("div", {}, "查價範圍", h("b", {}, "12 個月")))),
+      h("div", { class: "board rise", style: "animation-delay:.1s" }, h("div", { class: "bh" }, h("span", {}, "目的地"), h("span", {}, "出發"), h("span", {}, "票價"), h("span", {}, "狀態")),
+        rows.map((r, i) => h("div", { class: "br" }, h("span", {}, r.place.split(" ").pop()), flap(h("span", { class: "mono" }), md(r.dep).replace(/（.）/, ""), 300 + i * 120),
+          flap(h("span", { class: "mono pr" }), money(r.low), 400 + i * 120), h("span", { class: "st" + (off(r) >= 20 ? " hot" : "") }, off(r) >= 20 ? `低點 ▼${off(r)}%` : `▼${off(r)}%`)))))));
+}
+
+/* E: one destination, full bleed, the best fare as the headline */
+function heroE(R, best) {
+  if (!best) return heroA(R, best);
+  return h("div", { class: "hero heroE" }, h("img", { class: "bgimg", src: photo(best, 2000), alt: best.place }), h("div", { class: "shade" }),
+    h("div", { class: "wrap" }, navD(),
+      h("div", { class: "ebox" }, h("div", { class: "kick rise" }, "今日最划算"), h("div", { class: "eplace rise", style: "animation-delay:.05s" }, `台北 → ${best.place.split(" ").pop()}`),
+        countUp(h("div", { class: "eprice rise", style: "animation-delay:.1s" }), best.low),
+        h("div", { class: "emeta rise", style: "animation-delay:.15s" }, `${trip(best.dep, best.spec.days)}・較全年平均 ▼ ${off(best)}%`),
+        h("div", { class: "dbtns rise", style: "animation-delay:.2s" }, h("a", { class: "p", href: "#routes" }, "查看全部航線"), h("a", { class: "s", href: "#" }, "＋ 新增航線")))),
+    h("div", { class: "estrip" }, h("div", { class: "wrap" }, R.slice(1, 5).map((r) => h("div", {}, h("small", {}, r.place.split(" ").pop()), h("b", {}, money(r.low)), h("em", {}, `▼${off(r)}%`))))));
 }
 
 /* ---------- B: floating card over a large visual ---------- */
@@ -107,7 +146,7 @@ function C(R) {
       h("footer", { class: "mono" }, h("span", {}, "© 2026 SKUMA FLIGHTS"), h("span", {}, "Fares from Google Flights"))));
 }
 
-const V = { A: ["A　深藍搜尋列", A], B: ["B　浮動卡片＋插圖", B], C: ["C　暗色精品", C] };
+const V = { A: ["A　深藍搜尋列", (R) => A(R)], D: ["D　低價看板", (R) => A(R, heroD, "tD")], E: ["E　今日最划算", (R) => A(R, heroE, "tE")], B: ["B　浮動卡片＋大圖", B], C: ["C　暗色精品", C] };
 const R = await load();
 let cur = new URLSearchParams(location.search).get("v") || "A";
 function draw() {
