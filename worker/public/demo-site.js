@@ -148,6 +148,17 @@ function flightPath() {
     <animateMotion dur="14s" repeatCount="indefinite" rotate="auto"><mpath href="#fp"/></animateMotion></g></svg>` });
 }
 const planeIcon = (cls = "") => h("i", { class: "pl-ic " + cls, html: `<svg viewBox="0 0 24 24" fill="currentColor"><g transform="rotate(90 12 12)">${PLANE}</g></svg>` });
+/* headline options for version I: [line 1, line 2 lead, highlighted words, line 2 end, sub line 1, sub line 2] */
+const HEADS = [
+  ["好的票價，", "值得", "慢慢等", "", "我們替你看著未來一年的每一天。", "當價格安靜地落到低點，信會比你先抵達。"],
+  ["把想去的地方，", "交給", "時間", "", "每天看一遍未來一年的天空，", "等票價落到剛好的位置，再寫信告訴你。"],
+  ["便宜的機票，", "總是", "悄悄來", "", "所以我們每天替你守著。", "它一出現，你就會第一個知道。"],
+  ["下一趟旅行，", "從", "等待", "開始", "寫下目的地，其餘的交給我們。", "低點出現的那天，信會先到。"],
+  ["先決定去哪裡，", "再等", "便宜", "來找你", "未來 365 天的每一個出發日，", "我們都替你看過一遍。"],
+  ["熊熊便宜，", "剛好", "出發", "", "票價交給熊盯著，", "你只需要想好下一站要去哪裡。"],
+];
+let headI = Math.min(HEADS.length - 1, Math.max(0, (+new URLSearchParams(location.search).get("c") || 1) - 1));
+const HL = () => HEADS[headI];
 function heroI(R, best) {
   const clock = h("span", { class: "mono iclock" }); const tick = () => { clock.textContent = new Date(Date.now() + 8 * 3600e3).toISOString().slice(11, 19) + "  TAIPEI"; }; tick(); setInterval(tick, 1000);
   const rows = R.slice(0, 6);
@@ -156,8 +167,8 @@ function heroI(R, best) {
       h("div", { class: "links" }, h("a", { href: "#routes" }, "正在等待的航線"), h("a", { href: "#how" }, "關於")), h("button", { class: "cta" }, "＋ 新增航線")),
     h("div", { class: "igrid" },
       h("div", {}, h("div", { class: "mono ieyebrow rise" }, `boarding soon / ${String(R.length).padStart(3, "0")} routes`),
-        h("h1", { class: "rise", style: "animation-delay:.06s" }, "好的票價，", h("br"), "值得", h("em", {}, "慢慢等"), "。"),
-        h("div", { class: "sub rise", style: "animation-delay:.12s" }, "我們替你看著未來一年的每一天。", h("br"), "當價格安靜地落到低點，信會比你先抵達。"),
+        h("h1", { class: "rise", style: "animation-delay:.06s" }, HL()[0], h("br"), HL()[1], h("em", {}, HL()[2]), HL()[3]),
+        h("div", { class: "sub rise", style: "animation-delay:.12s" }, HL()[4], h("br"), HL()[5]),
         h("div", { class: "dbtns rise", style: "animation-delay:.18s" }, h("a", { class: "p", href: "#" }, "寫下下一個目的地"), h("a", { class: "s", href: "#routes" }, "看看正在等的航線"))),
       h("div", { class: "board rise", style: "animation-delay:.1s" }, h("div", { class: "btop mono" }, h("span", {}, "DEPARTURES・低價看板"), h("span", { class: "live" }, "LIVE")),
         h("div", { class: "bh mono" }, h("span", {}, "目的地"), h("span", {}, "出發"), h("span", {}, "票價"), h("span", {}, "狀態")),
@@ -234,7 +245,8 @@ const R = await load();
 let cur = new URLSearchParams(location.search).get("v") || "I";
 function draw() {
   if (!V[cur]) cur = "I";
-  document.getElementById("switch").replaceChildren(...Object.entries(V).map(([k, [n]]) => h("button", { class: k === cur ? "on" : "", onclick: () => { cur = k; history.replaceState(0, "", "?v=" + k); draw(); scrollTo(0, 0); } }, n)));
+  document.getElementById("switch").replaceChildren(...Object.entries(V).map(([k, [n]]) => h("button", { class: k === cur ? "on" : "", onclick: () => { cur = k; history.replaceState(0, "", "?v=" + k); draw(); scrollTo(0, 0); } }, n)),
+    cur === "I" ? h("div", { class: "copyrow" }, h("span", {}, "主標文案"), HEADS.map((x, i) => h("button", { class: i === headI ? "on" : "", onclick: () => { headI = i; history.replaceState(0, "", `?v=I&c=${i + 1}`); draw(); scrollTo(0, 0); } }, String(i + 1)))) : "");
   document.getElementById("root").replaceChildren(V[cur][1](R));
 }
 draw();
