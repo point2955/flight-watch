@@ -1114,3 +1114,5 @@ main h2{display:flex;align-items:center;gap:10px;font-family:var(--serif);font-s
 .wsw-w[style*='--n: 5']{animation-name:wsw5}
 @keyframes wsw6{0%{transform:translateY(0)}3.33%{transform:translateY(-0.00em)}6.33%,16.67%{transform:translateY(-1.25em)}20.00%{transform:translateY(-1.25em)}23.00%,33.33%{transform:translateY(-2.50em)}36.67%{transform:translateY(-2.50em)}39.67%,50.00%{transform:translateY(-3.75em)}53.33%{transform:translateY(-3.75em)}56.33%,66.67%{transform:translateY(-5.00em)}70.00%{transform:translateY(-5.00em)}73.00%,83.33%{transform:translateY(-6.25em)}86.67%{transform:translateY(-6.25em)}89.67%,100.00%{transform:translateY(-7.50em)}}
 .wsw-w[style*='--n: 6']{animation-name:wsw6}
+.wcl{background-color:#3d5a75;background-blend-mode:luminosity}
+html,body{overflow-x:clip}
