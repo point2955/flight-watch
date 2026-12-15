@@ -161,8 +161,12 @@ function siteChrome() {
 const STEPS = [["寫下目的地", "想去的城市、想待的天數，信箱可以晚點再填。"], ["交給時間", "每天四次，替你走完未來一年的每一天。"], ["收到那封信", "當價格落到低點，或出現罕見的錯價，信會先抵達。"]];
 // ---------- wordmark: several animated treatments to compare (?wm shows a switcher) ----------
 // each treatment goes by its standard motion-design name (中文＋English), so it can be asked for precisely
-const WM = [["now", "目前・靜態", "Static"], ["flap", "翻牌", "Split Flap"], ["plane", "遮罩揭露", "Mask Reveal"], ["fill", "描邊填色", "Outline Fill"], ["marquee", "跑馬燈", "Marquee"],
-  ["rise", "逐字浮起", "Staggered Rise"], ["type", "打字機", "Typewriter"], ["glitch", "故障切片", "Glitch Slice"], ["led", "LED 看板", "LED Dot Matrix"], ["ribbon", "交叉緞帶", "Ribbon Ticker"], ["slot", "拉霸滾動", "Slot Roll"], ["stamp", "印章", "Stamp"]];
+const WM = [["now", "目前・靜態", "Static"],
+  ["flap", "翻牌", "Split Flap"], ["slot", "拉霸", "Slot Text"], ["type", "打字機", "Typewriter"], ["led", "LED 看板", "LED Text"], ["split", "上下裂開", "Split Halves"],
+  ["hit", "逐字敲擊", "Letter Sequence"], ["stamp", "印章", "Text Stamp"],
+  ["marquee", "跑馬燈", "Marquee"], ["ribbon", "封鎖膠帶", "Tape Cross"],
+  ["fill", "液體填滿", "Liquid Fill"], ["glitch", "故障切片", "Glitch Slices"], ["shadow", "長陰影", "Long Shadow"], ["mark", "螢光筆", "Highlight Text"], ["invert", "雙色反轉", "Split Invert"], ["echo", "殘影", "Text Echo"],
+  ["plane", "遮罩揭露（自訂）", "Mask Reveal"], ["rise", "逐字浮起（自訂）", "Staggered Rise"]];
 let wmStyle = (() => { const q = new URLSearchParams(location.search).get("wm"); return WM.some(([k]) => k === q) ? q : "now"; })();
 const wmLine = () => h("div", { class: "w3 mono" }, h("span", {}, "熊便宜"), h("i", { class: "dots" }), planeIcon("sm"), h("i", { class: "dots" }), h("span", {}, "SINCE 2026"));
 const letters = (t, cls = "") => [...t].map((c, i) => h("span", { class: "ch " + cls, style: `--k:${i}` }, c === " " ? "\u00a0" : c));
@@ -184,12 +188,26 @@ function wordmark() {
     el = h("div", { class: "word wm-slot" }, h("div", { class: "ws" }, [..."SKUMA FLIGHTS"].map((c, i) => c === " " ? h("span", { class: "ws-gap" }) :
       h("span", { class: "ws-c", style: `--k:${i}` }, h("span", { class: "ws-z" }, c), h("span", { class: "ws-s" }, ...Array.from({ length: 6 }, (_, j) => h("b", {}, AZ[(i * 7 + j * 5) % 26])), h("b", {}, c))))), wmLine()); }
   else if (k === "stamp") el = h("div", { class: "word wm-stamp" }, h("div", { class: "wsp" }, h("span", { class: "w1 sp1" }, "SKUMA"), h("span", { class: "w2 sp2" }, "FLIGHTS"), h("span", { class: "sp3" }, "熊便宜")), wmLine());
+  else if (k === "split") el = h("div", { class: "word wm-split" }, h("div", { class: "wsl" }, h("div", { class: "wsl-in" }, "熊便宜・SINCE 2026"), h("div", { class: "wsl-t" }, "SKUMA FLIGHTS"), h("div", { class: "wsl-b" }, "SKUMA FLIGHTS")), wmLine());
+  else if (k === "hit") el = h("div", { class: "word wm-hit" }, h("div", { class: "wh" }, letters("SKUMA FLIGHTS")), wmLine());
+  else if (k === "shadow") el = h("div", { class: "word wm-shadow" }, h("div", { class: "wsh" }, "SKUMA FLIGHTS"), wmLine());
+  else if (k === "mark") el = h("div", { class: "word wm-mark" }, h("div", { class: "wmk" }, h("span", {}, "SKUMA"), " ", h("span", { class: "hl" }, "FLIGHTS")), wmLine());
+  else if (k === "invert") el = h("div", { class: "word wm-invert" }, h("div", { class: "wiv" }, h("div", { class: "wiv-a" }, "SKUMA FLIGHTS"), h("div", { class: "wiv-b" }, "SKUMA FLIGHTS")), wmLine());
+  else if (k === "echo") el = h("div", { class: "word wm-echo" }, h("div", { class: "wec" }, ...[4, 3, 2, 1].map((n) => h("span", { class: "ec", style: `--n:${n}` }, "SKUMA FLIGHTS")), h("span", { class: "ec0" }, "SKUMA FLIGHTS")), wmLine());
   else el = h("div", { class: "word" }, h("span", { class: "w1" }, "SKUMA"), h("span", { class: "w2" }, "FLIGHTS"), wmLine());
+  if (k === "shadow") longShadow(el.querySelector(".wsh"));
   // animations start when the wordmark scrolls into view, and play again each time it comes back
   if (!still && "IntersectionObserver" in window) new IntersectionObserver((es) => es.forEach((e) => {
     if (e.isIntersecting) { el.classList.remove("go"); void el.offsetWidth; el.classList.add("go"); if (k === "flap") flapWord(el); if (k === "type") typeWord(el); }
   }), { threshold: 0.4 }).observe(el); else { el.classList.add("go"); if (k === "type") el.querySelector(".wt-t").textContent = "SKUMA FLIGHTS"; }
   return el;
+}
+// 長陰影 Long Shadow: a long stepped shadow whose angle turns slowly while on screen
+function longShadow(t) {
+  if (still) { t.style.textShadow = Array.from({ length: 24 }, (_, i) => `${i + 1}px ${i + 1}px 0 #c9d6e3`).join(","); return; }
+  let a = Math.PI / 4; const tick = () => { if (!t.isConnected) return; a += 0.006;
+    const dx = Math.cos(a), dy = Math.sin(a); t.style.textShadow = Array.from({ length: 28 }, (_, i) => `${((i + 1) * dx).toFixed(1)}px ${((i + 1) * dy).toFixed(1)}px 0 ${i < 2 ? "#9fbbd3" : "#d3dfeb"}`).join(","); requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
 }
 function typeWord(el) {
   const t = el.querySelector(".wt-t"), full = "SKUMA FLIGHTS"; clearInterval(el._ty); t.textContent = ""; let i = 0;

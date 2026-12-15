@@ -1013,3 +1013,46 @@ main h2{display:flex;align-items:center;gap:10px;font-family:var(--serif);font-s
 .ws-c{position:relative;overflow:visible;clip-path:inset(0 -.5em)}.ws-z{visibility:hidden}
 .ws-s{position:absolute;left:50%;top:0;margin-left:-.5em;width:1em;align-items:center}
 .ws-s b{text-align:center;width:1em}
+
+/* 上下裂開 Split Halves: the name splits open to show the line underneath, then closes */
+.wsl{position:relative;color:var(--text);white-space:nowrap}
+.wsl-t,.wsl-b{position:relative;background:var(--bg)}.wsl-b{position:absolute;inset:0}
+.wsl-t{clip-path:inset(0 0 50% 0)}.wsl-b{clip-path:inset(50% 0 0 0)}
+.wsl-in{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--mono);font-size:.22em;font-weight:500;letter-spacing:.3em;color:var(--acc)}
+.wm-split.go .wsl-t{animation:wsup 4.8s cubic-bezier(.7,0,.2,1) infinite}.wm-split.go .wsl-b{animation:wsdn 4.8s cubic-bezier(.7,0,.2,1) infinite}
+@keyframes wsup{0%,20%,85%,100%{transform:none}35%,70%{transform:translateY(-.28em)}}
+@keyframes wsdn{0%,20%,85%,100%{transform:none}35%,70%{transform:translateY(.28em)}}
+/* 逐字敲擊 Letter Sequence */
+.wh{display:flex;color:var(--text)}
+.wm-hit.go .wh .ch{animation:whit .38s cubic-bezier(.2,1.5,.4,1) calc(var(--k) * 90ms) both}
+.wm-hit.go .wh{animation:wshake .18s ease calc(13 * 90ms + .3s)}
+@keyframes whit{from{opacity:0;transform:scale(2.6) translateY(-.1em)}60%{opacity:1}}
+/* 長陰影 Long Shadow */
+.wsh{color:var(--text);white-space:nowrap;padding:0 .3em .3em 0}
+/* 螢光筆 Highlight Text */
+.wmk{color:var(--text);white-space:nowrap}
+.wmk .hl{position:relative;display:inline-block}
+.wmk .hl:before{content:"";position:absolute;left:-.06em;right:-.06em;bottom:.08em;height:.42em;background:#cfe0ef;z-index:-1;border-radius:.04em;transform:scaleX(0);transform-origin:left;transform:skewX(-8deg) scaleX(0)}
+.wmk{position:relative;z-index:0}
+.wm-mark.go .wmk .hl:before{animation:wmark .9s cubic-bezier(.6,0,.2,1) .35s both}
+@keyframes wmark{from{transform:skewX(-8deg) scaleX(0)}to{transform:skewX(-8deg) scaleX(1)}}
+/* 雙色反轉 Split Invert: a diagonal edge sweeps across, inverting the colours behind it */
+.wiv{position:relative;white-space:nowrap;border-radius:18px;overflow:hidden;padding:.08em .16em}
+.wiv-a{color:var(--text)}
+.wiv-b{position:absolute;inset:0;padding:.08em .16em;background:var(--text);color:#f6f8fa;clip-path:polygon(0 0,40% 0,30% 100%,0 100%)}
+.wm-invert.go .wiv-b{animation:winv 6s cubic-bezier(.7,0,.3,1) infinite alternate}
+@keyframes winv{0%,10%{clip-path:polygon(0 0,0% 0,-12% 100%,0 100%)}90%,100%{clip-path:polygon(0 0,112% 0,100% 100%,0 100%)}}
+/* 殘影 Text Echo */
+.wec{position:relative;white-space:nowrap}
+.wec .ec0{position:relative;color:var(--text)}
+.wec .ec{position:absolute;left:0;top:0;color:var(--acc);opacity:calc(.32 - var(--n) * .06)}
+.wm-echo.go .ec0{animation:wec0 1.2s cubic-bezier(.2,.8,.2,1) both}
+.wm-echo.go .ec{animation:wec 1.2s cubic-bezier(.2,.8,.2,1) calc(var(--n) * 60ms) both}
+@keyframes wec0{from{transform:translateX(-.6em);opacity:0}}
+@keyframes wec{from{transform:translateX(-.9em)}to{transform:translateX(calc(var(--n) * -.07em))}}
+/* no outlined letters in the wordmark: FLIGHTS is solid, in the accent colour */
+.word .w2,.wq-run .w2,.wr-l.o .ch,.wsp .sp2{color:var(--acc)!important;-webkit-text-stroke:0!important}
+.wm-plane .wp-ghost .w1,.wm-plane .wp-ghost .w2{color:#dfe6ee!important;-webkit-text-stroke:0!important}
+.wm-plane .wp-ink span:last-child{color:var(--acc)}
+.wm-invert .wiv{font-size:.9em}
+.wmk .hl:before{left:0;right:0}
