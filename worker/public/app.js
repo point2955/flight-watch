@@ -356,7 +356,7 @@ function verdict(r) {
   const level = r.typ_lo && r.typ_hi ? (lo < r.typ_lo ? ["低於行情", "pos"] : lo > r.typ_hi ? ["高於行情", "neg"] : ["行情價", ""]) : null, good = level ? level[1] === "pos" : off >= 15;
   const kv = (k, v, cls = "", sub) => h("div", { class: "bk" }, h("span", {}, k), h("b", { class: cls }, v), sub ? h("small", {}, sub) : null);
   const box = h("div", { class: "buy" + (good ? "" : " wait") }, h("div", { class: "bl" }, h("div", { class: "v" }, good ? "低於行情・建議購入" : level ? "接近行情・建議觀望" : "未達低點・建議觀望"),
-    (() => { const v = h("div", { class: "p" }); countUp(v, lo); return v; })(), h("div", { class: "pd" }, r.spec.days ? `最低價行程　${trip(r.low_dep, r.spec.days)}（${r.spec.days} 天）` : `最低價出發日　${mdw(r.low_dep)}`)),
+    (() => { const v = h("div", { class: "p" }); countUp(v, lo); return v; })(), h("div", { class: "pd" }, r.spec.days ? `最低價行程　${trip(r.low_dep, r.spec.days)}（${r.spec.days}\u00a0天）` : `最低價出發日　${mdw(r.low_dep)}`)),
     h("div", { class: "bks" }, kv("較全年平均", dropEl(off, 1), off >= 0 ? "pos" : ""), kv("全年平均", money(avg)), kv("全年最高", money(Math.max(...r.prices.filter((x) => x != null)))), kv("低價門檻", money(p20), "", "最低 20% 出發日")));
   // a scale bar (low / market / high) used to sit here; it repeated the comparison with the yearly average above
   return box;
