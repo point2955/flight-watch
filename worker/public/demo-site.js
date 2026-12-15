@@ -159,10 +159,13 @@ const HEADS = [
 ];
 let headI = Math.min(HEADS.length - 1, Math.max(0, (+new URLSearchParams(location.search).get("c") || 4) - 1));
 const HL = () => HEADS[headI];
+const PALS = [["sage", "鼠尾草"], ["forest", "深林綠"], ["milktea", "奶茶"], ["mist", "霧藍"], ["ink", "墨黑"]];
+let palI = Math.min(PALS.length - 1, Math.max(0, (+new URLSearchParams(location.search).get("p") || 1) - 1));
+const qsI = () => `?v=I&c=${headI + 1}&p=${palI + 1}`;
 function heroI(R, best) {
   const clock = h("span", { class: "mono iclock" }); const tick = () => { clock.textContent = new Date(Date.now() + 8 * 3600e3).toISOString().slice(11, 19) + "  TAIPEI"; }; tick(); setInterval(tick, 1000);
   const rows = R.slice(0, 6);
-  return h("div", { class: "hero heroI", style: `background-image:linear-gradient(90deg,rgba(30,36,34,.95) 32%,rgba(30,36,34,.62)),url(${HERO})` }, flightPath(), h("div", { class: "wrap" },
+  return h("div", { class: "hero heroI", style: `background-image:linear-gradient(90deg,rgb(var(--hero) / .95) 32%,rgb(var(--hero) / .62)),url(${HERO})` }, flightPath(), h("div", { class: "wrap" },
     h("nav", {}, h("div", { class: "brand" }, h("i", { html: `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><g transform="rotate(45 12 12)">${PLANE}</g></svg>` }), "SKUMA FLIGHTS"), clock,
       h("div", { class: "links" }, h("a", { href: "#routes" }, "正在等待的航線"), h("a", { href: "#how" }, "關於")), h("button", { class: "cta" }, "＋ 新增航線")),
     h("div", { class: "igrid" },
@@ -180,7 +183,7 @@ function heroI(R, best) {
 const COPY_I = { routes: ["正在等待的航線", "依低於平時的程度排列，越前面越值得出發"], kick: "ABOUT", why: "不必每天盯著票價", whyP: "票價像天氣，每個小時都在變。促銷總在上午十點、中午十二點悄悄開賣，錯價則往往只停留幾個小時。我們把未來一年的每一天都看過一遍，記下它們的高低起伏，等到對的那一天，再輕輕提醒你。",
   whyL: ["未來十二個月，每一個出發日", "去程與回程、機型與座位，一次看清楚", "疑似錯價，當場複查後立刻寄出"], how: "三件事，交給我們", steps: [["寫下目的地", "想去的城市、想待的天數，信箱可以晚點再填。"], ["交給時間", "每天四次，替你走完未來一年的每一天。"], ["收到那封信", "當價格落到低點，或出現罕見的錯價，信會先抵達。"]] };
 function I(R) {
-  const el = A(R, heroI, "tI");
+  const el = A(R, heroI, "tI pal-" + PALS[palI][0]);
   const q = (sel) => el.querySelector(sel);
   q("#routes h2").replaceChildren(planeIcon(), COPY_I.routes[0]); q("#routes .h2s").textContent = COPY_I.routes[1];
   q(".why .kick").textContent = COPY_I.kick; q(".why h2").textContent = COPY_I.why; q(".why p").textContent = COPY_I.whyP;
@@ -246,7 +249,8 @@ let cur = new URLSearchParams(location.search).get("v") || "I";
 function draw() {
   if (!V[cur]) cur = "I";
   document.getElementById("switch").replaceChildren(...Object.entries(V).map(([k, [n]]) => h("button", { class: k === cur ? "on" : "", onclick: () => { cur = k; history.replaceState(0, "", "?v=" + k); draw(); scrollTo(0, 0); } }, n)),
-    cur === "I" ? h("div", { class: "copyrow" }, h("span", {}, "主標文案"), HEADS.map((x, i) => h("button", { class: i === headI ? "on" : "", onclick: () => { headI = i; history.replaceState(0, "", `?v=I&c=${i + 1}`); draw(); scrollTo(0, 0); } }, String(i + 1)))) : "");
+    cur === "I" ? h("div", { class: "copyrow" }, h("span", {}, "配色"), PALS.map(([k, n], i) => h("button", { class: i === palI ? "on" : "", onclick: () => { palI = i; history.replaceState(0, "", qsI()); draw(); } }, h("i", { class: "sw sw-" + k }), n)),
+      h("span", { style: "margin-left:14px" }, "主標"), HEADS.map((x, i) => h("button", { class: i === headI ? "on" : "", onclick: () => { headI = i; history.replaceState(0, "", qsI()); draw(); scrollTo(0, 0); } }, String(i + 1)))) : "");
   document.getElementById("root").replaceChildren(V[cur][1](R));
 }
 draw();
