@@ -168,7 +168,7 @@ const WM = [["pass", "登機證＋翻牌", "Boarding Pass・Split Flap"], ["clou
   ["marquee", "跑馬燈", "Marquee"], ["ribbon", "封鎖膠帶", "Tape Cross"],
   ["fill", "液體填滿", "Liquid Fill"], ["glitch", "故障切片", "Glitch Slices"], ["shadow", "長陰影", "Long Shadow"], ["mark", "螢光筆", "Highlight Text"], ["invert", "雙色反轉", "Split Invert"], ["echo", "殘影", "Text Echo"],
   ["plane", "遮罩揭露（自訂）", "Mask Reveal"], ["rise", "逐字浮起（自訂）", "Staggered Rise"]];
-let wmStyle = (() => { const q = new URLSearchParams(location.search).get("wm"); return WM.some(([k]) => k === q) ? q : "now"; })();
+let wmStyle = (() => { const q = new URLSearchParams(location.search).get("wm"); return WM.some(([k]) => k === q) ? q : "pass"; })();
 const wmLine = () => h("div", { class: "w3 mono" }, h("span", {}, "熊便宜"), h("i", { class: "dots" }), planeIcon("sm"), h("i", { class: "dots" }), h("span", {}, "SINCE 2026"));
 const letters = (t, cls = "") => [...t].map((c, i) => h("span", { class: "ch " + cls, style: `--k:${i}` }, c === " " ? "\u00a0" : c));
 function wordmark() {
@@ -226,15 +226,15 @@ function boardingPass() {
       h("div", { class: "bp-route" }, h("div", {}, h("small", { class: "mono" }, "FROM"), h("b", {}, "TPE"), h("span", {}, "台北")), h("i", { class: "dots" }), planeIcon("bp"), h("i", { class: "dots" }),
         h("div", { class: "to" }, h("small", { class: "mono" }, "TO"), h("b", { class: "bp-to mono" }), h("span", { class: "bp-toname" }))),
       h("div", { class: "bp-row" }, cell("PASSENGER", "熊便宜"), cell("DATE", "365 DAYS"), cell("GATE", "LOW"), cell("SEAT", "WINDOW"))),
-    h("div", { class: "bp-stub" }, h("small", { class: "mono" }, "SINCE 2026"), h("div", { class: "bp-big" }, "熊"), bars, h("small", { class: "mono" }, "SEE YOU IN THE SKY"))));
+    h("div", { class: "bp-stub" }, h("small", { class: "mono" }, "SINCE 2026"), h("div", { class: "bp-dest" }, h("small", { class: "mono" }, "DESTINATION"), h("b", { class: "bp-big mono bp-to" }), h("span", { class: "bp-toname" })), bars, h("small", { class: "mono" }, "SEE YOU IN THE SKY"))));
 }
 function passFlap(el) {
   const sp = Object.values(DATA.routes || {}).map((r) => [String(r.spec.d).split("/")[0], r.place.split(" ").pop()]), L = sp.length ? sp : [["NRT", "東京"], ["FUK", "福岡"], ["PUS", "釜山"]];
-  const to = el.querySelector(".bp-to"), nm = el.querySelector(".bp-toname"); let i = 0; const AZ = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  const tos = [...el.querySelectorAll(".bp-to")], nms = [...el.querySelectorAll(".bp-toname")]; let i = 0; const AZ = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
   let seen = false;
-  const show = () => { if (!el.isConnected) { if (seen) return; return setTimeout(show, 200); } seen = true; const [code, name] = L[i++ % L.length]; nm.textContent = name;
-    to.replaceChildren(...[...code].map(() => h("span", { class: "fl" }, " ")));
-    [...code].forEach((c, j) => { let n = 0; const steps = still ? 0 : 6 + j * 3; const t = setInterval(() => { to.children[j].textContent = n++ < steps ? AZ[(Math.random() * 26) | 0] : c; if (n > steps) clearInterval(t); }, 50); });
+  const show = () => { if (!el.isConnected) { if (seen) return; return setTimeout(show, 200); } seen = true; const [code, name] = L[i++ % L.length]; nms.forEach((nm) => (nm.textContent = name));
+    tos.forEach((to) => { to.replaceChildren(...[...code].map(() => h("span", { class: "fl" }, " ")));
+      [...code].forEach((c, j) => { let n = 0; const steps = still ? 0 : 6 + j * 3; const t = setInterval(() => { to.children[j].textContent = n++ < steps ? AZ[(Math.random() * 26) | 0] : c; if (n > steps) clearInterval(t); }, 50); }); });
     setTimeout(show, 3200); };
   show();
 }

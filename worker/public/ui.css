@@ -1119,3 +1119,8 @@ html,body{overflow-x:clip}
 .wcl{background-color:transparent;background-blend-mode:normal;background-size:260% auto;background-position:30% 62%}
 @keyframes wcl{to{background-position:70% 58%}}
 .wcl{filter:saturate(1.5) contrast(1.25) brightness(.82) drop-shadow(0 14px 26px rgba(29,42,58,.18))}
+.bp-dest{display:flex;flex-direction:column;align-items:center;gap:4px}
+.bp-dest small{font-size:10px;letter-spacing:.24em;color:var(--text-muted)}
+.bp-stub .bp-big{font-family:var(--mono);font-size:58px;font-weight:500;letter-spacing:.04em;color:var(--text);line-height:1.05}
+.bp-dest .bp-toname{font-size:14px;color:var(--acc);font-weight:600}
+@media (max-width:720px){.bp-stub .bp-big{font-size:30px}.bp-dest{align-items:flex-start}}
