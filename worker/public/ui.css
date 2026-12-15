@@ -233,8 +233,7 @@ tbody tr.sel td{background:rgba(var(--primary-rgb),.06)}
 .g-bars{display:flex;align-items:flex-end;gap:5px;height:120px;margin-top:14px}
 .g-b{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px}
 .g-b i{display:block;width:100%;border-radius:6px;background:rgba(29,29,31,.14);transition:height .5s cubic-bezier(.2,.8,.2,1)}
-.g-tile.best .g-b i{background:rgba(26,156,72,.28)}
-.g-b i.min{background:var(--text)}.g-tile.best .g-b i.min{background:var(--pos)}
+.g-b i.min{background:var(--pos)}
 .g-b em{font-style:normal;font-size:10px;color:rgba(29,29,31,.45)}
 .g-sub{background:#e4e8ee;padding:10px 14px;margin-top:2px}
 .g-sub.dark{background:#d7dde5;border-radius:0 0 14px 14px}
@@ -754,3 +753,19 @@ html[data-theme=sun]{--bg:#fffaf0;--surface:#fff;--surface-2:#fbf6ea;--border:#e
 @media (max-width:1100px){.viz{grid-template-columns:1fr}}
 .errb{font-style:normal;font-size:10.5px;font-weight:700;color:#9a5b00;background:#fff3d6;border:1px solid #f3c76b;border-radius:5px;padding:1px 5px;margin-right:6px;vertical-align:2px;white-space:nowrap}
 .top-x .bagline{margin:0 0 14px;padding:8px 12px;border-radius:8px;background:var(--surface);border:1px solid var(--line);font-size:13px}
+/* ---------- V1.31: calmer cards ---------- */
+.g-tile.best{background:var(--fill)}
+.bestb{font-style:normal;font-size:11px;font-weight:700;color:#fff;background:var(--pos);border-radius:5px;padding:2px 6px;margin-left:8px;vertical-align:3px;letter-spacing:.02em}
+.g-add{min-height:0;height:auto;align-self:start;flex-direction:row;padding:16px;gap:8px;font-size:14px}
+.g-add b{font-size:20px}
+.g-b i.wait{background:linear-gradient(90deg,var(--line) 0%,var(--fill) 50%,var(--line) 100%);background-size:200% 100%;animation:fwshim 1.4s linear infinite;opacity:.9}
+@keyframes fwshim{from{background-position:200% 0}to{background-position:0 0}}
+/* detail: the selected card already names the route on wide screens */
+@media (min-width:721px){.dcard>.head .name,.dcard>.head .sheet-back{display:none}.dcard>.head{justify-content:flex-end;min-height:0;margin-bottom:10px}}
+/* ranking: one action per row; booking sits in the opened row */
+.top-r .c4{justify-content:center}
+.x-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;flex-wrap:wrap}
+.x-foot .xnote{margin:0}
+.x-book{text-decoration:none;display:inline-flex;align-items:center;height:36px;padding:0 16px}
+@media (max-width:720px){.x-book{width:100%;justify-content:center}}
+@media (min-width:721px){.top-hd,.top .top-r{grid-template-columns:26px minmax(150px,1.1fr) minmax(150px,1.3fr) 120px 32px}}
