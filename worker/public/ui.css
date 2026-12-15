@@ -1197,3 +1197,9 @@ html,body{overflow-x:clip}
   .nb-head{padding:12px 16px;font-size:10px}
 }
 @media (min-width:721px){.nb-end small{display:none}}
+.nb-per{font-size:12px;color:var(--text-muted);margin-top:3px}
+.nb-more{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.nb-chip{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;padding:3px 8px;border-radius:6px;background:var(--fill);color:var(--text-2)}
+.nb-chip i{font-style:normal;color:var(--text-muted)}.nb-chip .drop{font-weight:700}
+.nb-chip.ok{background:#e3ecf5;color:var(--text)}.nb-chip.ok .drop{color:var(--acc)}
+.nb-chip.na{background:none;border:1px dashed var(--bar);color:var(--text-muted)}

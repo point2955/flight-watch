@@ -94,9 +94,9 @@ function weekly(curve) {
 /** One tinted tile per route: price, monthly-low bars, cheapest date, vs average. */
 // destination photos (Unsplash, free licence); clouds when the destination has none
 const U = (id, w = 1200) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=70`;
-const PHOTO = [[/HND|NRT|TYO/, "photo-1513407030348-c983a97b98d8"], [/PUS/, "photo-1638591751482-1a7d27fcea15"], [/AKJ/, "photo-1640295506398-e862fe2e515c"], [/CTS|SPK/, "photo-1645611539916-e9b328d3832c"], [/HKD/, "photo-1637410909576-39822b1f254e"],
+const PHOTO = [[/HND|NRT|TYO/, "photo-1513407030348-c983a97b98d8"], [/PUS/, "photo-1638591751482-1a7d27fcea15"], [/AKJ/, "photo-1629725593792-727bbe2255b2"], [/CTS|SPK/, "photo-1645611539916-e9b328d3832c"], [/HKD/, "photo-1637410909576-39822b1f254e"],
   [/FUK/, "photo-1605088298038-2876387a80c1"], [/ICN|GMP|SEL/, "photo-1546874177-9e664107314e"], [/KIX|ITM|UKB|OSA/, "photo-1589452271712-64b8a66c7b71"],
-  [/TAS|SKD|BHK/, "photo-1733586092622-1b3201e802a5"], [/CMB/, "photo-1566296314736-6eaac1ca0cb9"], [/NGO/, "photo-1747546314703-6c4fc20c5a37"], [/OKA/, "photo-1754228811035-d220f70b86d9"]];
+  [/TAS|SKD|BHK/, "photo-1733586092622-1b3201e802a5"], [/CMB/, "photo-1566296314736-6eaac1ca0cb9"], [/NGO/, "photo-1747546314703-6c4fc20c5a37"], [/OKA/, "photo-1785733249951-4d7bc8fb8472"]];
 const CLOUDS = "photo-1603437873662-dc1f44901825";
 const photo = (sp, w) => U((PHOTO.find(([re]) => re.test(sp.d)) || [0, CLOUDS])[1], w);
 const PLANE = '<path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/>';
@@ -556,13 +556,18 @@ async function promos() {
   const row = (p) => { const c = p.check;
     const detail = c ? h("div", { class: "nb-chk mono" }, h("span", {}, `${c.o} ✈ ${c.d}`), h("span", {}, apName(c.d)), h("span", {}, c.days ? `來回 ${c.days} 天` : "單程"), h("span", {}, `${md(c.dep)} 出發`),
       h("b", {}, money(c.p)), h("span", { class: "nb-typ" }, `行情 ${money(c.lo)}${c.hi ? `–${money(c.hi).replace("NT$", "")}` : ""}`)) : null;
+    const period = [p.sale && `銷售 ${p.sale}`, p.travel && `旅行 ${p.travel}`].filter(Boolean).join("・");
+    const all = (p.checks || []).filter((x) => !c || x.d !== c.d || x.p !== c.p);
+    const priced = new Set((p.checks || []).map((x) => x.d)), none = (p.tried || []).filter((d) => !priced.has(d));
+    const chips = all.length || none.length ? h("div", { class: "nb-more" }, all.map((x) => h("span", { class: "nb-chip" + (x.cheap ? " ok" : "") }, `${apName(x.d)} ${money(x.p)}`, h("i", {}, `行情 ${money(x.lo).replace("NT$", "")}`), dropEl(x.off))),
+      none.map((d) => h("span", { class: "nb-chip na" }, `${apName(d)} 查無航班`))) : null;
     return h("a", { class: "nb-row " + p.status, href: p.url, target: "_blank", rel: "noopener" },
-      h("div", { class: "nb-al" }, p.airline), h("div", { class: "nb-main" }, h("div", { class: "nb-t" }, p.title), detail),
+      h("div", { class: "nb-al" }, p.airline), h("div", { class: "nb-main" }, h("div", { class: "nb-t" }, p.title), period ? h("div", { class: "nb-per" }, period) : null, detail, chips),
       h("div", { class: "nb-end mono" }, h("small", {}, "截止"), left(p.end)),
       h("div", { class: "nb-v" }, h("span", { class: "nb-badge" }, VERDICT[p.status], p.status === "cheap" && c ? [" ", dropEl(c.off)] : null))); };
   const n = L.filter((p) => p.status === "cheap").length;
   return h("section", { class: "deals", id: "deals" }, h("h2", {}, planeIcon(), "促銷布告欄"),
-    h("div", { class: "h2s" }, `本日 ${L.length} 檔航空促銷，每檔都實際查過票價；其中 ${n} 檔低於一般行情`),
+    h("div", { class: "h2s" }, `每日即時彙整各航空公司促銷活動，並逐檔實際查價、比對一般行情。本日 ${L.length} 檔，${n} 檔低於行情。`),
     h("div", { class: "nboard" }, h("div", { class: "nb-head mono" }, h("span", {}, "NOTICE・AIRLINE PROMOTIONS"), h("span", {}, `UPDATED ${String(j.day || today).slice(5).replace("-", "/")}`)),
       h("div", { class: "nb-cols mono" }, h("span", {}, "航空"), h("span", {}, "促銷內容・實查行程"), h("span", {}, "截止"), h("span", {}, "實查結果")),
       L.map(row)));
