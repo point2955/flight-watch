@@ -572,6 +572,15 @@ async function promos() {
       h("div", { class: "nb-cols mono" }, h("span", {}, "航空"), h("span", {}, "促銷內容・實查行程"), h("span", {}, "截止"), h("span", {}, "實查結果")),
       L.map(row)));
 }
+// where the route detail opens on a wide screen; ?dt= shows a switcher to compare (bottom / inline / drawer / modal)
+const DT = [["bottom", "卡片最下方（目前）"], ["inline", "插在那一排正下方"], ["drawer", "右側抽屜"], ["modal", "置中視窗"]];
+let DT_MODE = (() => { const q = new URLSearchParams(location.search).get("dt"); return DT.some(([k]) => k === q) ? q : "bottom"; })();
+if (new URLSearchParams(location.search).has("dt")) addEventListener("load", () => {
+  const bar = h("div", { class: "wmbar" }, h("b", {}, "詳細頁開啟方式"), DT.map(([k, n]) => h("button", { class: k === DT_MODE ? "on" : "", onclick: (e) => {
+    DT_MODE = k; history.replaceState(0, "", "?dt=" + k); bar.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === e.currentTarget));
+    const sel = document.querySelector(".g-col.pick.sel"); if (sel) { sel.click(); setTimeout(() => sel.click(), 50); } } }, n)));
+  document.body.append(bar);
+});
 function home() {
   const mods = DATA.modules, sum = document.getElementById("sum");
   // every route is one small card; a route belongs to the monitor that created it
@@ -604,11 +613,22 @@ function home() {
     const bar = h("div", { class: "card dcard", style: "margin-top:16px" }, h("div", { class: "head" }, h("button", { class: "btn ico sheet-back", "aria-label": "返回", onclick: close }, "‹"), h("span", { class: "name" }, h("b", {}, r.place), h("small", {}, `${routeText(r.spec)}・${daysText(r.spec)}`)), h("span", { class: "sp" }),
       h("button", { class: "btn", onclick: () => edit(m, r.key) }, "編輯設定"), h("span", { style: "width:8px" }), del(m, "刪除", r.key)), h("div", {}));
     slot.replaceChildren(bar); showDetail(bar.lastChild, r, m.id, { bare: true });
-    // on a phone the detail is its own full-screen page; on a wide screen it opens under the cards
-    if (matchMedia("(max-width:720px)").matches) { bar.classList.add("sheet"); document.body.classList.add("sheet-open"); bar.scrollTop = 0; }
-    else bar.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    slot.className = "dslot"; grid.after(slot);
+    // on a phone the detail is its own full-screen page; on a wide screen it follows the chosen layout (DT_MODE)
+    if (matchMedia("(max-width:720px)").matches) { bar.classList.add("sheet"); document.body.classList.add("sheet-open"); bar.scrollTop = 0; return; }
+    if (DT_MODE === "inline") {          // right under the row of the clicked card
+      const card = grid.querySelector(".g-col.pick.sel"), cards = [...grid.children].filter((c) => c !== slot);
+      const rowEnd = cards.filter((c) => c.offsetTop === card.offsetTop).at(-1);
+      slot.className = "dslot dt-inline"; rowEnd.after(slot); bar.style.marginTop = "0";
+      requestAnimationFrame(() => card.scrollIntoView({ behavior: "smooth", block: "start" }));
+    } else if (DT_MODE === "drawer" || DT_MODE === "modal") {
+      slot.className = "dslot dt-" + DT_MODE; bar.classList.add("float");
+      slot.prepend(h("div", { class: "dback", onclick: close }));
+      document.body.classList.add("float-open"); bar.scrollTop = 0;
+      const esc = (e) => { if (e.key === "Escape") { close(); removeEventListener("keydown", esc); } }; addEventListener("keydown", esc);
+    } else bar.scrollIntoView({ behavior: "smooth", block: "nearest" });
   };
-  for (const x of priced) { const t = routeTile(x.r, x.r === best, (r) => (r ? open(x) : (slot.replaceChildren(), document.body.classList.remove("sheet-open")))); t.dataset.key = `${x.m.id}|${x.r.key}`; grid.append(t); }
+  for (const x of priced) { const t = routeTile(x.r, x.r === best, (r) => (r ? open(x) : (slot.replaceChildren(), slot.className = "", grid.after(slot), document.body.classList.remove("sheet-open", "float-open")))); t.dataset.key = `${x.m.id}|${x.r.key}`; grid.append(t); }
   for (const x of waiting) { const t = routeTile(x.r, false, () => {});
     t.append(h("div", { class: "c-wait" }, x.m.status === "pending"
       ? [h("div", { class: "g-k" }, "待信箱驗證"), h("div", { style: "display:flex;gap:6px;margin-top:6px" }, h("button", { class: "btn", style: "flex:1", onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await api(`/api/modules/${x.m.id}/resend`, { method: "POST", id: x.m.id }); toast("驗證信已重新寄出。"); } catch (er) { toast(er.message, true); } b.disabled = false; } }, "重寄驗證信"), del(x.m, "刪除", x.r.key))]

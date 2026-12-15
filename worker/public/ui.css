@@ -1205,3 +1205,21 @@ html,body{overflow-x:clip}
 .nb-chip.na{background:none;border:1px dashed var(--bar);color:var(--text-muted)}
 .nb-al{display:flex;flex-direction:column;gap:3px}.nb-src{font-size:10.5px;font-weight:500;color:var(--text-muted)}.nb-src.off{color:var(--acc);font-weight:700}
 @media (max-width:720px){.nb-al{flex-direction:row;align-items:baseline;gap:8px}}
+
+/* route detail placement options (wide screens) */
+.dslot.dt-inline{grid-column:1/-1}
+.dslot.dt-inline .dcard{animation:fwrise .35s cubic-bezier(.2,.8,.2,1) both;box-shadow:0 0 0 2px var(--acc),0 18px 40px rgba(29,42,58,.12)}
+body.float-open{overflow:hidden}
+.dback{position:fixed;inset:0;z-index:45;background:rgba(15,25,38,.38);backdrop-filter:blur(2px);animation:fwfade .2s ease both}
+@keyframes fwfade{from{opacity:0}}
+.dcard.float{position:fixed;z-index:46;margin:0!important;overflow-y:auto;background:var(--bg);box-shadow:0 30px 80px rgba(15,25,38,.3)}
+.dslot.dt-drawer .dcard.float{top:0;right:0;bottom:0;width:min(820px,64vw);border-radius:20px 0 0 20px;padding:20px 24px;animation:fwdrawer .32s cubic-bezier(.2,.8,.2,1) both}
+.dslot.dt-modal .dcard.float{top:5vh;left:50%;width:min(1120px,92vw);max-height:90vh;transform:translateX(-50%);border-radius:20px;padding:22px 26px;animation:fwmodal .28s cubic-bezier(.2,.8,.2,1) both}
+@keyframes fwdrawer{from{transform:translateX(100%)}}
+@keyframes fwmodal{from{opacity:0;transform:translate(-50%,16px)}}
+.dcard.float>.head .name{display:flex!important;margin-right:auto}
+.dcard.float>.head .sheet-back{display:inline-flex!important;align-items:center;justify-content:center;width:38px;height:38px;font-size:0;order:9;margin-left:8px}
+.dcard.float>.head .sheet-back:after{content:"✕";font-size:16px}
+.dcard.float>.head{position:sticky;top:-20px;z-index:2;background:var(--bg);padding:6px 0 10px;justify-content:flex-start;align-items:center}
+
+.dslot.dt-drawer .dcard.float .viz{grid-template-columns:1fr}
