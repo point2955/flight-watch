@@ -332,3 +332,32 @@ GitHub Actions（每天 09:00、21:00）
 - 桌機／平板：點航線卡片後，詳細頁插在「該卡片所在那一排」的正下方（整列寬），並自動捲到該卡片；再點同一張或點其他卡片即收合／切換。
 - 手機（≤720px）：維持全螢幕詳細頁。
 - 其他方式（卡片最下方、右側抽屜、置中視窗）保留在 ?dt= 供比較。
+
+## 19. Google 登入個人版（規劃中，V 2.0，ADR-055）
+
+### 決定（Ken，2026-12-15）
+- 登入方式：Google 帳號（Google Identity Services），右上角「使用 Google 登入」。
+- 登入後只看自己的航線，另有「與我共享」一區。
+- 共享以「整個帳號」為單位：在帳號設定輸入對方 Gmail，之後新增的航線也自動共享；可隨時取消。對方不需事先註冊，首次用該 Gmail 登入即可看到。
+- 共享對象權限：只能查看（價格、詳細頁），不能編輯或刪除；可自行選擇是否收該航線的降價通知（寄到自己的信箱）。（Ken 未另指定，採建議的「只能看」）
+- 未登入訪客：可看首屏、促銷布告欄、介紹；看不到任何人的航線，看板（DEPARTURES）與數據格改顯示說明文字或隱藏個人資料。
+- 通知信箱：新增航線時預設帶入 Google 信箱，確認「通知寄到 xxx@gmail.com？」；Google 信箱免驗證信，改填其他信箱才寄驗證信。
+- 舊資料：現有航線依通知信箱自動歸給對應帳號；「找回我的航線」流程移除。
+
+### 資料結構
+- modules 新增 owner TEXT（擁有者 Google 信箱，小寫）。
+- 新表 shares (owner TEXT, viewer TEXT, created_at TEXT, PRIMARY KEY (owner, viewer))。
+- 登入狀態：HttpOnly、Secure、SameSite=Lax 的簽章 cookie（內含信箱與到期時間，30 天），簽章金鑰由部署流程從既有 CLOUDFLARE_API_TOKEN 衍生，不新增密鑰。
+
+### 驗證與安全
+- 伺服器驗證 Google ID token：RS256 簽章（Google 公開金鑰）、aud = 本站 OAuth 用戶端 ID、iss = accounts.google.com、email_verified = true、未過期。
+- 所有航線 API 以登入信箱判斷權限：擁有者可讀寫；共享對象唯讀；其他人 404。
+- CSP 加入 accounts.google.com（script、frame、connect）。
+
+### 邊界條件
+- 一條航線的通知信箱有多個時，歸給第一個收件信箱；無法對應的航線歸給 Ken。
+- 共享對象刪除自己的帳號或擁有者取消共享，共享區即時消失。
+- 登出後回到訪客畫面。
+
+### 待 Ken 提供
+- Google Cloud Console 建立的「OAuth 2.0 用戶端 ID」（網頁應用程式；授權 JavaScript 來源 https://fly.skumaflights.workers.dev）。用戶端 ID 是公開值，不是密鑰。
