@@ -250,7 +250,9 @@ function legBlock(L, title, a, withBag) {
 function legsView(a) {
   const L = a?.l || [], R = a?.r || [];
   if (!L.length) return h("div", {}, bagText(a) ? h("div", { class: "bagline" }, `託運行李：${bagText(a)}`) : null, h("div", { class: "lg-empty" }, "航班時刻與機上設備將於下次查價後提供。"));
-  return h("div", { class: "trip-legs" + (R.length ? " two" : "") }, legBlock(L, R.length ? "去程" : null, a, true), R.length ? legBlock(R, "回程", a, false) : null);
+  // baggage belongs to the ticket, not to one direction: one line above both columns keeps the two lists aligned row for row
+  return h("div", {}, bagText(a) ? h("div", { class: "bagline" }, `託運行李：${bagText(a)}`) : null,
+    h("div", { class: "trip-legs" + (R.length ? " two" : "") }, legBlock(L, R.length ? "去程" : null, a, false), R.length ? legBlock(R, "回程", a, false) : null));
 }
 /** The cheapest trips: dates, carrier, timing, how it compares, and a booking link. */
 function topDays(curve, onPick, n = 10, r = null, onN = null) {
