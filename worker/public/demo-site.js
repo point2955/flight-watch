@@ -175,7 +175,7 @@ function heroI(R, best) {
         rows.map((r, i) => h("div", { class: "br" }, h("span", {}, r.place.split(" ").pop()), flap(h("span", { class: "mono" }), md(r.dep).replace(/（.）/, ""), 300 + i * 120),
           flap(h("span", { class: "mono pr" }), money(r.low), 400 + i * 120), h("span", { class: "st" + (off(r) >= 20 ? " hot" : "") }, off(r) >= 20 ? `低點 ▼${off(r)}%` : `▼${off(r)}%`))))),
     h("div", { class: "fstats rise", style: "animation-delay:.24s" }, h("div", {}, h("b", {}, R.length), h("span", { class: "mono" }, "條航線，正在等待")), best ? h("div", {}, h("b", {}, money(best.low)), h("span", { class: "mono" }, `此刻最溫柔的價格・${best.place.split(" ").pop()}`)) : null,
-      h("div", {}, h("b", {}, nextRun()), h("span", { class: "mono" }, "下一次看看天空")), h("div", {}, h("b", {}, "365"), h("span", { class: "mono" }, "天，每一天都看")))));
+      R[0] ? h("div", {}, h("b", {}, `▼${off(R[0])}%`), h("span", { class: "mono" }, `比平時更低，最多・${R[0].place.split(" ").pop()}`)) : null, h("div", {}, h("b", {}, "365"), h("span", { class: "mono" }, "天，每一天都看")))));
 }
 const COPY_I = { routes: ["正在等待的航線", "依低於平時的程度排列，越前面越值得出發"], kick: "ABOUT", why: "不必每天盯著票價", whyP: "票價像天氣，每個小時都在變。促銷總在上午十點、中午十二點悄悄開賣，錯價則往往只停留幾個小時。我們把未來一年的每一天都看過一遍，記下它們的高低起伏，等到對的那一天，再輕輕提醒你。",
   whyL: ["未來十二個月，每一個出發日", "去程與回程、機型與座位，一次看清楚", "疑似錯價，當場複查後立刻寄出"], how: "三件事，交給我們", steps: [["寫下目的地", "想去的城市、想待的天數，信箱可以晚點再填。"], ["交給時間", "每天四次，替你走完未來一年的每一天。"], ["收到那封信", "當價格落到低點，或出現罕見的錯價，信會先抵達。"]] };
