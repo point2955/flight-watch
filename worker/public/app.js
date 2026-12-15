@@ -231,7 +231,8 @@ function boardingPass() {
 function passFlap(el) {
   const sp = Object.values(DATA.routes || {}).map((r) => [String(r.spec.d).split("/")[0], r.place.split(" ").pop()]), L = sp.length ? sp : [["NRT", "東京"], ["FUK", "福岡"], ["PUS", "釜山"]];
   const to = el.querySelector(".bp-to"), nm = el.querySelector(".bp-toname"); let i = 0; const AZ = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-  const show = () => { if (!el.isConnected) return; const [code, name] = L[i++ % L.length]; nm.textContent = name;
+  let seen = false;
+  const show = () => { if (!el.isConnected) { if (seen) return; return setTimeout(show, 200); } seen = true; const [code, name] = L[i++ % L.length]; nm.textContent = name;
     to.replaceChildren(...[...code].map(() => h("span", { class: "fl" }, " ")));
     [...code].forEach((c, j) => { let n = 0; const steps = still ? 0 : 6 + j * 3; const t = setInterval(() => { to.children[j].textContent = n++ < steps ? AZ[(Math.random() * 26) | 0] : c; if (n > steps) clearInterval(t); }, 50); });
     setTimeout(show, 3200); };
