@@ -545,15 +545,23 @@ function sortable(grid) {
   grid.addEventListener("pointerup", end); grid.addEventListener("pointercancel", end);
 }
 /** Airline promotions found by the daily search (promos.json); the ones touching a monitored destination come first. */
-async function promos(mine) {
-  const r = await fetch("/promos.json", { cache: "no-store" }); if (!r.ok) return null;
+async function promos() {
+  // only promotions that were priced on Google Flights and came in below the usual range for that trip
+  const r = await fetch("/api/promos", { cache: "no-store" }); if (!r.ok) return null;
   const j = await r.json(), today = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
-  const L = (j.items || []).filter((p) => p.title && /^https:\/\//.test(p.url || "") && (!p.end || p.end >= today)).map((p) => ({ ...p, hit: (p.dests || []).some((c) => mine.has(c)) })).sort((a, b) => b.hit - a.hit);
+  const L = (j.items || []).filter((p) => p.check && /^https:\/\//.test(p.url || "") && (!p.end || p.end >= today));
   if (!L.length) return null;
-  return h("section", { class: "promo rise" }, h("div", { class: "promo-h" }, h("b", {}, "航空促銷"), h("small", {}, `更新於 ${fd(j.updated)}`)),
-    ...L.slice(0, 8).map((p) => h("a", { class: "promo-r" + (p.hit ? " hit" : ""), href: p.url, target: "_blank", rel: "noopener" },
-      h("span", { class: "pa" }, p.airline || ""), h("span", { class: "pt" }, h("b", {}, p.title), h("small", {}, [p.sale && `銷售 ${p.sale}`, p.travel && `出發 ${p.travel}`].filter(Boolean).join("　"))),
-      p.hit ? h("span", { class: "ph2" }, "監控航線") : null, h("span", { class: "pgo" }, "›"))));
+  const left = (end) => { if (!end) return null; const n = Math.round((Date.parse(end) - Date.parse(today)) / 864e5); return n <= 0 ? "今天截止" : `剩 ${n} 天`; };
+  return h("section", { class: "deals", id: "deals" }, h("h2", {}, planeIcon(), "真的便宜的促銷"),
+    h("div", { class: "h2s" }, "每檔促銷都實際查過票價，只列出低於一般行情的"),
+    h("div", { class: "deal-row" }, L.slice(0, 6).map((p) => { const c = p.check;
+      return h("a", { class: "deal", href: p.url, target: "_blank", rel: "noopener" },
+        h("div", { class: "dl-top" }, h("b", {}, p.airline), c.watched ? h("i", { class: "dl-tag" }, "等待中的航線") : null, p.end ? h("span", { class: "dl-left mono" }, left(p.end)) : null),
+        h("div", { class: "dl-title" }, p.title),
+        h("div", { class: "dl-route mono" }, h("span", {}, c.o), h("i", { class: "dots" }), planeIcon("sm"), h("i", { class: "dots" }), h("span", {}, c.d), h("em", {}, c.days ? `來回・${c.days} 天` : "單程")),
+        h("div", { class: "dl-price" }, h("b", {}, money(c.p)), h("span", { class: "dl-off" }, "低於行情 ", dropEl(c.off))),
+        h("div", { class: "dl-sub" }, `${apName(c.d)}・${md(c.dep)} 出發・一般行情 ${money(c.lo)}${c.hi ? `–${money(c.hi).replace("NT$", "")}` : ""}`),
+        h("div", { class: "dl-go" }, "查看活動 ↗")); })));
 }
 function home() {
   const mods = DATA.modules, sum = document.getElementById("sum");
@@ -605,7 +613,7 @@ function home() {
   sum.replaceChildren(h("span", {}, h("b", {}, items.length), " 條航線"), h("span", {}, "下次查價 ", h("b", {}, nextRun())), h("span", {}, "每日查價 4 次"));
   const promo = h("div", {});
   $app.replaceChildren(h("section", { id: "routes" }, h("h2", {}, planeIcon(), "正在等待的航線"), h("div", { class: "h2s" }, "依低於平時的程度排列，越前面越值得出發"), grid, slot), promo, ...siteFoot());
-  promos(new Set(items.flatMap((x) => String(x.r.spec.d).split("/")))).then((n) => n && promo.replaceWith(n)).catch(() => {});
+  promos().then((n) => n && promo.replaceWith(n)).catch(() => {});
 }
 
 // ---------- create / edit panel ----------

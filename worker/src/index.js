@@ -168,6 +168,10 @@ async function api(request, env, url) {
       html: renderMail({ mail: n.mail, name: n.name, items: SAMPLE_ITEMS, type: "降價通知（範例）", intro: `找到 ${SAMPLE_ITEMS.length} 筆降價機票。`, footer: "這是預覽，內容為範例資料。" }) });
   }
 
+  if (p === "/api/promos") {
+    const r = await db.prepare("SELECT v FROM settings WHERE k = 'promos_checked'").first();
+    return json(r ? JSON.parse(r.v) : { day: null, items: [] });
+  }
   if (p === "/api/mine") {
     const day = taipeiDay(), gone = [];
     const ids = (await db.prepare("SELECT id FROM modules ORDER BY created_at DESC LIMIT 200").all()).results.map((r) => r.id);
@@ -371,6 +375,11 @@ async function runner(request, env, url) {
   if (!safeEq(await hmac(env.RUNNER_SECRET, `${ts}\n${request.method}\n${p}${url.search}\n${await sha256(raw)}`), sig)) return fail(401, "bad signature");
   const b = raw ? JSON.parse(raw) : {};
 
+  if (p === "/runner/promos") {   // promotions that were priced and found below Google's typical range
+    const items = (b.items || []).slice(0, 20).filter((x) => /^https:\/\//.test(x.url || ""));
+    await db.prepare("INSERT INTO settings (k, v) VALUES ('promos_checked', ?1) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(JSON.stringify({ day: b.day, items })).run();
+    return json({ ok: true, n: items.length });
+  }
   if (p === "/runner/keys") {
     const r = await db.prepare(`SELECT q.key, q.spec, q.split, m.id, m.config, m.baseline_sent FROM modules m
       JOIN module_queries mq ON mq.module_id = m.id JOIN queries q ON q.key = mq.key WHERE m.status = 'active'`).all();

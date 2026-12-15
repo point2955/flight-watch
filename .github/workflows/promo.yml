@@ -1,0 +1,62 @@
+name: promo
+# Checks whether each airline promotion is genuinely cheap, by pricing it on Google Flights.
+# Runs right after the daily promotion update (a push that changes promos.json), and once a day as a backup.
+# Jobs with secrets (plan, post) never install third-party code; the job that runs the scraper never receives secrets.
+on:
+  push:
+    branches: [main]
+    paths: [worker/public/promos.json]
+  schedule:
+    - cron: "50 5 * * *"    # 13:50 Taipei backup
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: promo
+  cancel-in-progress: true
+env:
+  FW_URL: https://fly.skumaflights.workers.dev
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: sleep 120    # let the deploy of the new promos.json finish first
+        if: github.event_name == 'push'
+      - env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: python -m runner.promo_plan promo_plan.json
+      - uses: actions/upload-artifact@v4
+        with: {name: promo-plan, path: promo_plan.json, retention-days: 3}
+  check:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements-scan.txt
+      - uses: actions/download-artifact@v4
+        with: {name: promo-plan}
+      - run: python -m runner.scan promo_plan.json promo_results.json
+      - uses: actions/upload-artifact@v4
+        with: {name: promo-results, path: promo_results.json, retention-days: 3}
+  post:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - uses: actions/download-artifact@v4
+        with: {name: promo-plan}
+      - uses: actions/download-artifact@v4
+        with: {name: promo-results}
+      - env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: python -m runner.promo_post promo_plan.json promo_results.json
