@@ -100,6 +100,45 @@ function heroE(R, best) {
     h("div", { class: "estrip" }, h("div", { class: "wrap" }, R.slice(1, 5).map((r) => h("div", {}, h("small", {}, r.place.split(" ").pop()), h("b", {}, money(r.low)), h("em", {}, `▼${off(r)}%`))))));
 }
 
+/* F: A's structure, own details — glass search card, no tab pills, ink + amber */
+function heroF(R, best) {
+  return h("div", { class: "hero heroF", style: `background-image:linear-gradient(180deg,rgba(14,17,22,.55),rgba(14,17,22,.88)),url(${HERO})` }, h("div", { class: "wrap" }, navD(),
+    h("div", { class: "fgrid" },
+      h("div", {}, h("div", { class: "kick rise" }, "FARE WATCH・12 MONTHS"), h("h1", { class: "rise", style: "animation-delay:.06s" }, "全年最低價，", h("br"), "每天替你盯著。"),
+        h("div", { class: "sub rise", style: "animation-delay:.12s" }, "設定一次，未來一年每個出發日每天查價四次。")),
+      h("div", { class: "glass rise", style: "animation-delay:.16s" },
+        h("div", { class: "gtitle" }, "新增監控"),
+        h("label", {}, h("span", {}, "目的地"), h("b", { class: "ph" }, "城市、機場或地區")),
+        h("div", { class: "g2" }, h("label", {}, h("span", {}, "出發地"), h("b", {}, "桃園 TPE")), h("label", {}, h("span", {}, "天數"), h("b", {}, "5–7 天"))),
+        h("button", {}, "開始監控 →"))),
+    h("div", { class: "fstats rise", style: "animation-delay:.24s" }, h("div", {}, h("b", {}, R.length), h("span", {}, "條航線監控中")), best ? h("div", {}, h("b", {}, money(best.low)), h("span", {}, `目前最划算・${best.place.split(" ").pop()}`)) : null, h("div", {}, h("b", {}, nextRun()), h("span", {}, "下次查價")), h("div", {}, h("b", {}, "4 次"), h("span", {}, "每日查價")))));
+}
+
+/* G: C in light — paper white, ink type, mono labels, grayscale photos */
+function G(R) { const el = C(R); el.classList.add("Glight"); return el; }
+
+/* H: editorial magazine — serif headlines, thin rules, asymmetric photo grid */
+function H(R) {
+  const best = R[0], rest = R.slice(1, 7);
+  return h("div", { class: "H" },
+    h("div", { class: "wrap" },
+      h("nav", {}, h("span", { class: "hb" }, "SKUMA FLIGHTS"), h("span", { class: "hm" }, `Vol. 01 — ${new Date().getFullYear()} 冬季號`), h("button", {}, "新增航線")),
+      h("div", { class: "hrule" }),
+      h("div", { class: "hhero" },
+        h("div", {}, h("div", { class: "hkick" }, "本期封面"), h("h1", { class: "rise" }, "等一張", h("br"), h("em", {}, "剛剛好"), "的機票"),
+          h("p", { class: "rise", style: "animation-delay:.1s" }, "票價每小時都在變。我們每天四次走完未來一年的每一天，把最划算的那幾天留給你。"),
+          best ? h("div", { class: "hcover rise", style: "animation-delay:.18s" }, h("small", {}, "封面航線"), h("b", {}, `${best.place}　${money(best.low)}`), h("span", {}, `${trip(best.dep, best.spec.days)}・較平均 ▼ ${off(best)}%`)) : null),
+        best ? h("figure", { class: "rise", style: "animation-delay:.08s" }, h("img", { src: photo(best, 1400), alt: best.place }), h("figcaption", {}, `${best.place}｜Photo: Unsplash`)) : null),
+      h("div", { class: "hrule" }),
+      h("div", { class: "hsec", id: "routes" }, h("h2", {}, "航線目錄"), h("span", {}, `共 ${R.length} 條・依划算程度排序`)),
+      h("div", { class: "hgrid" }, rest.map((r, i) => h("article", { class: "rise" + (i === 0 ? " big" : ""), style: `animation-delay:${0.06 * i}s` },
+        h("div", { class: "hph" }, h("img", { src: photo(r, i === 0 ? 1200 : 700), alt: r.place, loading: "lazy" })),
+        h("div", { class: "hno" }, String(i + 2).padStart(2, "0")), h("h3", {}, r.place), h("div", { class: "hrow" }, h("span", {}, rtext(r.spec)), h("b", {}, money(r.low))), h("p", {}, `${trip(r.dep, r.spec.days)}・較平均 ▼ ${off(r)}%`)))),
+      h("div", { class: "hrule" }),
+      h("div", { class: "hsteps", id: "how" }, STEPS.map(([t, p], i) => h("div", {}, h("span", {}, ["一", "二", "三"][i]), h("h3", {}, t), h("p", {}, p)))),
+      h("footer", {}, h("span", {}, "SKUMA FLIGHTS"), h("span", {}, "票價來源 Google Flights・實際價格以訂票頁為準"))));
+}
+
 /* ---------- B: floating card over a large visual ---------- */
 const HUES = [["#ff7a59", "#ffb36b"], ["#3a7bd5", "#6fb1fc"], ["#11998e", "#38ef7d"], ["#8e54e9", "#c38cff"], ["#e65c00", "#f9d423"], ["#0f2027", "#2c5364"]];
 function B(R) {
@@ -146,7 +185,7 @@ function C(R) {
       h("footer", { class: "mono" }, h("span", {}, "© 2026 SKUMA FLIGHTS"), h("span", {}, "Fares from Google Flights"))));
 }
 
-const V = { A: ["A　深藍搜尋列", (R) => A(R)], D: ["D　低價看板", (R) => A(R, heroD, "tD")], E: ["E　今日最划算", (R) => A(R, heroE, "tE")], B: ["B　浮動卡片＋大圖", B], C: ["C　暗色精品", C] };
+const V = { A: ["A 深藍搜尋列", (R) => A(R)], F: ["F 搜尋卡片版", (R) => A(R, heroF, "tD")], D: ["D 低價看板", (R) => A(R, heroD, "tD")], E: ["E 今日最划算", (R) => A(R, heroE, "tE")], B: ["B 浮動卡片", B], C: ["C 暗色精品", C], G: ["G 亮色精品", G], H: ["H 雜誌編排", H] };
 const R = await load();
 let cur = new URLSearchParams(location.search).get("v") || "A";
 function draw() {
