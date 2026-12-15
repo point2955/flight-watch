@@ -1136,3 +1136,18 @@ html,body{overflow-x:clip}
 }
 @media (max-width:720px){.bp{grid-template-columns:minmax(0,1fr)}.bp-main{min-width:0}.bp-name{font-size:calc((100vw - 76px) / 8.4)}}
 @media (hover:none){.g-col.pick:hover,.g-row>.g-add:hover,.g-col.pick:hover .ph img{transform:none}}
+/* ---- V 1.32.2 phone UX: no yellow notes, thumb-sized controls, no iOS zoom on focus ---- */
+:root{--warn-bg:#eef3f8;--warn-text:#3d5a75}
+.note{border:1px solid #dbe5ef}
+@media (max-width:720px){
+  .btn{height:40px}
+  .btn.ico,.sheet-back{width:40px;height:40px}
+  .dcard>.head .btn{height:38px}
+  .seg{height:40px}.seg>button{min-height:34px}
+  .in,select.in,.panel input,.panel select,.panel textarea{font-size:16px;height:42px}
+  .panel textarea{height:auto}
+  .c-wait .btn{height:40px}
+  .hero .hd .logo{width:36px;height:36px}
+  #panel .x,.panel .close{min-width:40px;min-height:40px}
+}
+@media (max-width:720px){.card.sheet .head .sheet-back{width:40px;height:40px}.topn select.in{height:40px;font-size:16px}}
