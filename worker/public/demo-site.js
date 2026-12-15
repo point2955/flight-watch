@@ -157,7 +157,7 @@ const HEADS = [
   ["先決定去哪裡，", "再等", "便宜", "來找你", "未來 365 天的每一個出發日，", "我們都替你看過一遍。"],
   ["熊熊便宜，", "剛好", "出發", "", "票價交給熊盯著，", "你只需要想好下一站要去哪裡。"],
 ];
-let headI = Math.min(HEADS.length - 1, Math.max(0, (+new URLSearchParams(location.search).get("c") || 1) - 1));
+let headI = Math.min(HEADS.length - 1, Math.max(0, (+new URLSearchParams(location.search).get("c") || 4) - 1));
 const HL = () => HEADS[headI];
 function heroI(R, best) {
   const clock = h("span", { class: "mono iclock" }); const tick = () => { clock.textContent = new Date(Date.now() + 8 * 3600e3).toISOString().slice(11, 19) + "  TAIPEI"; }; tick(); setInterval(tick, 1000);
