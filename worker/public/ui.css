@@ -879,3 +879,17 @@ main h2{display:flex;align-items:center;gap:10px;font-family:var(--serif);font-s
 @media (max-width:460px){.g-row{grid-template-columns:1fr}.board .bh,.board .br{padding:8px 10px}.fpath{display:none}}
 .g-col.wait .c-pr{font-size:22px;color:var(--text-muted)}
 @media (max-width:460px){.board .lw{display:none}.board .bh,.board .br{grid-template-columns:1fr .8fr 1.25fr .7fr}}
+
+/* add-route tile: same size and shape as a route card */
+.g-row>.g-add{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;min-height:0;height:auto;align-self:stretch;padding:0;margin:0;border:0;border-radius:16px;overflow:hidden;background:#fff;color:var(--text);text-align:left;font:inherit;text-transform:none;cursor:pointer;
+  box-shadow:0 1px 2px rgba(29,42,58,.05),0 8px 24px rgba(29,42,58,.07);transition:transform .18s,box-shadow .18s}
+.g-row>.g-add:hover,.g-row>.g-add:focus-visible{transform:translateY(-3px);box-shadow:0 2px 4px rgba(29,42,58,.06),0 16px 34px rgba(29,42,58,.12);outline:none;background:#fff;color:var(--text)}
+.g-add .a-art{height:150px;flex:none;display:grid;place-items:center;color:var(--acc);background:linear-gradient(160deg,#eef3f8,#e3eaf2)}
+.g-add .a-art svg{width:78%;height:auto}
+.g-add .a-in{flex:1;display:flex;flex-direction:column;padding:16px 20px 18px}
+.g-add .a-in b{font-family:var(--serif);font-size:17px;font-weight:900}
+.g-add .a-in small{font-size:13px;line-height:1.7;color:var(--text-muted);margin-top:8px}
+.g-add .a-btn{margin-top:auto;height:40px;border-radius:10px;display:grid;place-items:center;background:var(--hfg);color:#fff;font-weight:700;font-size:14px;transition:background .18s}
+.g-add:hover .a-btn{background:var(--primary-hover)}
+.g-add b{transition:none}.g-add:hover b{transform:none}
+@media (max-width:720px){.g-add .a-art{height:110px}.g-add .a-in{padding:14px}.g-add .a-btn{margin-top:14px}}

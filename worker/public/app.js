@@ -490,7 +490,10 @@ function home() {
       : [h("div", { class: "g-k" }, "首次查價進行中・約 10 分鐘"), h("div", { style: "display:flex;gap:6px;margin-top:6px" }, h("button", { class: "btn", style: "flex:1", onclick: () => edit(x.m, x.r.key) }, "編輯"), del(x.m, "刪除", x.r.key))]));
     t.dataset.key = `${x.m.id}|${x.r.key}`; grid.append(t); }
   sortable(grid);
-  grid.append(h("button", { class: "g-add", onclick: () => openPanel({}) }, h("b", {}, "＋"), "新增航線"));
+  // the "add" tile is a card like the others: a dotted route where a photo would be, then a short invitation
+  const addArt = h("div", { class: "a-art" }); addArt.innerHTML = `<svg viewBox="0 0 260 150" preserveAspectRatio="xMidYMid meet"><path d="M30 118 C 90 40, 170 30, 230 70" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-width="1.6" stroke-dasharray="3 8" stroke-linecap="round"/><circle cx="30" cy="118" r="4" fill="currentColor" fill-opacity=".45"/><circle cx="230" cy="70" r="5" fill="none" stroke="currentColor" stroke-width="1.6"/><g transform="translate(118 36) rotate(70 12 12)" fill="currentColor">${PLANE}</g></svg>`;
+  grid.append(h("button", { class: "g-add", onclick: () => openPanel({}) }, addArt,
+    h("div", { class: "a-in" }, h("b", {}, "下一個目的地"), h("small", {}, "寫下想去的城市與天數，未來一年的每一天都替你看著。"), h("span", { class: "a-btn" }, "＋ 新增航線"))));
   sum.replaceChildren(h("span", {}, h("b", {}, items.length), " 條航線"), h("span", {}, "下次查價 ", h("b", {}, nextRun())), h("span", {}, "每日查價 4 次"));
   const promo = h("div", {});
   $app.replaceChildren(h("section", { id: "routes" }, h("h2", {}, planeIcon(), "正在等待的航線"), h("div", { class: "h2s" }, "依低於平時的程度排列，越前面越值得出發"), grid, slot), promo, ...siteFoot());
