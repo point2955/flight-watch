@@ -33,7 +33,7 @@ def main(plan_path, res_path):
             continue
         row = best.get(i)
         status = "cheap" if row and row["cheap"] else "dear" if row else "unknown"
-        items.append({k: p.get(k) for k in ("airline", "title", "sale", "travel", "end", "url")} | {"status": status, "check": row,
+        items.append({k: p.get(k) for k in ("airline", "title", "sale", "travel", "end", "url", "src")} | {"status": status, "check": row,
                      "checks": sorted(rows.get(i, []), key=lambda r: -r["off"]), "tried": [c["d"] for c in plan["checks"] if c["promo"] == i]})
     items.sort(key=lambda x: ({"cheap": 0, "dear": 1, "unknown": 2}[x["status"]], -(x["check"] or {}).get("off", -999), x.get("end") or "9"))
     api.call("POST", "/runner/promos", {"day": plan["day"], "items": items})

@@ -1203,3 +1203,5 @@ html,body{overflow-x:clip}
 .nb-chip i{font-style:normal;color:var(--text-muted)}.nb-chip .drop{font-weight:700}
 .nb-chip.ok{background:#e3ecf5;color:var(--text)}.nb-chip.ok .drop{color:var(--acc)}
 .nb-chip.na{background:none;border:1px dashed var(--bar);color:var(--text-muted)}
+.nb-al{display:flex;flex-direction:column;gap:3px}.nb-src{font-size:10.5px;font-weight:500;color:var(--text-muted)}.nb-src.off{color:var(--acc);font-weight:700}
+@media (max-width:720px){.nb-al{flex-direction:row;align-items:baseline;gap:8px}}

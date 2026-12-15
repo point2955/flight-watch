@@ -14,7 +14,7 @@ from runner import api
 AIRLINE = {"台灣虎航": "IT", "虎航": "IT", "長榮": "BR", "星宇": "JX", "中華航空": "CI", "華航": "CI", "國泰": "CX", "樂桃": "MM",
            "酷航": "TR", "捷星": "GK", "亞洲航空": "AK", "亞航": "AK", "越捷": "VJ", "濟州": "7C", "真航空": "LJ", "德威": "TW",
            "釜山航空": "BX", "日本航空": "JL", "全日空": "NH", "大韓": "KE", "韓亞": "OZ", "泰國航空": "TG", "新加坡航空": "SQ",
-           "菲律賓航空": "PR", "宿霧太平洋": "5J", "立榮": "B7", "華信": "AE"}
+           "菲律賓航空": "PR", "宿霧太平洋": "5J", "立榮": "B7", "華信": "AE", "易斯達": "ZE", "泰越捷": "VZ", "香港快運": "UO", "樂桃": "MM"}
 ORIGIN = [("台中", "RMQ"), ("高雄", "KHH"), ("松山", "TSA")]          # anything else departs Taoyuan
 METRO = [{"NRT", "HND"}, {"KIX", "ITM", "UKB"}, {"ICN", "GMP"}, {"PVG", "SHA"}, {"PEK", "PKX"}, {"CTS", "OKD"}]
 PER_PROMO = 4       # destinations priced per promotion (watched destinations first)

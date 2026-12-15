@@ -562,12 +562,12 @@ async function promos() {
     const chips = all.length || none.length ? h("div", { class: "nb-more" }, all.map((x) => h("span", { class: "nb-chip" + (x.cheap ? " ok" : "") }, `${apName(x.d)} ${money(x.p)}`, h("i", {}, `行情 ${money(x.lo).replace("NT$", "")}`), dropEl(x.off))),
       none.map((d) => h("span", { class: "nb-chip na" }, `${apName(d)} 查無航班`))) : null;
     return h("a", { class: "nb-row " + p.status, href: p.url, target: "_blank", rel: "noopener" },
-      h("div", { class: "nb-al" }, p.airline), h("div", { class: "nb-main" }, h("div", { class: "nb-t" }, p.title), period ? h("div", { class: "nb-per" }, period) : null, detail, chips),
+      h("div", { class: "nb-al" }, p.airline, h("small", { class: "nb-src" + (p.src === "official" ? " off" : "") }, p.src === "official" ? "官網" : "新聞・旅遊網站")), h("div", { class: "nb-main" }, h("div", { class: "nb-t" }, p.title), period ? h("div", { class: "nb-per" }, period) : null, detail, chips),
       h("div", { class: "nb-end mono" }, h("small", {}, "截止"), left(p.end)),
       h("div", { class: "nb-v" }, h("span", { class: "nb-badge" }, VERDICT[p.status], p.status === "cheap" && c ? [" ", dropEl(c.off)] : null))); };
   const n = L.filter((p) => p.status === "cheap").length;
   return h("section", { class: "deals", id: "deals" }, h("h2", {}, planeIcon(), "促銷布告欄"),
-    h("div", { class: "h2s" }, `每日即時彙整各航空公司促銷活動，並逐檔實際查價、比對一般行情。本日 ${L.length} 檔，${n} 檔低於行情。`),
+    h("div", { class: "h2s" }, "每日即時彙整各航空公司促銷活動。"),
     h("div", { class: "nboard" }, h("div", { class: "nb-head mono" }, h("span", {}, "NOTICE・AIRLINE PROMOTIONS"), h("span", {}, `UPDATED ${String(j.day || today).slice(5).replace("-", "/")}`)),
       h("div", { class: "nb-cols mono" }, h("span", {}, "航空"), h("span", {}, "促銷內容・實查行程"), h("span", {}, "截止"), h("span", {}, "實查結果")),
       L.map(row)));
