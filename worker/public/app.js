@@ -223,7 +223,7 @@ function boardingPass() {
   return h("div", { class: "word wm-pass" }, h("div", { class: "bp" },
     h("div", { class: "bp-main" }, h("div", { class: "bp-top mono" }, h("span", {}, "BOARDING PASS・登機證"), h("span", {}, "SK 365")),
       h("div", { class: "bp-name" }, h("span", {}, "SKUMA"), h("span", { class: "acc" }, "FLIGHTS")),
-      h("div", { class: "bp-route" }, h("div", {}, h("small", { class: "mono" }, "FROM"), h("b", {}, "TPE"), h("span", {}, "台北")), h("i", { class: "dots" }), planeIcon("bp"), h("i", { class: "dots" }),
+      h("div", { class: "bp-route" }, h("div", {}, h("small", { class: "mono" }, "FROM"), h("b", {}, "TPE"), h("span", {}, "台北")), h("i", { class: "dots" }), planeIcon("bpp"), h("i", { class: "dots" }),
         h("div", { class: "to" }, h("small", { class: "mono" }, "TO"), h("b", { class: "bp-to mono" }), h("span", { class: "bp-toname" }))),
       h("div", { class: "bp-row" }, cell("PASSENGER", "熊便宜"), cell("DATE", "365 DAYS"), cell("GATE", "LOW"), cell("SEAT", "WINDOW"))),
     h("div", { class: "bp-stub" }, h("small", { class: "mono" }, "SINCE 2026"), h("div", { class: "bp-dest" }, h("small", { class: "mono" }, "DESTINATION"), h("b", { class: "bp-big mono bp-to" }), h("span", { class: "bp-toname" })), bars, h("small", { class: "mono" }, "SEE YOU IN THE SKY"))));

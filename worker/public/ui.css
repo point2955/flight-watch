@@ -1071,7 +1071,7 @@ main h2{display:flex;align-items:center;gap:10px;font-family:var(--serif);font-s
 .bp-route b{font-family:var(--mono);font-size:40px;font-weight:500;letter-spacing:.04em;line-height:1.1}
 .bp-route span{font-size:13px;color:var(--text-muted)}
 .bp-route .dots{flex:1;height:0;border-top:1.5px dotted var(--bar)}
-.pl-ic.bp{width:26px;height:26px}
+.pl-ic.bpp{width:26px;height:26px}
 .bp-to .fl{display:inline-block;width:1ch;text-align:center}
 .bp-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:20px}
 .bp-c small{display:block;font-size:10px;letter-spacing:.2em;color:var(--text-muted)}.bp-c b{font-size:15px;font-weight:500}
@@ -1124,3 +1124,4 @@ html,body{overflow-x:clip}
 .bp-stub .bp-big{font-family:var(--mono);font-size:58px;font-weight:500;letter-spacing:.04em;color:var(--text);line-height:1.05}
 .bp-dest .bp-toname{font-size:14px;color:var(--acc);font-weight:600}
 @media (max-width:720px){.bp-stub .bp-big{font-size:30px}.bp-dest{align-items:flex-start}}
+.bp-route .to .fl{font-size:inherit;color:inherit}
