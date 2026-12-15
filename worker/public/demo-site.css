@@ -302,3 +302,6 @@ button{font:inherit;cursor:pointer}
 .pal-ink .dbtns .p,.pal-ink .board .st.hot{background:var(--sage-l);color:var(--ink)}.pal-ink .dbtns .p:hover{background:#fff}
 .pal-ink .heroI h1 em,.pal-ink .board .st{color:var(--sage-l)}
 .switch .copyrow{gap:2px}.switch .copyrow button{padding:5px 9px}
+/* split-flap cells keep a fixed size so the board (and the hero beside it) never moves while digits roll */
+.board .fl{width:1ch;min-width:0;height:1.4em;line-height:1.4em;overflow:hidden;vertical-align:middle;white-space:pre;font-family:"JetBrains Mono",ui-monospace,monospace}
+.board .br{height:43px;white-space:nowrap}.board .br > span{overflow:hidden}

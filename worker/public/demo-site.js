@@ -69,7 +69,7 @@ const navD = () => h("nav", {}, h("div", { class: "brand" }, h("i", { html: '<sv
   h("div", { class: "links" }, h("a", { href: "#routes" }, "我的航線"), h("a", { href: "#how" }, "運作方式")), h("button", { class: "cta" }, "＋ 新增航線"));
 
 /* D: departure board — the product's own idea: a live board of what is cheap right now */
-const FLAP = "0123456789NT$,./（）一二三四五六日→ ";
+const FLAP = "0123456789";
 function flap(el, text, delay) {
   const chars = [...text]; el.replaceChildren(...chars.map(() => h("span", { class: "fl" }, " ")));
   chars.forEach((c, i) => { let n = 0; const steps = 6 + ((i * 7) % 9); setTimeout(function step() { el.children[i].textContent = n++ < steps ? FLAP[(Math.random() * FLAP.length) | 0] : c; if (n <= steps) setTimeout(step, 45); }, delay + i * 25); });
