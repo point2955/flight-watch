@@ -196,7 +196,7 @@ function wordmark() {
   else if (k === "invert") el = h("div", { class: "word wm-invert" }, h("div", { class: "wiv" }, h("div", { class: "wiv-a" }, "SKUMA FLIGHTS"), h("div", { class: "wiv-b" }, "SKUMA FLIGHTS")), wmLine());
   else if (k === "echo") el = h("div", { class: "word wm-echo" }, h("div", { class: "wec" }, ...[4, 3, 2, 1].map((n) => h("span", { class: "ec", style: `--n:${n}` }, "SKUMA FLIGHTS")), h("span", { class: "ec0" }, "SKUMA FLIGHTS")), wmLine());
   else if (k === "pass") el = boardingPass();
-  else if (k === "cloud") el = h("div", { class: "word wm-cloud" }, h("div", { class: "wcl", style: `background-image:url(${U(CLOUDS, 2000)})` }, "SKUMA FLIGHTS"), wmLine());
+  else if (k === "cloud") el = h("div", { class: "word wm-cloud" }, h("div", { class: "wcl", style: `background-image:url(${U("photo-1543797414-a0c3ad076f7c", 2000)})` }, "SKUMA FLIGHTS"), wmLine());
   else if (k === "scroll") { const ph = (sp) => h("i", { class: "wsc-ph", style: `background-image:url(${photo(sp, 400)})` });
     const sps = destSpecs(), row = (cls, parts) => h("div", { class: "wsc-row " + cls }, h("div", { class: "wsc-track" }, ...[0, 1].map(() => h("div", { class: "wsc-run" }, parts()))));
     el = h("div", { class: "word wm-scroll" }, row("r1", () => ["SKUMA", ph(sps[0]), "FLIGHTS", ph(sps[1] || sps[0]), "SKUMA", ph(sps[2] || sps[0]), "FLIGHTS", ph(sps[3] || sps[0])]),

@@ -1116,3 +1116,5 @@ main h2{display:flex;align-items:center;gap:10px;font-family:var(--serif);font-s
 .wsw-w[style*='--n: 6']{animation-name:wsw6}
 .wcl{background-color:#3d5a75;background-blend-mode:luminosity}
 html,body{overflow-x:clip}
+.wcl{background-color:transparent;background-blend-mode:normal;background-size:260% auto;background-position:30% 62%}
+@keyframes wcl{to{background-position:70% 58%}}
