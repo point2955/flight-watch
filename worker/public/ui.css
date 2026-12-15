@@ -915,3 +915,53 @@ main h2{display:flex;align-items:center;gap:10px;font-family:var(--serif);font-s
 .word .w3{flex-basis:100%;display:flex;align-items:center;gap:12px;font-size:12px;font-weight:500;letter-spacing:.2em;color:var(--text-muted);margin-top:22px}
 .word .w3 .dots{flex:1;height:0;border-top:1.5px dotted var(--bar)}
 @media (max-width:720px){.word .w2{-webkit-text-stroke:1.2px var(--text)}.word{margin-top:64px}}
+
+.s-no{display:none}
+/* ---- wordmark treatments ---- */
+.wmbar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px;padding:6px 8px;max-width:calc(100vw - 24px);background:rgba(255,255,255,.95);backdrop-filter:blur(12px);border:1px solid var(--border);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.16);text-transform:none}
+.wmbar b{font-size:12px;color:var(--text-muted);margin:0 8px;font-weight:600}
+.wmbar button{border:0;background:none;padding:7px 11px;border-radius:8px;font:inherit;font-size:13px;font-weight:600;color:var(--text);cursor:pointer}.wmbar button.on{background:var(--text);color:#fff}
+.word .ch{display:inline-block}
+/* 翻牌: mono letters roll like a departure board */
+.wm-flap .wf{display:flex;font-weight:500;letter-spacing:0;color:var(--text);font-size:min(120px,calc((100vw - 64px) / 8.2))}
+.wm-flap .ch{width:1ch;text-align:center;margin-right:.06em;padding:.06em 0;border-radius:.08em;background:linear-gradient(180deg,#fff 49.5%,#eef2f6 50.5%);box-shadow:0 1px 0 rgba(29,42,58,.08),0 6px 14px rgba(29,42,58,.06)}
+.wm-flap .ch:nth-child(6){background:none;box-shadow:none}
+.wm-flap.go .ch{animation:wflip .18s ease-out calc(var(--k) * 40ms) 6}
+@keyframes wflip{50%{transform:perspective(400px) rotateX(-70deg)}}
+/* 飛機拉字: a plane flies across and the words appear in its wake */
+.wm-plane .wp-box{position:relative;flex-basis:100%;white-space:nowrap}
+.wm-plane .wp-ghost .w1{color:transparent;-webkit-text-stroke:1.5px #d3dbe4}.wm-plane .wp-ghost .w2{-webkit-text-stroke:1.5px #d3dbe4}
+.wm-plane .wp-ink{position:absolute;inset:0;clip-path:inset(0 0 0 0)}
+.wm-plane .wp-ink .w1{color:var(--text)}
+.wm-plane .wp-trail{position:absolute;left:0;top:50%;height:0;width:100%;border-top:2px dotted var(--acc);opacity:0}
+.pl-ic.wp{position:absolute;top:50%;left:100%;width:.42em;height:.42em;margin:-.21em 0 0 -.1em;color:var(--acc);opacity:0}
+.wm-plane.go .wp-ink{animation:wpin 2.6s cubic-bezier(.45,0,.2,1) both}
+.wm-plane.go .pl-ic.wp{animation:wpfly 2.6s cubic-bezier(.45,0,.2,1) both}
+.wm-plane.go .wp-trail{animation:wptrail 2.6s cubic-bezier(.45,0,.2,1) both}
+@keyframes wpin{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes wpfly{0%{left:0;opacity:1}90%{opacity:1}100%{left:100%;opacity:0}}
+@keyframes wptrail{0%{opacity:.7;clip-path:inset(0 100% 0 0)}70%{opacity:.7}100%{opacity:0;clip-path:inset(0 0 0 0)}}
+/* 描邊填色: ink pours into outlined letters, slowly, back and forth */
+.wm-fill .wfl{color:transparent;-webkit-text-stroke:2px var(--text);background:linear-gradient(90deg,var(--text) 50%,transparent 50%) 100% 0/200% 100% no-repeat;-webkit-background-clip:text;background-clip:text}
+.wm-fill.go .wfl{animation:wfill 5s cubic-bezier(.6,0,.3,1) infinite alternate}.wm-fill.go .wfl.d{animation-delay:.5s}
+@keyframes wfill{0%,12%{background-position:100% 0}88%,100%{background-position:0 0}}
+/* 跑馬燈: the name keeps gliding past like a banner */
+.wm-marquee .wq{flex-basis:100%;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
+.wq-track{display:flex;width:max-content;animation:wq 26s linear infinite}
+.wm-marquee .wq:hover .wq-track{animation-play-state:paused}
+.wq-run{display:flex;align-items:center;gap:.3em;padding-right:.3em;white-space:nowrap}
+.wq-run .w1{color:var(--text)}.wq-run .w2{color:transparent;-webkit-text-stroke:2px var(--text)}
+.wq-tc{font-family:var(--serif);font-weight:900;letter-spacing:.02em;color:var(--acc)}
+.pl-ic.wq{width:.42em;height:.42em}
+@keyframes wq{to{transform:translateX(-50%)}}
+/* 逐字浮起: letters rise one by one; each one lifts under the pointer */
+.wm-rise .wr{display:flex;flex-wrap:wrap;gap:0 .22em}
+.wr-l{display:inline-flex;overflow:hidden;padding-bottom:.06em}
+.wr-l .ch{transition:transform .35s cubic-bezier(.2,.8,.2,1),color .2s}
+.wr-l.o .ch{color:transparent;-webkit-text-stroke:2px var(--text)}
+.wm-rise.go .ch{animation:wrise .9s cubic-bezier(.2,.8,.2,1) calc(var(--k) * 60ms + .1s) both}
+.wr-l.o .ch{animation-delay:calc(var(--k) * 60ms + .45s)!important}
+.wr-l .ch:hover{transform:translateY(-.12em);color:var(--acc);-webkit-text-stroke-color:var(--acc)}
+@keyframes wrise{from{transform:translateY(105%)}}
+@media (max-width:720px){.wm-fill .wfl,.wr-l.o .ch,.wq-run .w2{-webkit-text-stroke-width:1.2px}}
+.wq-run .pl-ic{flex:0 0 .42em;width:.42em!important;height:.42em!important;max-width:.42em}

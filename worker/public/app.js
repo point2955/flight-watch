@@ -159,6 +159,37 @@ function siteChrome() {
   document.getElementById("hero").style.setProperty("--photo", `url(${U(CLOUDS, 2000)})`);
 }
 const STEPS = [["寫下目的地", "想去的城市、想待的天數，信箱可以晚點再填。"], ["交給時間", "每天四次，替你走完未來一年的每一天。"], ["收到那封信", "當價格落到低點，或出現罕見的錯價，信會先抵達。"]];
+// ---------- wordmark: several animated treatments to compare (?wm shows a switcher) ----------
+const WM = [["now", "目前"], ["flap", "翻牌"], ["plane", "飛機拉字"], ["fill", "描邊填色"], ["marquee", "跑馬燈"], ["rise", "逐字浮起"]];
+let wmStyle = (() => { const q = new URLSearchParams(location.search).get("wm"); return WM.some(([k]) => k === q) ? q : "now"; })();
+const wmLine = () => h("div", { class: "w3 mono" }, h("span", {}, "熊便宜"), h("i", { class: "dots" }), planeIcon("sm"), h("i", { class: "dots" }), h("span", {}, "SINCE 2026"));
+const letters = (t, cls = "") => [...t].map((c, i) => h("span", { class: "ch " + cls, style: `--k:${i}` }, c === " " ? "\u00a0" : c));
+function wordmark() {
+  const k = wmStyle; let el;
+  if (k === "flap") el = h("div", { class: "word wm-flap" }, h("div", { class: "wf mono" }, letters("SKUMA FLIGHTS")), wmLine());
+  else if (k === "plane") { const pl = planeIcon("wp"); el = h("div", { class: "word wm-plane" }, h("div", { class: "wp-box" }, h("div", { class: "wp-ghost" }, h("span", { class: "w1" }, "SKUMA"), " ", h("span", { class: "w2" }, "FLIGHTS")), h("div", { class: "wp-ink" }, h("span", { class: "w1" }, "SKUMA"), " ", h("span", { class: "w1" }, "FLIGHTS")), h("i", { class: "wp-trail" }), pl), wmLine()); }
+  else if (k === "fill") el = h("div", { class: "word wm-fill" }, h("span", { class: "wfl" }, "SKUMA"), h("span", { class: "wfl d" }, "FLIGHTS"), wmLine());
+  else if (k === "marquee") { const run = () => h("div", { class: "wq-run" }, h("span", { class: "w1" }, "SKUMA"), planeIcon("wq"), h("span", { class: "w2" }, "FLIGHTS"), planeIcon("wq"), h("span", { class: "wq-tc" }, "熊便宜"), planeIcon("wq"));
+    el = h("div", { class: "word wm-marquee" }, h("div", { class: "wq" }, h("div", { class: "wq-track" }, run(), run())), wmLine()); }
+  else if (k === "rise") el = h("div", { class: "word wm-rise" }, h("div", { class: "wr" }, h("span", { class: "wr-l" }, letters("SKUMA")), h("span", { class: "wr-l o" }, letters("FLIGHTS"))), wmLine());
+  else el = h("div", { class: "word" }, h("span", { class: "w1" }, "SKUMA"), h("span", { class: "w2" }, "FLIGHTS"), wmLine());
+  // animations start when the wordmark scrolls into view, and play again each time it comes back
+  if (!still && "IntersectionObserver" in window) new IntersectionObserver((es) => es.forEach((e) => {
+    if (e.isIntersecting) { el.classList.remove("go"); void el.offsetWidth; el.classList.add("go"); if (k === "flap") flapWord(el); }
+  }), { threshold: 0.4 }).observe(el); else el.classList.add("go");
+  return el;
+}
+function flapWord(el) {
+  const AZ = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  el.querySelectorAll(".wf .ch").forEach((ch, i) => { const c = ch.dataset.c || (ch.dataset.c = ch.textContent); if (c === "\u00a0") return; let n = 0; const steps = 8 + i * 2;
+    const t = setInterval(() => { ch.textContent = n++ < steps ? AZ[(Math.random() * 26) | 0] : c; if (n > steps) clearInterval(t); }, 55); });
+}
+if (new URLSearchParams(location.search).has("wm")) addEventListener("load", () => {
+  const bar = h("div", { class: "wmbar" }, h("b", {}, "底部大字"), WM.map(([k, n]) => h("button", { class: k === wmStyle ? "on" : "", onclick: (e) => {
+    wmStyle = k; history.replaceState(0, "", "?wm=" + k); bar.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === e.currentTarget));
+    const old = document.querySelector(".word"); if (old) { const n = wordmark(); old.replaceWith(n); n.scrollIntoView({ block: "center", behavior: "smooth" }); } } }, n)));
+  document.body.append(bar); setTimeout(() => document.querySelector(".word")?.scrollIntoView({ block: "center" }), 600);
+});
 // thin line icons for the three steps: pen, clock, envelope
 const STEP_IC = ['<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg>',
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
@@ -170,9 +201,9 @@ const siteFoot = () => [
       h("ul", {}, ["未來十二個月，每一個出發日", "去程與回程、機型與座位，一次看清楚", "疑似錯價，當場複查後立刻寄出"].map((t) => h("li", {}, t))))),
   h("section", { class: "how" }, h("h2", {}, planeIcon(), "三件事，交給我們"), h("div", { class: "steps" }, STEPS.map(([t, p], i) => {
     const ic = h("i", { class: "s-ic" }); ic.innerHTML = STEP_IC[i];
-    return h("div", { class: "step" }, h("div", { class: "s-top mono" }, h("span", {}, `STEP ${String(i + 1).padStart(2, "0")}`), ic), h("div", { class: "s-no" }, String(i + 1).padStart(2, "0")), h("h3", {}, t), h("p", {}, p), h("div", { class: "s-cut" }));
+    return h("div", { class: "step" }, h("div", { class: "s-top mono" }, h("span", {}, `STEP ${String(i + 1).padStart(2, "0")}`), ic), h("h3", {}, t), h("p", {}, p), h("div", { class: "s-cut" }));
   }))),
-  h("div", { class: "word" }, h("span", { class: "w1" }, "SKUMA"), h("span", { class: "w2" }, "FLIGHTS"), h("div", { class: "w3 mono" }, h("span", {}, "熊便宜"), h("i", { class: "dots" }), planeIcon("sm"), h("i", { class: "dots" }), h("span", {}, "SINCE 2026"))),
+  wordmark(),
   h("footer", { class: "foot mono" }, h("span", {}, "© 2026 SKUMA FLIGHTS"), h("span", {}, "fares from google flights・see you in the sky"))];
 /** Card chart, stock style: price line by departure date with high, low and average marked. */
 function miniChart(prices, deps) {
