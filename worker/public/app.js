@@ -100,7 +100,7 @@ const PHOTO = [[/HND|NRT|TYO/, "photo-1513407030348-c983a97b98d8"], [/PUS/, "pho
 const CLOUDS = "photo-1504608524841-42fe6f032b4b";
 const photo = (sp, w) => U((PHOTO.find(([re]) => re.test(sp.d)) || [0, CLOUDS])[1], w);
 const PLANE = '<path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/>';
-const planeIcon = (cls = "") => { const i = h("i", { class: "pl-ic " + cls }); i.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor"><g transform="rotate(90 12 12)">${PLANE}</g></svg>`; return i; };
+const planeIcon = (cls = "") => { const i = h("i", { class: "pl-ic " + cls }); i.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor"><g transform="translate(0 0.5) rotate(90 12 12)">${PLANE}</g></svg>`; return i; };
 const offPct = (r) => (r.low != null && r.avg ? Math.round(((r.avg - r.low) / r.avg) * 100) : null);
 // a thin arrow plus the percentage: down-right when cheaper than usual, up-right when dearer
 const ARR = (up) => `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${up ? "M4 12l8-8M6 4h6v6" : "M4 4l8 8M12 6v6H6"}"/></svg>`;
@@ -154,7 +154,7 @@ function heroBody(items) {
 function siteChrome() {
   const fp = document.getElementById("fpath");
   if (fp && !fp.firstChild) fp.innerHTML = `<svg viewBox="0 0 1200 260" preserveAspectRatio="none"><path id="fpl" d="M-40 230 C 280 40, 760 20, 1240 120" fill="none" stroke="currentColor" stroke-opacity=".3" stroke-width="1.6" stroke-dasharray="3 10" stroke-linecap="round"/>
-    <g><svg x="-14" y="-14" width="28" height="28" viewBox="0 0 24 24" fill="currentColor" overflow="visible"><g transform="rotate(90 12 12)">${PLANE}</g></svg>${still ? "" : '<animateMotion dur="14s" repeatCount="indefinite" rotate="auto"><mpath href="#fpl"/></animateMotion>'}</g></svg>`;
+    <g><svg x="-14" y="-14" width="28" height="28" viewBox="0 0 24 24" fill="currentColor" overflow="visible"><g transform="translate(0 0.5) rotate(90 12 12)">${PLANE}</g></svg>${still ? "" : '<animateMotion dur="14s" repeatCount="indefinite" rotate="auto"><mpath href="#fpl"/></animateMotion>'}</g></svg>`;
   const ck = document.getElementById("clock"); if (ck && !ck.dataset.on) { ck.dataset.on = 1; const t = () => (ck.textContent = new Date(Date.now() + 8 * 3600e3).toISOString().slice(11, 19) + "  TAIPEI"); t(); setInterval(t, 1000); }
   document.getElementById("hero").style.setProperty("--photo", `url(${U(CLOUDS, 2000)})`);
 }
