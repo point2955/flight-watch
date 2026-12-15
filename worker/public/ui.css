@@ -775,7 +775,7 @@ tbody tr.sel td{background:rgba(var(--primary-rgb),.06)}
   --bg:#f6f8fa;--surface:#fff;--surface-2:#f3f6f9;--border:#dde3ea;--text:#1d2a3a;--text-muted:#6b7889;--text-2:#4b5a6c;
   --primary:#1d2a3a;--primary-hover:#2d4057;--primary-rgb:29,42,58;--th-bg:#eaf0f6;--period-bg:#f3f6f9;--grid:#dde3ea;
   --pos:#3d6a8f;--pos-d:#2c5070;--pos-l:#9fbbd3;--pos-ll:#d4e2ee;--tint:#eef3f8;--border-h:#4f6d8a;
-  --hd:#1d2a3a;--fill:#eef2f6;--line:#e3e8ee;--bar:#c9d3de;--acc:#4f6d8a;
+  --hd:#1d2a3a;--fill:#eef2f6;--line:#e3e8ee;--bar:#c9d3de;--acc:#4f6d8a;--ok-bg:#e7eef5;--ok-text:#2c5070;
   --hbg:234 239 244;--hfg:#1d2a3a;
 }
 .wrap{max-width:1200px;margin:0 auto;padding:0 32px}
