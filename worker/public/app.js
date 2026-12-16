@@ -408,6 +408,12 @@ const SEAT_FAM = [[/A220|E1[79]\d|E-?Jet|Embraer/, "2-2"], [/ATR|Dash|Q400/, "2-
 const seatOf = (c, ac) => { if (!ac) return null; const hit = (SEAT_AL[c] || []).find(([re]) => re.test(ac)) || SEAT_FAM.find(([re]) => re.test(ac)); return hit ? hit[1] : null; };
 const mealOf = (c) => (!c ? null : LCC.has(c) ? "餐點需加購" : "含機上餐點");
 const hm = (t) => { const [x, y] = String(t || "").split(":").map(Number); return x * 60 + y; };
+// carrier names for the leg details (IATA code → name); unknown codes fall back to the code itself
+const AL_NAME = { JX: "星宇航空", CI: "中華航空", BR: "長榮航空", IT: "台灣虎航", AE: "華信航空", B7: "立榮航空", CX: "國泰航空", UO: "香港快運", HX: "香港航空", HB: "大灣區航空",
+  NH: "全日空", JL: "日本航空", MM: "樂桃航空", GK: "捷星日本", BC: "天馬航空", ZG: "ZIPAIR", "7G": "星悅航空", KE: "大韓航空", OZ: "韓亞航空", "7C": "濟州航空", TW: "德威航空", LJ: "真航空", ZE: "易斯達航空", BX: "釜山航空", RS: "首爾航空", YP: "Air Premia",
+  TR: "酷航", SQ: "新加坡航空", "3K": "捷星亞洲", JQ: "捷星航空", VJ: "越捷航空", VZ: "泰越捷航空", VN: "越南航空", FD: "泰國亞洲航空", AK: "亞洲航空", D7: "全亞洲航空", "5J": "宿霧太平洋", PR: "菲律賓航空", TG: "泰國航空", MH: "馬來西亞航空", GA: "印尼航空",
+  MU: "東方航空", CA: "中國國際航空", CZ: "南方航空", MF: "廈門航空", NX: "澳門航空", QF: "澳洲航空", UA: "聯合航空", DL: "達美航空", AA: "美國航空", AC: "加拿大航空", EK: "阿聯酋航空", QR: "卡達航空", TK: "土耳其航空", KL: "荷蘭皇家航空", AF: "法國航空", LH: "漢莎航空", BA: "英國航空" };
+const alName = (c) => AL_NAME[c] || c || "";
 const dur = (m) => `${Math.floor(m / 60)} 小時 ${m % 60} 分`;
 /** One direction of a trip, leg by leg: times, airports, aircraft, seat layout and the cabin details Google reports. */
 function legBlock(L, title, a, withBag) {
@@ -416,7 +422,7 @@ function legBlock(L, title, a, withBag) {
     i ? h("div", { class: "lay" }, `${apName(g.o)}（${g.o}）轉機・等候 ${dur((hm(g.dt) - hm(L[i - 1].at) + 1440) % 1440)}`) : null,
     h("div", { class: "leg" },
       h("div", { class: "tl" }, h("div", { class: "pt" }, h("b", {}, g.dt), `・${apName(g.o)}（${g.o}）`), h("div", { class: "du" }, `飛行時間 ${dur(g.m)}`), h("div", { class: "pt" }, h("b", {}, g.at + (g.on ? " +1" : "")), `・${apName(g.d)}（${g.d}）`),
-        h("div", { class: "meta" }, [g.c && g.f ? `${g.c} ${g.f}` : null, g.ac || null].filter(Boolean).join("・"))),
+        h("div", { class: "meta" }, g.c ? h("b", { class: "al" }, alName(g.c)) : null, [g.c ? "・" : "", [g.c && g.f ? `${g.c} ${g.f}` : null, g.ac || null].filter(Boolean).join("・")].join(""))),
       h("ul", { class: "am" }, withBag && !i && bagText(a) ? h("li", { class: "bag" }, `託運行李：${bagText(a)}`) : null,
         seatOf(g.c, g.ac) ? h("li", {}, `座位排列 ${seatOf(g.c, g.ac)}`) : null, g.lr ? h("li", {}, `腿部空間 ${legCm(g.lr)}`) : null,
         !i && mealOf(g.c) ? h("li", { class: LCC.has(g.c) ? "no" : "" }, mealOf(g.c)) : null,

@@ -1341,3 +1341,4 @@ body.float-open{overflow:hidden}
 }
 @keyframes fwsheet{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
 @media (max-width:720px){.top .top-r .c4 .chev{width:24px}.top .top-r .c4 .chev::after{left:8px}}
+.leg .meta b.al{font-weight:700;color:var(--text)}
