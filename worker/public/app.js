@@ -589,7 +589,7 @@ let ME = null, gsiReady = null;
 function loadGoogle() {
   return (gsiReady ||= new Promise((res, rej) => {
     const sc = document.createElement("script"); sc.src = "https://accounts.google.com/gsi/client"; sc.async = true;
-    sc.onload = () => { google.accounts.id.initialize({ client_id: ME.client_id, ux_mode: "popup", auto_select: false, context: "signin",
+    sc.onload = () => { google.accounts.id.initialize({ client_id: ME.client_id, ux_mode: isIOS ? "redirect" : "popup", login_uri: location.origin + "/api/login/google", auto_select: false, context: "signin",
       callback: async ({ credential }) => { try { await api("/api/login", { method: "POST", body: { credential } }); toast("已登入。"); await refresh(); } catch (e) { toast(e.message, true); } } }); res(); };
     sc.onerror = () => rej(new Error("無法載入 Google 登入")); document.head.append(sc);
   }));
@@ -1106,3 +1106,5 @@ start();
   const check = async () => { try { const r = await fetch("/version.json?t=" + Date.now(), { cache: "no-store" }); if (!r.ok) return; const v = (await r.json()).v; if (mine === null) mine = v; else if (v !== mine) btn.hidden = false; } catch {} };
   check(); setInterval(check, 60000); document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
 })();
+// back from Google's redirect sign-in with an error
+{ const q = new URLSearchParams(location.search).get("login"); if (q) { history.replaceState(0, "", location.pathname); addEventListener("load", () => toast(q === "busy" ? "登入次數過於頻繁，請稍後再試" : "Google 登入驗證失敗，請再試一次", true)); } }

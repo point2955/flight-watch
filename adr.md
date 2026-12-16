@@ -523,3 +523,9 @@
 - 天數切換原本呼叫 home() 重建全部卡片，造成整排卡片閃爍。改為只替換該張卡（無動畫），詳細頁在背景載好後才替換，畫面不閃。
 - 桌面版詳細頁的價格日曆改為依寬度自動排列月份（每月最寬 26px 格），不再固定兩欄留下右側空白。
 - 最低價行程每列的展開鈕去掉底色，改為細線箭頭，滑過與展開時加深。
+
+## ADR-060 iPhone 改用 Google 轉址登入（V 2.2.3）
+- 問題：iPhone Safari（及加入主畫面的網頁 App）用彈出視窗登入時，Google 頁面停在空白，無法回到網站。
+- 做法：iOS 裝置改用 GIS `ux_mode: redirect`，Google 以表單 POST ID token 到 `/api/login/google`，伺服器驗證後設 session cookie 並 303 回首頁；電腦版維持彈出視窗。
+- 此端點不經同源檢查（來源是 accounts.google.com），安全性靠 Google 簽章的 ID token（aud/iss/exp/email_verified）與每小時 30 次的 IP 限流。
+- 需在 Google Cloud OAuth 用戶端的「已授權的重新導向 URI」加入 https://fly.skumaflights.workers.dev/api/login/google。

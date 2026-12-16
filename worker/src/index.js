@@ -160,6 +160,14 @@ async function kickScan(env, slot = "new") {
 }
 async function api(request, env, url) {
   const db = env.DB, p = url.pathname, method = request.method, origin = url.origin;
+  // Google redirect sign-in (iPhone Safari and the home-screen app, where popups fail): Google posts the signed ID token here as a form
+  if (p === "/api/login/google" && method === "POST") {
+    const ip0 = request.headers.get("cf-connecting-ip") || "local";
+    if (!(await allow(db, `login:${await sha256(ip0)}:${nowIso().slice(0, 13)}`, 30))) return Response.redirect(origin + "/?login=busy", 303);
+    let u = null; try { const f = await request.formData(); u = await verifyGoogle(String(f.get("credential") || "")); } catch (e) { console.log("google redirect", e.message); }
+    if (!u) return Response.redirect(origin + "/?login=fail", 303);
+    return withCookie(new Response(null, { status: 303, headers: { location: origin + "/" } }), await sessionCookie(env, u));
+  }
   const body = ["POST", "PUT"].includes(method) ? await request.json().catch(() => ({})) : {};
   const ip = request.headers.get("cf-connecting-ip") || "local";
   // state-changing calls must come from this site's own pages
