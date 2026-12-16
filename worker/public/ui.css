@@ -1276,8 +1276,8 @@ body.float-open{overflow:hidden}
 @media (max-width:720px){.dseg-w{margin:10px 14px 0}.dt-days{padding:12px 14px 0}}
 /* V 2.2.2 detail calendar fills its box; row chevron without a fill */
 @media (min-width:721px){
-  .dcard .cal{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px 20px}
-  .dcard .cal .g{grid-template-columns:repeat(7,minmax(0,26px));gap:3px}
+  .dcard .cal{display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:14px 14px}
+  .dcard .cal .g{grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
   .dcard .cal i{width:auto;height:auto;aspect-ratio:1}
 }
 .top-r .chev{background:none!important;width:28px;height:28px;border-radius:7px}
