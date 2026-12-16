@@ -1264,3 +1264,13 @@ body.float-open{overflow:hidden}
 @media (hover:hover){.dchip:not(.on):hover{border-color:var(--acc);color:var(--acc)}}
 @media (max-width:720px){.dchips{margin:10px 14px 0}.dchip{height:32px}}
 .dchips{gap:5px}.dchip{height:26px;padding:0 8px;font-size:11.5px}
+/* V 2.2.1 trip-length filter: full control inside the detail panel, light touch on the card */
+.dt-days{display:flex;align-items:center;gap:12px;padding:12px 20px 0;flex-wrap:wrap}
+.dt-days-k{font-size:12px;font-weight:600;color:var(--text-muted)}
+.dchips.in{margin:0}.dchips.in .dchip{height:30px;padding:0 12px;font-size:12.5px}
+.tkt em.dset b{font-weight:600;color:var(--text-2)}.tkt em.dset b.off{color:#c3cbd4;font-weight:500}.tkt em.dset i{font-style:normal;color:#c3cbd4}
+.dseg-w{margin:10px 20px 0}
+.dseg{display:flex;border:1px solid var(--border);border-radius:7px;overflow:hidden;width:100%}
+.dseg .dchip{flex:1;height:26px;border:0;border-left:1px solid var(--border);border-radius:0;padding:0 4px;font-size:11.5px}
+.dseg .dchip:first-child{border-left:0}
+@media (max-width:720px){.dseg-w{margin:10px 14px 0}.dt-days{padding:12px 14px 0}}

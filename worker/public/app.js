@@ -635,7 +635,9 @@ function pushDialog() {
   const body = h("div", { style: "padding:18px;text-transform:none" });
   const draw = () => {
     if (isIOS && !standalone) return body.replaceChildren(h("p", { class: "sh-note" }, "iPhone 需先將網站加入主畫面，才能接收通知："),
-      h("ol", { class: "pn-steps" }, h("li", {}, "使用 Safari、Chrome 或 Edge 開啟本網站"), h("li", {}, "點「分享」按鈕（Safari 在下方，Chrome 在網址列右側），選擇「加入主畫面」"), h("li", {}, "從主畫面的 SKUMA 圖示開啟，再到帳號選單開啟手機通知")));
+      navigator.share ? h("button", { class: "btn pri", style: "width:100%;margin:4px 0 12px", onclick: () => navigator.share({ title: "SKUMA FLIGHTS", url: location.origin + "/" }).catch(() => {}) }, "開啟分享選單") : null,
+      h("ol", { class: "pn-steps" }, h("li", {}, navigator.share ? "按上方按鈕開啟分享選單，向下滑找到「加入主畫面」" : "點「分享」按鈕（Safari 在下方，Chrome 在網址列右側），選擇「加入主畫面」"),
+        h("li", {}, "若選單內沒有「加入主畫面」，請改用 Safari 開啟本網站再按一次"), h("li", {}, "從主畫面的 SKUMA 圖示開啟，再到帳號選單開啟手機通知")));
     if (!pushable) return body.replaceChildren(h("p", { class: "sh-note" }, "此瀏覽器不支援通知，請改用 Chrome、Edge，或 iPhone 加入主畫面後的網頁 App。"));
     body.replaceChildren(h("p", { class: "sh-note" }, PUSH_ON ? "此裝置已開啟通知。出現低價或疑似錯價時，會傳送通知到這支手機（與 Email 通知並行）。" : "開啟後，出現低價或疑似錯價時，會傳送通知到這支手機，與 Email 通知並行。每支手機需各自開啟。"),
       h("div", { style: "display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap" }, ...(PUSH_ON
@@ -675,6 +677,14 @@ if (new URLSearchParams(location.search).has("dt")) addEventListener("load", () 
     const sel = document.querySelector(".g-col.pick.sel"); if (sel) { sel.click(); setTimeout(() => sel.click(), 50); } } }, n)));
   document.body.append(bar);
 });
+// card style for the trip-length filter: text (default) / seg / chips — ?dc= to compare
+const DC = (() => { const q = new URLSearchParams(location.search).get("dc"); return ["text", "seg", "chips"].includes(q) ? q : "text"; })();
+let REOPEN = null;   // card to reopen after a filter change, so the detail panel stays put
+function setDays(days, v, key) { const { all, id } = days; if (v.length && v.length < all.length) DAYSEL.set(id, v); else DAYSEL.delete(id); saveDaySel(); REOPEN = key || null; home(); }
+function dayRow(days, key, cls) { const { all, sel } = days;
+  const chip = (label, on, fn) => h("button", { class: "dchip" + (on ? " on" : ""), onclick: (e) => { e.stopPropagation(); fn(); } }, label);
+  return h("div", { class: cls, onclick: (e) => e.stopPropagation() }, chip("全部", !sel.length, () => setDays(days, [], key)),
+    ...all.map((d) => chip(`${d} 天`, sel.includes(d), () => setDays(days, sel.includes(d) ? sel.filter((v) => v !== d) : [...sel, d].sort((a, b) => a - b), key)))); }
 function home() {
   const mods = DATA.modules, sum = document.getElementById("sum");
   // every route is one small card; a route belongs to the monitor that created it
@@ -717,11 +727,12 @@ function home() {
   const scanNow = (m) => h("button", { class: "btn pri", style: "flex:1", onclick: async (e) => { const b = e.currentTarget; b.disabled = true; b.textContent = "啟動中…";
     try { await api(`/api/modules/${m.id}/scan`, { method: "POST", id: m.id }); b.textContent = "已開始查價"; toast("已開始查價，約 3–10 分鐘後更新。"); } catch (err) { b.disabled = false; b.textContent = "立即查價"; toast(err.message, true); } } }, "立即查價");
   const edit = async (m, key) => { try { const id = await own(m, key); if (id !== m.id) await load(); openPanel({ id }); } catch (err) { toast(err.message, true); } };
-  const open = ({ r, m }) => {
+  const open = ({ r, m, days, allKey }, quiet) => {
     const n = m.keys.length;
     const close = () => grid.querySelector(".g-col.pick.sel")?.click() ?? (slot.replaceChildren(), document.body.classList.remove("sheet-open"));
     const bar = h("div", { class: "card dcard", style: "margin-top:16px" }, h("div", { class: "head" }, h("button", { class: "btn ico sheet-back", "aria-label": "返回", onclick: close }, "‹"), h("span", { class: "name" }, h("b", {}, r.place), h("small", {}, `${routeText(r.spec)}・${daysText(r.spec)}`)), h("span", { class: "sp" }),
-      h("button", { class: "btn", onclick: () => edit(m, r.key) }, "編輯設定"), h("span", { style: "width:8px" }), del(m, "刪除", r.key)), h("div", {}));
+      h("button", { class: "btn", onclick: () => edit(m, r.key) }, "編輯設定"), h("span", { style: "width:8px" }), del(m, "刪除", r.key)),
+      days ? h("div", { class: "dt-days" }, h("span", { class: "dt-days-k" }, "行程天數"), dayRow(days, `${m.id}|${allKey}`, "dchips in")) : null, h("div", {}));
     slot.replaceChildren(bar); showDetail(bar.lastChild, r, m.id, { bare: true });
     slot.className = "dslot"; grid.after(slot);
     // on a phone the detail is its own full-screen page; on a wide screen it follows the chosen layout (DT_MODE)
@@ -730,7 +741,7 @@ function home() {
       const card = grid.querySelector(".g-col.pick.sel"), cards = [...grid.children].filter((c) => c !== slot);
       const rowEnd = cards.filter((c) => c.offsetTop === card.offsetTop).at(-1);
       slot.className = "dslot dt-inline"; rowEnd.after(slot); bar.style.marginTop = "0";
-      requestAnimationFrame(() => card.scrollIntoView({ behavior: "smooth", block: "start" }));
+      if (!quiet) requestAnimationFrame(() => card.scrollIntoView({ behavior: "smooth", block: "start" }));
     } else if (DT_MODE === "drawer" || DT_MODE === "modal") {
       slot.className = "dslot dt-" + DT_MODE; bar.classList.add("float");
       slot.prepend(h("div", { class: "dback", onclick: close }));
@@ -746,11 +757,11 @@ function home() {
     ph.append(btn, menu); };
   document.addEventListener("click", () => document.querySelectorAll(".cm-menu").forEach((x) => (x.hidden = true)));
   // trip-length filter on cards that hold several lengths: all, or any combination
-  const dayChips = (t, x) => { if (!x.days) return; const { all, sel, id } = x.days;
-    const set = (v) => { if (v.length && v.length < all.length) DAYSEL.set(id, v); else DAYSEL.delete(id); saveDaySel(); home(); };
-    const chip = (label, on, fn) => h("button", { class: "dchip" + (on ? " on" : ""), onclick: (e) => { e.stopPropagation(); fn(); } }, label);
-    t.querySelector(".tkt")?.after(h("div", { class: "dchips", onclick: (e) => e.stopPropagation() }, chip("全部", !sel.length, () => set([])),
-      ...all.map((d) => chip(`${d} 天`, sel.includes(d), () => set(sel.includes(d) ? sel.filter((v) => v !== d) : [...sel, d].sort((a, b) => a - b)))))); };
+  const dayChips = (t, x) => { if (!x.days) return; const { all, sel } = x.days, tk = t.querySelector(".tkt"); if (!tk) return;
+    if (DC === "chips") return tk.after(dayRow(x.days, null, "dchips"));
+    if (DC === "seg") return tk.after(h("div", { class: "dseg-w" }, dayRow(x.days, null, "dseg")));
+    // text: the stub lists every length; the ones in the current filter stay dark, the rest fade
+    tk.querySelector("em")?.replaceWith(h("em", { class: "dset" }, ...all.flatMap((d, i) => [i ? h("i", {}, "・") : null, h("b", { class: !sel.length || sel.includes(d) ? "" : "off" }, d)]), " 天")); };
   const sharedTag = (t, m) => { if (m.owner && ME?.email && m.owner !== ME.email) t.querySelector(".c-pl")?.append(h("i", { class: "shb", title: m.owner }, "共享自 " + m.owner.split("@")[0])); };
   for (const x of priced) { const t = routeTile(x.r, x.r === best, (r) => (r ? open(x) : (slot.replaceChildren(), slot.className = "", grid.after(slot), document.body.classList.remove("sheet-open", "float-open")))); t.dataset.key = `${x.m.id}|${x.allKey}`; sharedTag(t, x.m); cardMenu(t, x.m, x.allKey); dayChips(t, x); grid.append(t); }
   for (const x of waiting) { const t = routeTile(x.r, false, () => {}); sharedTag(t, x.m); dayChips(t, x);
@@ -758,6 +769,8 @@ function home() {
       ? [h("div", { class: "g-k" }, "待信箱驗證"), h("div", { style: "display:flex;gap:6px;margin-top:6px" }, h("button", { class: "btn", style: "flex:1", onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await api(`/api/modules/${x.m.id}/resend`, { method: "POST", id: x.m.id }); toast("驗證信已重新寄出。"); } catch (er) { toast(er.message, true); } b.disabled = false; } }, "重寄驗證信"), del(x.m, "刪除", x.r.key))]
       : [h("div", { class: "g-k" }, "首次查價進行中・約 10 分鐘"), h("div", { style: "display:flex;gap:6px;margin-top:6px" }, h("button", { class: "btn", style: "flex:1", onclick: () => edit(x.m, x.r.key) }, "編輯"), del(x.m, "刪除", x.r.key))]));
     t.dataset.key = `${x.m.id}|${x.r.key}`; grid.append(t); }
+  if (REOPEN) { const k = REOPEN; REOPEN = null; requestAnimationFrame(() => { const t = [...grid.children].find((c) => c.dataset.key === k); if (!t) return; const x = priced.find((y) => `${y.m.id}|${y.allKey}` === k);
+    const y0 = scrollY; t.classList.add("sel"); t.setAttribute("aria-expanded", true); if (x) open(x, true); scrollTo(0, y0); }); }
   sortable(grid);
   // the "add" tile is a card like the others: a dotted route where a photo would be, then a short invitation
   const addArt = h("div", { class: "a-art" }); addArt.innerHTML = `<svg viewBox="0 0 260 150" preserveAspectRatio="xMidYMid meet"><path d="M30 118 C 90 40, 170 30, 230 70" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-width="1.6" stroke-dasharray="3 8" stroke-linecap="round"/><circle cx="30" cy="118" r="4" fill="currentColor" fill-opacity=".45"/><circle cx="230" cy="70" r="5" fill="none" stroke="currentColor" stroke-width="1.6"/><g transform="translate(118 36) rotate(70 12 12)" fill="currentColor">${PLANE}</g></svg>`;
