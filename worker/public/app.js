@@ -738,7 +738,7 @@ function home() {
     // wide screens: one toolbar row — length filter on the left, actions on the right; phones keep the filter under the sticky title
     const wide = !matchMedia("(max-width:720px)").matches;
     const dsel = days ? h("div", { class: "dt-days" }, h("span", { class: "dt-days-k" }, "行程天數"), dayRow(days, (v) => refilter(x, v), "dseg dtin")) : null;
-    const acts = h("div", { class: "dt-acts" }, h("button", { class: "dt-act", onclick: () => edit(m, r.key) }, "編輯設定"), h("i", { class: "dt-sep" }), h("button", { class: "dt-act danger", onclick: () => doDel(m, r.key) }, "刪除"));
+    const acts = h("div", { class: "dt-acts" }, h("button", { class: "dt-act", onclick: () => edit(m, r.key) }, "編輯"), h("i", { class: "dt-sep" }), h("button", { class: "dt-act danger", onclick: () => doDel(m, r.key) }, "刪除"));
     const bar = h("div", { class: "card dcard", style: "margin-top:16px" }, h("div", { class: "head" }, h("button", { class: "btn ico sheet-back", "aria-label": "返回", onclick: close }, "‹"), h("span", { class: "name" }, h("b", {}, r.place), h("small", {}, `${routeText(r.spec)}・${daysText(r.spec)}`)),
         wide ? dsel : null, h("span", { class: "sp" }), acts),
       wide ? null : dsel, h("div", {}));
@@ -763,7 +763,7 @@ function home() {
   };
   // every card carries its own edit / delete menu, so nothing needs the detail panel open
   const cardMenu = (t, m, key) => { const ph = t.querySelector(".ph"); if (!ph) return;
-    const menu = h("div", { class: "cm-menu", hidden: true }, h("button", { onclick: (e) => { e.stopPropagation(); menu.hidden = true; edit(m, key); } }, "編輯設定"),
+    const menu = h("div", { class: "cm-menu", hidden: true }, h("button", { onclick: (e) => { e.stopPropagation(); menu.hidden = true; edit(m, key); } }, "編輯"),
       h("button", { class: "danger", onclick: (e) => { e.stopPropagation(); menu.hidden = true; doDel(m, key); } }, "刪除"));
     const btn = h("button", { class: "cm-btn", "aria-label": "更多操作", onclick: (e) => { e.stopPropagation(); document.querySelectorAll(".cm-menu").forEach((x) => x !== menu && (x.hidden = true)); menu.hidden = !menu.hidden; } }, h("i"), h("i"), h("i"));
     ph.append(btn, menu); };
@@ -1056,7 +1056,7 @@ if (r === "沖繩") return [INSET[0][0] - 10, INSET[0][1] - 10, INSET[1][0] - IN
   let sure = false;
   $panel.replaceChildren(
     
-    h("div", { class: "ph" }, h("b", {}, edit ? "編輯設定" : "新增航線"), h("button", { class: "btn ico", onclick: closePanel, "aria-label": "關閉" }, "✕")),
+    h("div", { class: "ph" }, h("b", {}, edit ? "編輯航線" : "新增航線"), h("button", { class: "btn ico", onclick: closePanel, "aria-label": "關閉" }, "✕")),
     h("div", { class: "pb" },
       h("div", { class: "fld" }, h("label", {}, "目的地"), picked, h("div", { style: "display:grid;grid-template-columns:1.5fr 1fr;gap:8px" }, h("div", { style: "position:relative" }, dests, menu), country), cityBox,
         h("div", { class: "tags" }, h("span", { class: "muted", style: "font-size:12px;align-self:center" }, "常用組合"), Object.entries(mt.templates).map(([t, l]) => h("span", { class: "chip", onclick: () => { sel = [...l]; drawPicked(); drawCities(); count(); } }, t))),),
