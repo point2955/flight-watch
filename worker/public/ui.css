@@ -1285,3 +1285,4 @@ body.float-open{overflow:hidden}
 @media (hover:hover){.top-r:hover .chev::after{border-color:var(--text)}}
 .top-r.open .chev::after{border-color:var(--text)}
 .g-col.still *,.g-col.still{animation:none!important}
+.dcard.still *,.dcard.still{animation:none!important}

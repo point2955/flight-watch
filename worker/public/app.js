@@ -737,7 +737,7 @@ function home() {
       days ? h("div", { class: "dt-days" }, h("span", { class: "dt-days-k" }, "行程天數"), dayRow(days, (v) => refilter(x, v), "dchips dtin")) : null, h("div", {}));
     if (quiet) { const old = slot.querySelector(".dcard"); if (!old) return;
       // a filter change: build the new panel off-screen and swap it in once loaded, so nothing blinks
-      return showDetail(bar.lastChild, r, m.id, { bare: true }).then(() => { bar.className = old.className; bar.style.marginTop = old.style.marginTop; const st = old.scrollTop; old.replaceWith(bar); bar.scrollTop = st; }); }
+      return showDetail(bar.lastChild, r, m.id, { bare: true }).then(() => { bar.className = old.className + " still"; bar.style.marginTop = old.style.marginTop; const st = old.scrollTop; old.replaceWith(bar); bar.scrollTop = st; }); }
     slot.replaceChildren(bar); showDetail(bar.lastChild, r, m.id, { bare: true });
     slot.className = "dslot"; grid.after(slot);
     // on a phone the detail is its own full-screen page; on a wide screen it follows the chosen layout (DT_MODE)
@@ -777,6 +777,7 @@ function home() {
     const old = [...grid.children].find((c) => c.dataset.key === `${x.m.id}|${x.allKey}`); if (!old) return;
     const t = tile(x, !!old.querySelector(".bestb")), was = old.classList.contains("sel"); t.classList.add("still");
     const pr = t.querySelector(".c-pr"); if (pr) { const f = pr.cloneNode(); f.textContent = money(x.r.low); pr.replaceWith(f); }
+    const oph = old.querySelector(".ph"); if (oph) t.querySelector(".ph")?.replaceWith(oph);   // keep the loaded photo: a new <img> blinks while it decodes
     if (was) { t.classList.add("sel"); t.setAttribute("aria-expanded", true); }
     old.replaceWith(t); if (was) open(x, true); };
   for (const x of priced) grid.append(tile(x, x.r === best));
