@@ -1254,3 +1254,5 @@ body.float-open{overflow:hidden}
 .cm-menu{position:absolute;top:50px;right:10px;z-index:5;min-width:140px;background:#fff;border:1px solid var(--border);border-radius:10px;box-shadow:0 14px 34px rgba(29,42,58,.18);padding:5px;text-transform:none}
 .cm-menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:9px 12px;border-radius:7px;font:inherit;font-size:14px;color:var(--text);cursor:pointer}
 .cm-menu button:hover{background:var(--fill)}.cm-menu button.danger{color:#c0392b}
+.acct-menu .pn-state{background:var(--fill)!important;color:var(--text-muted)!important;font-weight:600}
+.pn-steps{margin:0;padding-left:20px;line-height:2;font-size:14px;color:var(--text)}

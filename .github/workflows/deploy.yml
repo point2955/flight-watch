@@ -43,6 +43,19 @@ jobs:
         run: |
           printf '%s' "flight-watch-runner" | openssl dgst -sha256 -hmac "$CLOUDFLARE_API_TOKEN" -r | cut -d' ' -f1 | $WRANGLER secret put RUNNER_SECRET > /dev/null
           printf '%s' "flight-watch-session" | openssl dgst -sha256 -hmac "$CLOUDFLARE_API_TOKEN" -r | cut -d' ' -f1 | $WRANGLER secret put SESSION_SECRET > /dev/null
+      - name: Set phone-notification keys (VAPID, derived from the deploy token with Node's built-in crypto, never printed)
+        run: |
+          node -e '
+            const c = require("crypto");
+            const n = BigInt("0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551");
+            const h = c.createHmac("sha256", process.env.CLOUDFLARE_API_TOKEN).update("flight-watch-vapid").digest("hex");
+            const d = (BigInt("0x" + h) % (n - 1n)) + 1n;
+            const e = c.createECDH("prime256v1"); e.setPrivateKey(Buffer.from(d.toString(16).padStart(64, "0"), "hex"));
+            require("fs").writeFileSync("/tmp/vpub", e.getPublicKey().toString("base64url"));
+            require("fs").writeFileSync("/tmp/vpriv", e.getPrivateKey().toString("base64url"));'
+          $WRANGLER secret put VAPID_PUBLIC < /tmp/vpub > /dev/null
+          $WRANGLER secret put VAPID_PRIVATE < /tmp/vpriv > /dev/null
+          rm -f /tmp/vpub /tmp/vpriv
       - name: Set mail secrets (never printed)
         run: |
           if [ -n "$GMAIL_APP_PASSWORD" ]; then printf '%s' "$GMAIL_APP_PASSWORD" | $WRANGLER secret put GMAIL_APP_PASSWORD > /dev/null; fi

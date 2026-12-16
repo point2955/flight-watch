@@ -601,6 +601,7 @@ function account() {
   if (!ME?.email) { const g = h("div", { class: "gsi-nav" }); box.replaceChildren(g); renderGoogle(g, "signin"); return; }
   const menu = h("div", { class: "acct-menu", hidden: true },
     h("div", { class: "am-who" }, h("b", {}, ME.name || ME.email), h("small", {}, ME.email)),
+    h("button", { onclick: () => { menu.hidden = true; pushDialog(); } }, "手機通知", h("i", { class: "pn-state" }, PUSH_ON ? "已開啟" : "未開啟")),
     h("button", { onclick: () => { menu.hidden = true; shareDialog(); } }, "共享設定", ME.shared_with?.length ? h("i", {}, ME.shared_with.length) : null),
     h("button", { onclick: async () => { await api("/api/logout", { method: "POST" }).catch(() => {}); try { google.accounts.id.disableAutoSelect(); } catch {} toast("已登出。"); await refresh(); } }, "登出"));
   const face = ME.picture ? h("img", { src: ME.picture, alt: "", referrerpolicy: "no-referrer" }) : h("span", {}, (ME.name || ME.email)[0].toUpperCase());
@@ -608,6 +609,41 @@ function account() {
   box.replaceChildren(btn, menu);
   document.addEventListener("click", (e) => { if (!box.contains(e.target)) menu.hidden = true; });
 }
+// ---------- phone notifications (web push) ----------
+let PUSH_ON = false;
+const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const pushable = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+async function swReg() { return navigator.serviceWorker.register("/sw.js").then(() => navigator.serviceWorker.ready); }
+async function pushState() { if (!pushable) return false; try { const r = await swReg(); return !!(await r.pushManager.getSubscription()) && Notification.permission === "granted"; } catch { return false; } }
+const keyBytes = (k) => Uint8Array.from(atob(k.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((k.length + 3) % 4)), (c) => c.charCodeAt(0));
+async function pushOn() {
+  const { key } = await api("/api/push/key"); if (!key) throw new Error("手機通知尚未開通，請稍後再試");
+  if ((await Notification.requestPermission()) !== "granted") throw new Error("通知權限未開啟，請到手機設定允許 SKUMA FLIGHTS 傳送通知");
+  const r = await swReg(); let sub = await r.pushManager.getSubscription();
+  if (!sub) sub = await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) });
+  await api("/api/push", { method: "POST", body: { subscription: sub.toJSON() } }); PUSH_ON = true;
+}
+async function pushOff() { const r = await swReg(), sub = await r.pushManager.getSubscription(); if (sub) { await api("/api/push", { method: "DELETE", body: { endpoint: sub.endpoint } }).catch(() => {}); await sub.unsubscribe(); } PUSH_ON = false; }
+function pushDialog() {
+  const box = h("div", { class: "modal on", style: "max-width:420px;height:max-content;inset:0" }), bg = h("div", { class: "mask", style: "opacity:1;visibility:visible;z-index:30" });
+  const shut = () => { box.remove(); bg.remove(); account(); }; bg.onclick = shut;
+  const body = h("div", { style: "padding:18px;text-transform:none" });
+  const draw = () => {
+    if (isIOS && !standalone) return body.replaceChildren(h("p", { class: "sh-note" }, "iPhone 需先將網站加入主畫面，才能接收通知："),
+      h("ol", { class: "pn-steps" }, h("li", {}, "使用 Safari 開啟本網站"), h("li", {}, "點下方「分享」按鈕，選擇「加入主畫面」"), h("li", {}, "從主畫面的 SKUMA 圖示開啟，再到帳號選單開啟手機通知")));
+    if (!pushable) return body.replaceChildren(h("p", { class: "sh-note" }, "此瀏覽器不支援通知，請改用 Chrome、Edge，或 iPhone 加入主畫面後的網頁 App。"));
+    body.replaceChildren(h("p", { class: "sh-note" }, PUSH_ON ? "此裝置已開啟通知。出現低價或疑似錯價時，會傳送通知到這支手機（與 Email 通知並行）。" : "開啟後，出現低價或疑似錯價時，會傳送通知到這支手機，與 Email 通知並行。每支手機需各自開啟。"),
+      h("div", { style: "display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap" }, ...(PUSH_ON
+        ? [h("button", { class: "btn", onclick: async () => { try { await pushOff(); toast("此裝置已關閉通知。"); draw(); } catch (e) { toast(e.message, true); } } }, "關閉通知"),
+           h("button", { class: "btn pri", onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await api("/api/push/test", { method: "POST" }); toast("已傳送測試通知。"); } catch (err) { toast(err.message, true); } b.disabled = false; } }, "傳送測試通知")]
+        : [h("button", { class: "btn pri", onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await pushOn(); toast("手機通知已開啟。"); draw(); } catch (err) { toast(err.message, true); b.disabled = false; } } }, "開啟手機通知")])));
+  };
+  box.append(h("div", { class: "ph" }, h("b", { style: "font-size:15px" }, "手機通知"), h("button", { class: "btn ico", onclick: shut, "aria-label": "關閉" }, "✕")), body);
+  draw(); document.body.append(bg, box);
+}
+pushState().then((v) => { PUSH_ON = v; if (ME?.email) account(); });
+
 // share the whole account with other Google addresses (they can see and edit every route)
 function shareDialog() {
   const box = h("div", { class: "modal on", style: "max-width:440px;height:max-content;inset:0" }), bg = h("div", { class: "mask", style: "opacity:1;visibility:visible;z-index:30" });

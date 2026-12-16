@@ -1,6 +1,7 @@
 import { AIRLINES, ALIASES, PLACES, TEMPLATES, resolveDests, placeOf, AIRLINE_GROUPS } from "./airports.js";
 import { DEFAULT_MAIL, FIELDS, SAMPLE_ITEMS, renderMail, sendMail, subjectOf } from "./mail.js";
 import { allow, esc, fail, hmac, json, nowIso, randHex, safeEq, sha256, taipeiDay } from "./util.js";
+import { pushTo, vapidReady } from "./push.js";
 import { GOOGLE_CLIENT_ID, clearCookie, currentUser, ownersFor, sessionCookie, verifyGoogle, withCookie } from "./auth.js";
 
 const LIMITS = { editPerHour: 30, keys: 24, mine: 20, claimPerDay: 3, dests: 6, days: 6, origins: 3, emails: 5, perEmail: 5, createPerHour: 5, confirmPerDay: 5, testPerDay: 3 };
@@ -178,6 +179,27 @@ async function api(request, env, url) {
       db.prepare("SELECT viewer FROM shares WHERE owner = ?1 ORDER BY created_at").bind(user.email),
       db.prepare("SELECT owner FROM shares WHERE viewer = ?1 ORDER BY created_at").bind(user.email)]);
     return json({ ...user, client_id: GOOGLE_CLIENT_ID, shared_with: mine.results.map((r) => r.viewer), shared_from: theirs.results.map((r) => r.owner) });
+  }
+  // phone notifications (web push)
+  if (p === "/api/push/key") return json({ key: vapidReady(env) ? env.VAPID_PUBLIC : null });
+  if (p === "/api/push" && ["POST", "DELETE"].includes(method)) {
+    if (!user) return fail(401, "請先登入");
+    const sub = body.subscription || {}, ep = String(sub.endpoint || body.endpoint || "");
+    if (!/^https:\/\/[^\s]{10,800}$/.test(ep)) return fail(400, "通知設定無效");
+    if (method === "DELETE") { await db.prepare("DELETE FROM push_subs WHERE endpoint = ?1 AND email = ?2").bind(ep, user.email).run(); return json({ ok: true }); }
+    const k = sub.keys || {};
+    if (!/^[\w-]{40,200}$/.test(k.p256dh || "") || !/^[\w-]{10,60}$/.test(k.auth || "")) return fail(400, "通知設定無效");
+    const n = await db.prepare("SELECT COUNT(*) AS n FROM push_subs WHERE email = ?1").bind(user.email).first();
+    if (n.n >= 10) await db.prepare("DELETE FROM push_subs WHERE endpoint IN (SELECT endpoint FROM push_subs WHERE email = ?1 ORDER BY created_at LIMIT 1)").bind(user.email).run();
+    await db.prepare("INSERT INTO push_subs (endpoint, email, p256dh, auth, created_at) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT(endpoint) DO UPDATE SET email = excluded.email, p256dh = excluded.p256dh, auth = excluded.auth")
+      .bind(ep, user.email, k.p256dh, k.auth, nowIso()).run();
+    return json({ ok: true });
+  }
+  if (p === "/api/push/test" && method === "POST") {
+    if (!user) return fail(401, "請先登入");
+    if (!(await allow(db, `pushtest:${user.email}:${nowIso().slice(0, 13)}`, 6))) return fail(429, "測試次數過多，請稍後再試");
+    const n = await pushTo(env, [user.email], { title: "SKUMA FLIGHTS・測試通知", body: "手機通知已開啟。出現低價時，會像這樣通知你。", url: "/" });
+    return n ? json({ ok: true, n }) : fail(400, "這個帳號還沒有開啟通知的裝置");
   }
   if (p === "/api/shares" && ["POST", "DELETE"].includes(method)) {
     if (!user) return fail(401, "請先登入");
@@ -454,8 +476,22 @@ async function runner(request, env, url) {
     const pick = (l) => l.filter((e) => ok.has(e));
     const specs = Object.fromEntries(qs.results.map((q) => [q.key, { ...JSON.parse(q.spec), split: q.split }]));
     const items = (b.items || []).filter((i) => specs[i.key]).map((i) => ({ ...i, spec: specs[i.key] }));
-    if (!pick(em.to).length || !items.length) return json({ sent: false, reason: "nothing to send" });
     const baseline = b.type === "baseline", type = baseline ? "基準報告" : "降價通知", o = url.origin;
+    // phone notifications go to the route's owner and everyone the owner shares with
+    let pushed = 0;
+    if (!baseline && items.length) {
+      const people = [mod.owner, ...(await db.prepare("SELECT viewer FROM shares WHERE owner = ?1").bind(mod.owner).all()).results.map((r) => r.viewer)].filter(Boolean);
+      const top = [...items].sort((a, c) => a.price - c.price)[0], place = placeOf(top.spec.d);
+      const err = (top.rules || []).includes("E");
+      pushed = await pushTo(env, people, { title: err ? "SKUMA FLIGHTS・疑似錯價" : "SKUMA FLIGHTS・降價通知",
+        body: `${place} NT$${Number(top.price).toLocaleString("en-US")}（${String(top.dep || "").slice(5).replace("-", "/")} 出發）${items.length > 1 ? `等 ${items.length} 筆` : ""}`, url: "/" });
+    }
+    if (!pick(em.to).length || !items.length) {
+      if (pushed && !baseline) { const rows = items.flatMap((i) => (i.deps || [i.dep]).map((d) => ({ k: i.key, d, p: i.price, r: (i.rules || []).join(""), x: JSON.stringify(i.detail || null) })));
+        await db.prepare("INSERT INTO alerts (module_id, key, dep, price, rules, detail, sent_at) SELECT ?1, j.value->>'k', j.value->>'d', j.value->>'p', j.value->>'r', j.value->>'x', ?2 FROM json_each(?3) j").bind(mod.id, nowIso(), JSON.stringify(rows)).run();
+        return json({ sent: true, pushed }); }
+      return json({ sent: false, reason: "nothing to send" });
+    }
     const q = async (a) => `${o}/quick?id=${mod.id}&a=${a}&s=${await hmac(env.RUNNER_SECRET, `${mod.id}:${a}`)}`;
     const html = renderMail({ mail, name: mod.name, items, type,
       intro: baseline ? "已開始監控。以下是目前各航線最便宜的出發日，之後出現更低的價格時會再通知你。" : `找到 ${items.length} 筆降價機票。`,

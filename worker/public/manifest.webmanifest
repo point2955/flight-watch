@@ -1,0 +1,16 @@
+{
+  "name": "SKUMA FLIGHTS｜熊便宜",
+  "short_name": "SKUMA",
+  "description": "替你看著未來一年的機票，低點出現時通知你。",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f8fa",
+  "theme_color": "#1d2a3a",
+  "lang": "zh-Hant-TW",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
