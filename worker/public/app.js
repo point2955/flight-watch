@@ -634,10 +634,13 @@ function pushDialog() {
   const shut = () => { box.remove(); bg.remove(); account(); }; bg.onclick = shut;
   const body = h("div", { style: "padding:18px;text-transform:none" });
   const draw = () => {
-    if (isIOS && !standalone) return body.replaceChildren(h("p", { class: "sh-note" }, "iPhone 需先將網站加入主畫面，才能接收通知："),
-      navigator.share ? h("button", { class: "btn pri", style: "width:100%;margin:4px 0 12px", onclick: () => navigator.share({ title: "SKUMA FLIGHTS", url: location.origin + "/" }).catch(() => {}) }, "開啟分享選單") : null,
-      h("ol", { class: "pn-steps" }, h("li", {}, navigator.share ? "按上方按鈕開啟分享選單，向下滑找到「加入主畫面」" : "點「分享」按鈕（Safari 在下方，Chrome 在網址列右側），選擇「加入主畫面」"),
-        h("li", {}, "若選單內沒有「加入主畫面」，請改用 Safari 開啟本網站再按一次"), h("li", {}, "從主畫面的 SKUMA 圖示開啟，再到帳號選單開啟手機通知")));
+    if (isIOS && !standalone) { const other = /CriOS|EdgiOS|FxiOS/.test(navigator.userAgent);
+      // only Safari's own menu has 加入主畫面 reliably; from Chrome/Edge, hand the page over to Safari in one tap
+      return body.replaceChildren(h("p", { class: "sh-note" }, "iPhone 需先將網站加入主畫面，才能接收通知："),
+        other ? h("a", { class: "btn pri", style: "width:100%;margin:4px 0 12px;display:flex;justify-content:center", href: "x-safari-https://" + location.host + "/" }, "改用 Safari 開啟") : null,
+        h("ol", { class: "pn-steps" }, other ? h("li", {}, "按上方按鈕，網站會在 Safari 開啟") : null,
+          h("li", {}, "在 Safari 點右下角「⋯」→「分享」（或下方的分享圖示），向下滑選「加入主畫面」"),
+          h("li", {}, "從主畫面的 SKUMA 圖示開啟，登入後到帳號選單開啟手機通知"))); }
     if (!pushable) return body.replaceChildren(h("p", { class: "sh-note" }, "此瀏覽器不支援通知，請改用 Chrome、Edge，或 iPhone 加入主畫面後的網頁 App。"));
     body.replaceChildren(h("p", { class: "sh-note" }, PUSH_ON ? "此裝置已開啟通知。出現低價或疑似錯價時，會傳送通知到這支手機（與 Email 通知並行）。" : "開啟後，出現低價或疑似錯價時，會傳送通知到這支手機，與 Email 通知並行。每支手機需各自開啟。"),
       h("div", { style: "display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap" }, ...(PUSH_ON
