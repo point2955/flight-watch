@@ -1,6 +1,7 @@
 import { AIRLINES, ALIASES, PLACES, TEMPLATES, resolveDests, placeOf, AIRLINE_GROUPS } from "./airports.js";
 import { DEFAULT_MAIL, FIELDS, SAMPLE_ITEMS, renderMail, sendMail, subjectOf } from "./mail.js";
 import { allow, esc, fail, hmac, json, nowIso, randHex, safeEq, sha256, taipeiDay } from "./util.js";
+import { GOOGLE_CLIENT_ID, clearCookie, currentUser, ownersFor, sessionCookie, verifyGoogle, withCookie } from "./auth.js";
 
 const LIMITS = { editPerHour: 30, keys: 24, mine: 20, claimPerDay: 3, dests: 6, days: 6, origins: 3, emails: 5, perEmail: 5, createPerHour: 5, confirmPerDay: 5, testPerDay: 3 };
 const EMAIL = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[A-Za-z]{2,}$/;
@@ -122,11 +123,13 @@ async function tokenOk(db, m, tok) {
   if (safeEq(hsh, m.token_hash)) return true;
   return !!(await db.prepare("SELECT 1 FROM tokens WHERE token_hash = ?1 AND module_id = ?2").bind(hsh, m.id).first());
 }
-// Shared board: anyone with the link can view and manage every route. Addresses are never sent to the
-// browser in full; a recipient only gets mail after confirming the address themselves.
-async function authed(request, env, id) {
+// Personal accounts: a route belongs to one Google account and is shared, read and write, with the addresses
+// that account names. Addresses are never sent to the browser in full; mail only goes to confirmed addresses.
+async function authed(request, env, id, owners) {
   const m = await env.DB.prepare("SELECT * FROM modules WHERE id = ?1").bind(id).first();
-  return { m, ok: !!m };
+  // a route is visible only to its owner and the accounts it is shared with; to anyone else it does not exist
+  if (!m || !owners.includes(m.owner)) return { m: null, ok: false };
+  return { m, ok: true };
 }
 const maskMail = (e) => { const [u, d] = String(e).split("@"); return `${u.slice(0, 2)}•••@${d}`; };
 /** Masked addresses coming back from the browser are swapped for the real ones they stand for. */
@@ -158,6 +161,34 @@ async function api(request, env, url) {
   const db = env.DB, p = url.pathname, method = request.method, origin = url.origin;
   const body = ["POST", "PUT"].includes(method) ? await request.json().catch(() => ({})) : {};
   const ip = request.headers.get("cf-connecting-ip") || "local";
+  // state-changing calls must come from this site's own pages
+  if (method !== "GET" && request.headers.get("origin") && request.headers.get("origin") !== origin) return fail(403, "來源不符");
+  const user = await currentUser(request, env), owners = await ownersFor(db, user?.email);
+
+  if (p === "/api/login" && method === "POST") {
+    if (!(await allow(db, `login:${await sha256(ip)}:${nowIso().slice(0, 13)}`, 30))) return fail(429, "登入次數過於頻繁，請稍後再試");
+    let u; try { u = await verifyGoogle(body.credential); } catch (e) { console.log("google verify", e.message); return fail(502, "暫時無法驗證 Google 帳號，請稍後再試"); }
+    if (!u) return fail(401, "Google 登入驗證失敗");
+    return withCookie(json({ email: u.email, name: u.name, picture: u.picture }), await sessionCookie(env, u));
+  }
+  if (p === "/api/logout" && method === "POST") return withCookie(json({ ok: true }), clearCookie());
+  if (p === "/api/me") {
+    if (!user) return json({ email: null, client_id: GOOGLE_CLIENT_ID });
+    const [mine, theirs] = await db.batch([
+      db.prepare("SELECT viewer FROM shares WHERE owner = ?1 ORDER BY created_at").bind(user.email),
+      db.prepare("SELECT owner FROM shares WHERE viewer = ?1 ORDER BY created_at").bind(user.email)]);
+    return json({ ...user, client_id: GOOGLE_CLIENT_ID, shared_with: mine.results.map((r) => r.viewer), shared_from: theirs.results.map((r) => r.owner) });
+  }
+  if (p === "/api/shares" && ["POST", "DELETE"].includes(method)) {
+    if (!user) return fail(401, "請先登入");
+    const viewer = String(body.email || url.searchParams.get("email") || "").trim().toLowerCase();
+    if (!EMAIL.test(viewer) || viewer === user.email) return fail(400, "請輸入對方的 Google 信箱");
+    if (method === "DELETE") { await db.prepare("DELETE FROM shares WHERE owner = ?1 AND viewer = ?2").bind(user.email, viewer).run(); return json({ ok: true }); }
+    const n = await db.prepare("SELECT COUNT(*) AS n FROM shares WHERE owner = ?1").bind(user.email).first();
+    if (n.n >= 10) return fail(400, "最多共享給 10 個帳號");
+    await db.prepare("INSERT OR IGNORE INTO shares (owner, viewer, created_at) VALUES (?1, ?2, ?3)").bind(user.email, viewer, nowIso()).run();
+    return json({ ok: true });
+  }
 
   if (p === "/api/health") return json({ ok: true });
   if (p === "/api/meta") return json({ places: PLACES, aliases: ALIASES, airlines: AIRLINES, airline_groups: AIRLINE_GROUPS, templates: TEMPLATES, fields: FIELDS, default_mail: DEFAULT_MAIL, limits: LIMITS });
@@ -174,11 +205,12 @@ async function api(request, env, url) {
   }
   if (p === "/api/mine") {
     const day = taipeiDay(), gone = [];
-    const ids = (await db.prepare("SELECT id FROM modules ORDER BY created_at DESC LIMIT 200").all()).results.map((r) => r.id);
-    if (!ids.length) return json({ modules: [], routes: [], gone });
+    if (!user) return json({ signed_in: false, modules: [], routes: [], gone, order: [] });
+    const ids = (await db.prepare("SELECT id FROM modules WHERE owner IN (SELECT value FROM json_each(?1)) ORDER BY created_at DESC LIMIT 200").bind(JSON.stringify(owners)).all()).results.map((r) => r.id);
+    if (!ids.length) return json({ signed_in: true, modules: [], routes: [], gone, order: [] });
     const j = JSON.stringify(ids);
     const [mods, routes] = await db.batch([
-      db.prepare("SELECT m.id, m.name, m.status, COALESCE(json_extract(m.config, '$.merge'), 1) AS merge, mq.key FROM modules m JOIN module_queries mq ON mq.module_id = m.id WHERE m.id IN (SELECT value FROM json_each(?1)) ORDER BY m.created_at DESC").bind(j),
+      db.prepare("SELECT m.id, m.name, m.status, m.owner, COALESCE(json_extract(m.config, '$.merge'), 1) AS merge, mq.key FROM modules m JOIN module_queries mq ON mq.module_id = m.id WHERE m.id IN (SELECT value FROM json_each(?1)) ORDER BY m.created_at DESC").bind(j),
       db.prepare(`SELECT q.key, q.spec, q.split, t.low, t.high, t.avg, t.n, t.spark, t.spark_d, b.dep AS low_dep, b.typ_lo, b.typ_hi
         FROM queries q LEFT JOIN (
           SELECT key, MIN(price) AS low, MAX(price) AS high, AVG(price) AS avg, COUNT(*) AS n, json_group_array(price) AS spark, json_group_array(dep) AS spark_d
@@ -188,54 +220,35 @@ async function api(request, env, url) {
         WHERE q.key IN (SELECT key FROM module_queries WHERE module_id IN (SELECT value FROM json_each(?1)))`).bind(j, day),
     ]);
     const ms = {};
-    for (const r of mods.results) (ms[r.id] ||= { id: r.id, name: r.name, status: r.status, merge: r.merge !== 0, keys: [] }).keys.push(r.key);
-    const ord = await db.prepare("SELECT v FROM settings WHERE k = 'order'").first();
-    return json({ gone, order: ord ? JSON.parse(ord.v) : [], modules: Object.values(ms), routes: routes.results.map((r) => { const spec = JSON.parse(r.spec); return { ...r, spec, place: placeOf(spec.d) }; }) });
+    for (const r of mods.results) (ms[r.id] ||= { id: r.id, name: r.name, status: r.status, owner: r.owner, merge: r.merge !== 0, keys: [] }).keys.push(r.key);
+    const ord = await db.prepare("SELECT v FROM settings WHERE k = ?1").bind("order:" + user.email).first();
+    return json({ signed_in: true, gone, order: ord ? JSON.parse(ord.v) : [], modules: Object.values(ms), routes: routes.results.map((r) => { const spec = JSON.parse(r.spec); return { ...r, spec, place: placeOf(spec.d) }; }) });
   }
 
   if (p === "/api/order" && method === "PUT") {
     const keys = (Array.isArray(body.keys) ? body.keys : []).map(String).filter((k) => k.length < 200).slice(0, 300);
+    if (!user) return fail(401, "請先登入");
     if (!(await allow(db, `order:${await sha256(ip)}:${nowIso().slice(0, 13)}`, 120))) return fail(429, "操作過於頻繁，請稍後再試");
-    await db.prepare("INSERT INTO settings (k, v) VALUES ('order', ?1) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(JSON.stringify(keys)).run();
+    await db.prepare("INSERT INTO settings (k, v) VALUES (?2, ?1) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(JSON.stringify(keys), "order:" + user.email).run();
     return json({ ok: true });
   }
-  if (p === "/api/claim" && method === "POST") {
-    const email = String(body.email || "").trim().toLowerCase();
-    if (!EMAIL.test(email)) return fail(400, "Email 格式不正確");
-    if (!(await allow(db, `claim:${email}:${taipeiDay()}`, LIMITS.claimPerDay)) || !(await allow(db, `claimip:${await sha256(ip)}:${nowIso().slice(0, 13)}`, 10))) return fail(429, "次數太頻繁，請明天再試");
-    const has = await db.prepare("SELECT 1 FROM confirms WHERE email = ?1 AND confirmed_at IS NOT NULL LIMIT 1").bind(email).first();
-    if (has) {   // the reply is the same either way, so nobody can probe which addresses are in use
-      const t = randHex(24);
-      await db.prepare("INSERT INTO claims (token_hash, email, expires) VALUES (?1, ?2, ?3)").bind(await sha256(t), email, new Date(Date.now() + 30 * 60e3).toISOString()).run();
-      const html = renderMail({ mail: {}, name: "找回我的監控", items: [], type: "SKUMA FLIGHTS",
-        intro: `按下面的按鈕，就能在這個裝置管理你用這個 Email 建立的監控。連結 30 分鐘內有效，只能用一次。<p><a href="${origin}/#c=${t}" style="display:inline-block;background:#0071e3;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none">開啟我的監控</a></p>`,
-        footer: "如果不是你本人操作，直接忽略這封信即可。" });
-      try { await sendMail(env, { to: [email], subject: "SKUMA FLIGHTS：開啟我的航線", html }); } catch (e) { return fail(502, "寄信失敗，請稍後再試"); }
-    }
-    return json({ ok: true });
-  }
-  if (p === "/api/claim/use" && method === "POST") {
-    const h = await sha256(String(body.t || ""));
-    const c = await db.prepare("SELECT email, expires FROM claims WHERE token_hash = ?1").bind(h).first();
-    await db.prepare("DELETE FROM claims WHERE token_hash = ?1 OR expires < ?2").bind(h, nowIso()).run();
-    if (!c || c.expires < nowIso()) return fail(404, "連結無效或已過期，請重新申請");
-    const mods = await db.prepare("SELECT DISTINCT module_id FROM confirms WHERE email = ?1 AND confirmed_at IS NOT NULL LIMIT 20").bind(c.email).all();
-    const out = [];
-    for (const r of mods.results) { const t = randHex(32); await db.prepare("INSERT INTO tokens (token_hash, module_id, created_at) VALUES (?1, ?2, ?3)").bind(await sha256(t), r.module_id, nowIso()).run(); out.push({ id: r.module_id, token: t }); }
-    return json({ mods: out });
-  }
+  if (p.startsWith("/api/claim")) return fail(410, "請改用 Google 登入");   // replaced by Google sign-in
 
   if (p === "/api/modules" && method === "POST") {
+    if (!user) return fail(401, "請先登入");
     let n; try { n = normalise(body); } catch (e) { return fail(e.status || 400, e.error); }
+    const owner = owners.includes(String(body.owner || "")) ? String(body.owner) : user.email;
     if (!(await allow(db, `create:${await sha256(ip)}:${nowIso().slice(0, 13)}`, LIMITS.createPerHour))) return fail(429, "建立次數太頻繁，請一小時後再試");
     const cnt = n.emails.to.length ? await db.prepare("SELECT COUNT(*) AS n FROM modules m, json_each(m.emails, '$.to') j WHERE j.value = ?1").bind(n.emails.to[0]).first() : { n: 0 };
     if (cnt.n >= LIMITS.perEmail) return fail(400, `同一個 Email 最多建立 ${LIMITS.perEmail} 個監控`);
     const id = randHex(8), token = randHex(32), now = nowIso();
-    await db.prepare("INSERT INTO modules (id, name, emails, config, mail, is_public, status, token_hash, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'pending', ?7, ?8, ?8)")
-      .bind(id, n.name, JSON.stringify(n.emails), JSON.stringify(n.config), JSON.stringify(n.mail), n.is_public, await sha256(token), now).run();
+    await db.prepare("INSERT INTO modules (id, name, emails, config, mail, is_public, status, token_hash, created_at, updated_at, owner) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'pending', ?7, ?8, ?8, ?9)")
+      .bind(id, n.name, JSON.stringify(n.emails), JSON.stringify(n.config), JSON.stringify(n.mail), n.is_public, await sha256(token), now, owner).run();
     await saveQueries(db, id, n.keys);
     // addresses already verified on any route count as verified here too: the route starts at once
-    const known = (await db.prepare("SELECT DISTINCT email FROM confirms WHERE confirmed_at IS NOT NULL AND email IN (SELECT value FROM json_each(?1))").bind(JSON.stringify(n.emails.to)).all()).results.map((r) => r.email);
+    // the signed-in Google address is already verified by Google; so is any address confirmed before
+    const known = [...new Set([...(await db.prepare("SELECT DISTINCT email FROM confirms WHERE confirmed_at IS NOT NULL AND email IN (SELECT value FROM json_each(?1))").bind(JSON.stringify(n.emails.to)).all()).results.map((r) => r.email),
+      ...[...n.emails.to, ...n.emails.cc, ...n.emails.bcc].filter((e) => e === user.email)])];
     if (known.length || !n.emails.to.length) {
       await db.batch([...(await Promise.all(known.map(async (e) => db.prepare("INSERT INTO confirms (token_hash, module_id, email, confirmed_at, sent_at) VALUES (?1, ?2, ?3, ?4, ?4)").bind(await sha256(randHex(24)), id, e, now)))),
         db.prepare("UPDATE modules SET status = 'active' WHERE id = ?1").bind(id)]);
@@ -249,7 +262,8 @@ async function api(request, env, url) {
   let m = p.match(/^\/api\/modules\/([0-9a-f]{16})(\/\w+)?$/);
   if (m) {
     const id = m[1], sub = m[2] || "";
-    const a = await authed(request, env, id);
+    if (!user) return fail(401, "請先登入");
+    const a = await authed(request, env, id, owners);
     if (!a.m) return fail(404, "找不到這個監控");
     const mod = a.m;
     if (sub === "/data" && method === "GET") {
@@ -284,6 +298,11 @@ async function api(request, env, url) {
       await saveQueries(db, id, n.keys);
       const all = [...n.emails.to, ...n.emails.cc, ...n.emails.bcc];
       await db.prepare("DELETE FROM confirms WHERE module_id = ?1 AND email NOT IN (SELECT value FROM json_each(?2))").bind(id, JSON.stringify(all)).run();
+      if (all.includes(user.email) && !(await db.prepare("SELECT 1 FROM confirms WHERE module_id = ?1 AND email = ?2 AND confirmed_at IS NOT NULL").bind(id, user.email).first())) {
+        // the editor's own Google address needs no confirmation mail
+        await db.prepare("INSERT INTO confirms (token_hash, module_id, email, confirmed_at, sent_at) VALUES (?1, ?2, ?3, ?4, ?4)").bind(await sha256(randHex(24)), id, user.email, nowIso()).run();
+        if (mod.status === "pending" && n.emails.to.includes(user.email)) { await db.prepare("UPDATE modules SET status = 'active' WHERE id = ?1").bind(id).run(); mod.status = "active"; }
+      }
       try { await sendConfirms(env, origin, { id, ...n }, null); } catch (e) { console.log("confirm mail failed:", e.message); }
       if (mod.status === "pending" && !n.emails.to.length) { await db.prepare("UPDATE modules SET status = 'active' WHERE id = ?1").bind(id).run(); mod.status = "active"; }
       if (mod.status === "active") env.ctx?.waitUntil(kickScan(env));
@@ -306,8 +325,8 @@ async function api(request, env, url) {
       n.name = city;
       const nid = randHex(8), now = nowIso(), cf = (await db.prepare("SELECT email, confirmed_at, sent_at FROM confirms WHERE module_id = ?1").bind(id).all()).results;
       await db.batch([
-        db.prepare("INSERT INTO modules (id, name, emails, config, mail, is_public, status, token_hash, baseline_sent, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, 1, ?6, ?7, ?8, ?9, ?9)")
-          .bind(nid, n.name, mod.emails, JSON.stringify(n.config), mod.mail, mod.status, await sha256(randHex(32)), mod.baseline_sent, now),
+        db.prepare("INSERT INTO modules (id, name, emails, config, mail, is_public, status, token_hash, baseline_sent, created_at, updated_at, owner) VALUES (?1, ?2, ?3, ?4, ?5, 1, ?6, ?7, ?8, ?9, ?9, ?10)")
+          .bind(nid, n.name, mod.emails, JSON.stringify(n.config), mod.mail, mod.status, await sha256(randHex(32)), mod.baseline_sent, now, mod.owner),
         ...(await Promise.all(cf.map(async (r) => db.prepare("INSERT INTO confirms (token_hash, module_id, email, confirmed_at, sent_at) VALUES (?1, ?2, ?3, ?4, ?5)").bind(await sha256(randHex(24)), nid, r.email, r.confirmed_at, r.sent_at)))),
         db.prepare("UPDATE alerts SET module_id = ?2 WHERE module_id = ?1 AND key = ?3").bind(id, nid, key),
         db.prepare("DELETE FROM module_queries WHERE module_id = ?1 AND key = ?2").bind(id, key),

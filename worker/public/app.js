@@ -134,6 +134,13 @@ function flap(el, text, delay) {
   return el;
 }
 function heroBody(items) {
+  if (!DATA.signedIn) return document.getElementById("heroBody").replaceChildren(
+    h("div", { class: "hgrid solo" }, h("div", {}, h("div", { class: "mono eyebrow rise" }, "boarding soon / skuma flights"),
+      h("h1", { class: "rise" }, "下一趟旅行，", h("br"), "從", h("em", {}, "等待"), "開始"),
+      h("div", { class: "sub rise" }, "寫下目的地，其餘的交給我們。", h("br"), "低點出現的那天，信會先到。"),
+      h("div", { class: "hbtns rise" }, (() => { const g = h("div", { class: "gsi-hero" }); renderGoogle(g, "continue_with"); return g; })(), h("a", { class: "s", href: "#deals" }, "看看本日促銷")))),
+    h("div", { class: "stats rise" }, h("div", {}, h("b", {}, "365"), h("span", { class: "mono" }, "天，每一天都看")), h("div", {}, h("b", {}, "4"), h("span", { class: "mono" }, "次，每天查價")),
+      h("div", {}, h("b", {}, "30+"), h("span", { class: "mono" }, "家航空，促銷每日彙整")), h("div", {}, h("b", {}, "0"), h("span", { class: "mono" }, "元，完全免費"))));
   const priced = items.filter((x) => x.r.low != null).map((x) => x.r), best = [...priced].sort((a, b) => a.low - b.low)[0], deep = [...priced].sort((a, b) => offPct(b) - offPct(a))[0];
   const short = (r) => r.place.split(" ").pop();
   document.getElementById("heroBody").replaceChildren(
@@ -492,11 +499,12 @@ function cleanRoute(r) {
 }
 async function load() {
   meta().then((m) => { for (const l of Object.values(m.places)) for (const [c, k] of l) CITYNAME[k] ||= c; }).catch(() => {});
-  const ov = await api("/api/mine");
+  const [ov, me] = await Promise.all([api("/api/mine"), api("/api/me").catch(() => ({ email: null }))]);
+  ME = me; account();
   const routes = Object.fromEntries(ov.routes.map((r) => [r.key, cleanRoute({ ...r, prices: r.spark ? JSON.parse(r.spark) : [], deps: r.spark_d ? JSON.parse(r.spark_d) : [], mods: [] })]));
   const modules = ov.modules.map((m) => ({ ...m, mine: true }));
   for (const m of modules) for (const k of m.keys) routes[k]?.mods.push(m);
-  DATA = { modules, routes, order: ov.order || [] };
+  DATA = { modules, routes, order: ov.order || [], signedIn: !!me.email };
 }
 function nextRun() { const now = new Date(Date.now() + 8 * 3600e3), mins = now.getUTCHours() * 60 + now.getUTCMinutes(), T = [[630, "10:30"], [750, "12:30"], [990, "16:30"], [1270, "21:10"]]; return (T.find(([m]) => mins < m) || [0, "明天 10:30"])[1]; }
 
@@ -572,6 +580,52 @@ async function promos() {
       h("div", { class: "nb-cols mono" }, h("span", {}, "航空"), h("span", {}, "促銷內容・實查行程"), h("span", {}, "截止"), h("span", {}, "實查結果")),
       L.map(row)));
 }
+// ---------- Google sign-in and account ----------
+let ME = null, gsiReady = null;
+function loadGoogle() {
+  return (gsiReady ||= new Promise((res, rej) => {
+    const sc = document.createElement("script"); sc.src = "https://accounts.google.com/gsi/client"; sc.async = true;
+    sc.onload = () => { google.accounts.id.initialize({ client_id: ME.client_id, ux_mode: "popup", auto_select: false, context: "signin",
+      callback: async ({ credential }) => { try { await api("/api/login", { method: "POST", body: { credential } }); toast("已登入。"); await refresh(); } catch (e) { toast(e.message, true); } } }); res(); };
+    sc.onerror = () => rej(new Error("無法載入 Google 登入")); document.head.append(sc);
+  }));
+}
+function renderGoogle(el, text = "signin_with") {
+  loadGoogle().then(() => google.accounts.id.renderButton(el, { type: "standard", theme: "outline", size: "large", shape: "rectangular", text, locale: "zh_TW", logo_alignment: "left" }))
+    .catch((e) => el.replaceChildren(h("span", { class: "muted" }, e.message)));
+}
+// top-right corner: the Google sign-in button, or the account menu once signed in
+function account() {
+  const add = document.getElementById("add"), box = document.getElementById("acct"); if (!box) return;
+  add.hidden = !ME?.email;
+  if (!ME?.email) { const g = h("div", { class: "gsi-nav" }); box.replaceChildren(g); renderGoogle(g, "signin"); return; }
+  const menu = h("div", { class: "acct-menu", hidden: true },
+    h("div", { class: "am-who" }, h("b", {}, ME.name || ME.email), h("small", {}, ME.email)),
+    h("button", { onclick: () => { menu.hidden = true; shareDialog(); } }, "共享設定", ME.shared_with?.length ? h("i", {}, ME.shared_with.length) : null),
+    h("button", { onclick: async () => { await api("/api/logout", { method: "POST" }).catch(() => {}); try { google.accounts.id.disableAutoSelect(); } catch {} toast("已登出。"); await refresh(); } }, "登出"));
+  const face = ME.picture ? h("img", { src: ME.picture, alt: "", referrerpolicy: "no-referrer" }) : h("span", {}, (ME.name || ME.email)[0].toUpperCase());
+  const btn = h("button", { class: "acct-btn", "aria-label": "帳號", onclick: (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; } }, face);
+  box.replaceChildren(btn, menu);
+  document.addEventListener("click", (e) => { if (!box.contains(e.target)) menu.hidden = true; });
+}
+// share the whole account with other Google addresses (they can see and edit every route)
+function shareDialog() {
+  const box = h("div", { class: "modal on", style: "max-width:440px;height:max-content;inset:0" }), bg = h("div", { class: "mask", style: "opacity:1;visibility:visible;z-index:30" });
+  const shut = async () => { box.remove(); bg.remove(); await refresh(); }; bg.onclick = shut;
+  const list = h("div", { class: "sh-list" }), inp = h("input", { class: "in", placeholder: "對方的 Gmail", inputmode: "email", autocomplete: "off" });
+  const draw = () => list.replaceChildren(...(ME.shared_with || []).map((v) => h("div", { class: "sh-row" }, h("span", {}, v),
+      h("button", { class: "btn", onclick: async () => { try { await api("/api/shares?email=" + encodeURIComponent(v), { method: "DELETE" }); ME.shared_with = ME.shared_with.filter((x) => x !== v); draw(); toast("已取消共享。"); } catch (e) { toast(e.message, true); } } }, "取消共享"))),
+    ...(ME.shared_with?.length ? [] : [h("div", { class: "muted", style: "padding:6px 0" }, "目前未與任何人共享。")]));
+  const add = h("button", { class: "btn pri", onclick: async () => { const v = inp.value.trim().toLowerCase(); if (!v) return;
+    try { await api("/api/shares", { method: "POST", body: { email: v } }); ME.shared_with = [...new Set([...(ME.shared_with || []), v])]; inp.value = ""; draw(); toast("已共享。對方以此 Google 帳號登入即可看到。"); } catch (e) { toast(e.message, true); } } }, "共享");
+  inp.addEventListener("keydown", (e) => { if (e.key === "Enter") add.click(); });
+  box.append(h("div", { class: "ph" }, h("b", { style: "font-size:15px" }, "共享設定"), h("button", { class: "btn ico", onclick: shut, "aria-label": "關閉" }, "✕")),
+    h("div", { style: "padding:16px;text-transform:none" }, h("p", { class: "sh-note" }, "共享對象可查看並編輯你所有的航線，包含之後新增的；也可以自行設定是否收到通知。"),
+      list, h("div", { style: "display:grid;grid-template-columns:1fr 84px;gap:8px;margin-top:12px" }, inp, add),
+      ME.shared_from?.length ? h("p", { class: "sh-note", style: "margin-top:16px" }, "與我共享：" + ME.shared_from.join("、")) : null));
+  draw(); document.body.append(bg, box); inp.focus();
+}
+
 // where the route detail opens on a wide screen; ?dt= shows a switcher to compare (bottom / inline / drawer / modal)
 const DT = [["bottom", "卡片最下方"], ["inline", "插在那一排正下方（目前）"], ["drawer", "右側抽屜"], ["modal", "置中視窗"]];
 let DT_MODE = (() => { const q = new URLSearchParams(location.search).get("dt"); return DT.some(([k]) => k === q) ? q : "inline"; })();
@@ -591,7 +645,16 @@ function home() {
     return [...g.values()].map((list) => ({ r: list.length > 1 ? mergeRoutes(list) : list[0], m }));
   });
   siteChrome(); heroBody(items);
-  if (!DATA.modules.length) return $app.replaceChildren(h("div", { class: "empty rise", style: "margin-top:24px" }, h("b", {}, "尚未建立航線"), "新增航線並設定通知信箱後，系統每日自動查價，出現低價時即時通知。", (document.getElementById("sum").textContent = "", ""), h("div", { style: "margin-top:14px" }, h("button", { class: "btn", style: "display:inline-block", onclick: claimDialog }, "之前建立過？用 EMAIL 找回"))));
+  if (!DATA.signedIn || !DATA.modules.length) {
+    // signed out: an invitation to sign in; signed in without routes: an invitation to add the first one
+    const gbtn = h("div", { class: "gsi-slot" }); if (!DATA.signedIn) renderGoogle(gbtn, "signin_with");
+    const promo = h("div", {}); promos().then((n) => n && promo.replaceWith(n)).catch(() => {});
+    return $app.replaceChildren(h("section", { id: "routes" }, h("h2", {}, planeIcon(), DATA.signedIn ? "正在等待的航線" : "你的航線"),
+      h("div", { class: "invite rise" }, h("div", { class: "inv-art", style: `background-image:url(${U(CLOUDS, 800)})` }), h("div", { class: "inv-in" },
+        h("b", {}, DATA.signedIn ? "還沒有正在等待的航線" : "登入後，開始等待你的下一趟旅行"),
+        h("p", {}, DATA.signedIn ? "寫下想去的城市與天數，未來一年的每一天都替你看著；低點出現時，通知會寄到你的 Google 信箱。" : "使用 Google 帳號登入，即可建立自己的航線、收到低價通知，並與家人或旅伴共享。"),
+        DATA.signedIn ? h("button", { class: "btn pri", onclick: () => openPanel() }, "＋ 新增航線") : gbtn))), promo, ...siteFoot());
+  }
   const rank = {}; (DATA.order || []).forEach((k, i) => { if (!(k in rank)) rank[k] = i; }); const pos = (x) => rank[`${x.m.id}|${x.r.key}`] ?? 1e6;
   const priced = items.filter((x) => x.r.low != null).sort((a, b) => pos(a) - pos(b) || a.r.low - b.r.low), waiting = items.filter((x) => x.r.low == null).sort((a, b) => pos(a) - pos(b));
   const best = [...priced].sort((a, b) => a.r.low - b.r.low)[0]?.r;
@@ -628,8 +691,9 @@ function home() {
       const esc = (e) => { if (e.key === "Escape") { close(); removeEventListener("keydown", esc); } }; addEventListener("keydown", esc);
     } else bar.scrollIntoView({ behavior: "smooth", block: "nearest" });
   };
-  for (const x of priced) { const t = routeTile(x.r, x.r === best, (r) => (r ? open(x) : (slot.replaceChildren(), slot.className = "", grid.after(slot), document.body.classList.remove("sheet-open", "float-open")))); t.dataset.key = `${x.m.id}|${x.r.key}`; grid.append(t); }
-  for (const x of waiting) { const t = routeTile(x.r, false, () => {});
+  const sharedTag = (t, m) => { if (m.owner && ME?.email && m.owner !== ME.email) t.querySelector(".c-pl")?.append(h("i", { class: "shb", title: m.owner }, "共享自 " + m.owner.split("@")[0])); };
+  for (const x of priced) { const t = routeTile(x.r, x.r === best, (r) => (r ? open(x) : (slot.replaceChildren(), slot.className = "", grid.after(slot), document.body.classList.remove("sheet-open", "float-open")))); t.dataset.key = `${x.m.id}|${x.r.key}`; sharedTag(t, x.m); grid.append(t); }
+  for (const x of waiting) { const t = routeTile(x.r, false, () => {}); sharedTag(t, x.m);
     t.append(h("div", { class: "c-wait" }, x.m.status === "pending"
       ? [h("div", { class: "g-k" }, "待信箱驗證"), h("div", { style: "display:flex;gap:6px;margin-top:6px" }, h("button", { class: "btn", style: "flex:1", onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await api(`/api/modules/${x.m.id}/resend`, { method: "POST", id: x.m.id }); toast("驗證信已重新寄出。"); } catch (er) { toast(er.message, true); } b.disabled = false; } }, "重寄驗證信"), del(x.m, "刪除", x.r.key))]
       : [h("div", { class: "g-k" }, "首次查價進行中・約 10 分鐘"), h("div", { style: "display:flex;gap:6px;margin-top:6px" }, h("button", { class: "btn", style: "flex:1", onclick: () => edit(x.m, x.r.key) }, "編輯"), del(x.m, "刪除", x.r.key))]));
@@ -811,6 +875,7 @@ if (r === "沖繩") return [INSET[0][0] - 10, INSET[0][1] - 10, INSET[1][0] - IN
   drawDays();
   // recipients: one address at a time, shown masked and collapsed to a count
   let mails = [...cur.emails.to];
+  if (!edit && !mails.length && ME?.email) mails = [ME.email];   // Google address: verified, no confirmation mail
   const mask = (m) => { if (m.includes("•")) return m; const [u, d] = m.split("@"); return `${u.slice(0, 2)}•••@${d}`; };
   const mList = h("div", { class: "chips" }), mSum = h("button", { type: "button", class: "msum" }), mIn = h("input", { class: "in", placeholder: "新增 EMAIL", inputmode: "email", autocomplete: "email" });
   let mOpen = mails.length <= 1;
@@ -825,13 +890,13 @@ if (r === "沖繩") return [INSET[0][0] - 10, INSET[0][1] - 10, INSET[1][0] - IN
   const email = { get value() { addMail(); return mails.join(","); } };
   // the panel shows one row; the list lives in a dialog
   const mailBox = h("button", { type: "button", class: "msum", style: "margin:0" });
-  const drawRow = () => mailBox.replaceChildren(h("b", {}, mails.length ? `${mails.length} 位收件人` : "不寄送通知（僅在看板查看）"), h("span", { class: "muted", style: "margin-left:auto;font-size:12.5px" }, "管理"), h("i", { class: "chev", style: "transform:rotate(-90deg);margin-left:6px" }));
+  const drawRow = () => mailBox.replaceChildren(h("b", { style: "text-transform:none" }, mails.length === 1 && mails[0] === ME?.email ? `通知寄到 ${ME.email}` : mails.length ? `${mails.length} 位收件人` : "不寄送通知（僅在看板查看）"), h("span", { class: "muted", style: "margin-left:auto;font-size:12.5px" }, "管理"), h("i", { class: "chev", style: "transform:rotate(-90deg);margin-left:6px" }));
   mailBox.onclick = () => {
     const box = h("div", { class: "modal on", style: "max-width:400px;height:max-content;inset:0" }), shut = () => { if (!addMail()) return; box.remove(); bg.remove(); drawRow(); }, bg = h("div", { class: "mask", style: "opacity:1;visibility:visible;z-index:30", onclick: () => shut() });
     mOpen = true; mSum.style.display = "none"; drawMails(); mSum.style.display = "none";
     box.append(h("div", { class: "ph" }, h("b", { style: "font-size:15px" }, "通知對象"), h("button", { class: "btn ico", onclick: shut, "aria-label": "關閉" }, "✕")),
       h("div", { style: "padding:16px" }, mList, h("div", { style: "display:grid;grid-template-columns:1fr 72px;gap:8px;margin-top:8px" }, mIn, h("button", { type: "button", class: "btn", onclick: addMail }, "新增")),
-        h("div", { class: "hint", style: "margin-top:8px;color:var(--text-muted)" }, `最多 ${mt.limits.emails} 位。新收件人須完成信箱驗證，才會開始收到通知。`),
+        h("div", { class: "hint", style: "margin-top:8px;color:var(--text-muted)" }, `最多 ${mt.limits.emails} 位。登入的 Google 信箱免驗證；其他信箱須完成驗證，才會開始收到通知。`),
         h("div", { style: "display:flex;justify-content:flex-end;margin-top:14px" }, h("button", { class: "btn pri", onclick: shut }, "完成"))));
     document.body.append(bg, box); mIn.focus();
   };
@@ -931,15 +996,6 @@ function actionPage(title, text, btn, run, done) {
   const b = h("button", { class: "btn pri", onclick: async () => { b.disabled = true; try { const r = await run(); box.replaceChildren(h("h1", {}, done(r)), h("p", {}, ""), h("a", { class: "btn", href: "/" }, "回到 SKUMA FLIGHTS")); } catch (e) { b.disabled = false; toast(e.message, true); } } }, btn);
   box.append(b); $app.replaceChildren(box);
 }
-function claimDialog() {
-  const box = h("div", { class: "modal on", style: "max-width:392px;height:max-content;inset:0" }), shut = () => { box.remove(); bg.remove(); }, bg = h("div", { class: "mask", style: "opacity:1;visibility:visible;z-index:30", onclick: () => shut() });
-  const email = h("input", { class: "in", placeholder: "you@example.com", inputmode: "email" });
-  const go = h("button", { class: "btn pri", onclick: async () => { go.disabled = true; try { await api("/api/claim", { method: "POST", body: { email: email.value } }); shut(); toast("若此信箱曾建立航線，開啟連結已寄至信箱。"); } catch (e) { go.disabled = false; toast(e.message, true); } } }, "寄送連結");
-  box.append(h("div", { class: "ph" }, h("b", { style: "font-size:15px" }, "找回我的航線"), h("button", { class: "btn ico", onclick: shut, "aria-label": "關閉" }, "✕")),
-    h("div", { style: "padding:16px" }, h("div", { class: "hint", style: "text-transform:none;color:var(--text-muted);margin-bottom:10px" }, "航線紀錄儲存於建立時所用的瀏覽器。更換裝置或瀏覽器時，請輸入建立時的信箱，系統將寄出開啟連結。"), email,
-      h("div", { style: "display:flex;justify-content:flex-end;gap:8px;margin-top:14px" }, h("button", { class: "btn", onclick: shut }, "取消"), go)));
-  document.body.append(bg, box); email.focus();
-}
 async function refresh() { await load(); home(); }
 async function start() {
   const u = new URL(location.href), q = u.searchParams, hm = location.hash.match(/^#m=([0-9a-f]{16})\.([0-9a-f]{64})$/);
@@ -947,8 +1003,6 @@ async function start() {
   if (u.pathname === "/confirm") return actionPage("確認 EMAIL", "按下按鈕後，就會開始監控機票並寄通知到你的信箱。", "確認並開始監控", () => api("/api/confirm", { method: "POST", body: { t: q.get("t") } }), (r) => `已確認，「${r.name || "監控"}」開始監控。`);
   if (u.pathname === "/quick") { const del = q.get("a") === "delete"; return actionPage(del ? "刪除監控" : "暫停監控", del ? "刪除後不會再收到通知，而且無法復原。" : "暫停後不會再收到通知，之後可以在網站恢復。", del ? "確認刪除" : "確認暫停",
     () => api("/api/quick", { method: "POST", body: { id: q.get("id"), a: q.get("a"), s: q.get("s") } }), () => (del ? "監控已刪除。" : "監控已暫停。")); }
-  const hc = location.hash.match(/^#c=([0-9a-f]{48})$/);
-  if (hc) { history.replaceState({}, "", "/"); try { const r = await api("/api/claim/use", { method: "POST", body: { t: hc[1] } }); for (const m of r.mods) store.add(m.id, m.token); toast(r.mods.length ? `已開啟 ${r.mods.length} 個監控。` : "這個 Email 沒有監控。"); } catch (e) { toast(e.message, true); } }
 
   document.getElementById("add").addEventListener("click", () => openPanel());
   document.getElementById("mask").addEventListener("click", closePanel);

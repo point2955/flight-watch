@@ -39,9 +39,10 @@ jobs:
         run: echo "{\"v\":\"${GITHUB_SHA::7}\"}" > public/version.json
       - name: Deploy
         run: $WRANGLER deploy
-      - name: Set runner secret (derived, never printed)
+      - name: Set runner and session secrets (derived, never printed)
         run: |
           printf '%s' "flight-watch-runner" | openssl dgst -sha256 -hmac "$CLOUDFLARE_API_TOKEN" -r | cut -d' ' -f1 | $WRANGLER secret put RUNNER_SECRET > /dev/null
+          printf '%s' "flight-watch-session" | openssl dgst -sha256 -hmac "$CLOUDFLARE_API_TOKEN" -r | cut -d' ' -f1 | $WRANGLER secret put SESSION_SECRET > /dev/null
       - name: Set mail secrets (never printed)
         run: |
           if [ -n "$GMAIL_APP_PASSWORD" ]; then printf '%s' "$GMAIL_APP_PASSWORD" | $WRANGLER secret put GMAIL_APP_PASSWORD > /dev/null; fi

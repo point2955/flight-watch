@@ -333,11 +333,11 @@ GitHub Actions（每天 09:00、21:00）
 - 手機（≤720px）：維持全螢幕詳細頁。
 - 其他方式（卡片最下方、右側抽屜、置中視窗）保留在 ?dt= 供比較。
 
-## 19. Google 登入個人版（規劃中，V 2.0，ADR-055）
+## 19. Google 登入個人版（V 2.0，ADR-055）
 
 ### 決定（Ken，2026-12-15）
 - 登入方式：Google 帳號（Google Identity Services），右上角「使用 Google 登入」。
-- 登入後只看自己的航線，另有「與我共享」一區。
+- 登入後只看自己的航線，以及共享給自己的航線；共享來的航線卡片上標「共享自 ○○」（與自己的航線放在同一區，可一起排序）。
 - 共享以「整個帳號」為單位：在帳號設定輸入對方 Gmail，之後新增的航線也自動共享；可隨時取消。對方不需事先註冊，首次用該 Gmail 登入即可看到。
 - 共享對象權限：可以編輯，與擁有者相同（可新增、修改、刪除擁有者的航線；新增的航線歸擁有者）；另可自行選擇是否收每條航線的降價通知（寄到自己的信箱）。只有擁有者能管理共享名單。
 - 未登入訪客：可看首屏、促銷布告欄、介紹；看不到任何人的航線，看板（DEPARTURES）與數據格改顯示說明文字或隱藏個人資料。
@@ -359,5 +359,11 @@ GitHub Actions（每天 09:00、21:00）
 - 共享對象刪除自己的帳號或擁有者取消共享，共享區即時消失。
 - 登出後回到訪客畫面。
 
-### 待 Ken 提供
-- Google Cloud Console 建立的「OAuth 2.0 用戶端 ID」（網頁應用程式；授權 JavaScript 來源 https://fly.skumaflights.workers.dev）。用戶端 ID 是公開值，不是密鑰。
+### 實作
+- OAuth 用戶端 ID：1092634778149-ted5nejljln2fu0q62qk776tgh2mkkqo.apps.googleusercontent.com（Google Cloud 專案 skuma-flights，Ken 的 point2955 帳號）。
+- API：POST /api/login（Google ID token → cookie）、POST /api/logout、GET /api/me（含 shared_with、shared_from）、POST/DELETE /api/shares（擁有者管理共享名單）。/api/claim 停用（410）。
+- 右上角：未登入為 Google 登入按鈕；登入後為頭像選單（名稱、信箱、共享設定、登出）。
+- 未登入首頁：首屏（無看板，改為四格通用數據與 Google 登入）、登入邀請卡、促銷布告欄、介紹、三步驟、登機證。
+- 新增航線：通知對象預設為登入的 Google 信箱，顯示「通知寄到 xxx@gmail.com」，免驗證。
+- 排序依帳號各自儲存（settings k = order:信箱）。
+- 修改狀態的 API 檢查 Origin 必須為本站。
