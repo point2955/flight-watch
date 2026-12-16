@@ -634,16 +634,17 @@ function pushDialog() {
   const shut = () => { box.remove(); bg.remove(); account(); }; bg.onclick = shut;
   const body = h("div", { style: "padding:18px;text-transform:none" });
   const draw = () => {
-    if (isIOS && !standalone) { const other = /CriOS|EdgiOS|FxiOS/.test(navigator.userAgent);
-      // only Safari's own menu has 加入主畫面 reliably; from Chrome/Edge, hand the page over to Safari in one tap
-      return body.replaceChildren(...[h("p", { class: "sh-note" }, "iPhone 需先將網站加入主畫面，才能接收通知："),
-        other ? h("a", { class: "btn pri", style: "width:100%;margin:4px 0 12px;display:flex;align-items:center;justify-content:center;text-decoration:none;box-sizing:border-box", href: "x-safari-https://" + location.host + "/" }, "改用 Safari 開啟") : null,
-        h("ol", { class: "pn-steps" }, other ? h("li", {}, "按上方按鈕，網站會在 Safari 開啟") : null,
-          h("li", {}, "點網址列旁的「⋯」，再點選單最上方的「分享」"),
-          h("li", {}, "分享面板往上滑，點「加入主畫面」（方框內一個＋）。找不到時，滑到最下方點「編輯動作」，將「加入主畫面」加入"),
-          h("li", {}, "確認「以網頁 App 開啟」為開啟，按右上角「加入」"),
-          h("li", {}, "回到主畫面，點 SKUMA 圖示開啟（之後都從這個圖示進入）"),
-          h("li", {}, "右上角頭像 →「手機通知」→「開啟手機通知」→ 跳出詢問時按「允許」"))].filter(Boolean)); }
+    if (isIOS && !standalone) { const other = /CriOS|EdgiOS|FxiOS/.test(navigator.userAgent), B = (t) => h("b", {}, t);
+      // only Safari's own menu has 加入主畫面; from Chrome/Edge, hand the page over to Safari in one tap
+      const steps = [other ? ["點下方按鈕，以 ", B("Safari"), " 開啟本網站"] : null,
+        ["點網址列旁的 ", B("⋯"), "，再點最上方的 ", B("分享")],
+        ["分享面板向上滑，點 ", B("加入主畫面"), h("small", {}, "找不到時，滑到最下方點「編輯動作」將它加入")],
+        ["確認 ", B("以網頁 App 開啟"), " 已開啟，按右上角 ", B("加入")],
+        ["回到主畫面，點 ", B("SKUMA"), " 圖示開啟", h("small", {}, "之後都從這個圖示進入")],
+        ["點右上角頭像 → ", B("手機通知"), " → ", B("開啟手機通知"), "，再按 ", B("允許")]].filter(Boolean);
+      return body.replaceChildren(...[h("p", { class: "pn-lead" }, "iPhone 需先將網站加入主畫面，才能接收通知。"),
+        h("ol", { class: "pn-list" }, ...steps.map((st, i) => h("li", {}, h("i", {}, i + 1), h("span", {}, ...st)))),
+        other ? h("a", { class: "btn pri pn-go", href: "x-safari-https://" + location.host + "/" }, "以 Safari 開啟") : null].filter(Boolean)); }
     if (!pushable) return body.replaceChildren(h("p", { class: "sh-note" }, "此瀏覽器不支援通知，請改用 Chrome、Edge，或 iPhone 加入主畫面後的網頁 App。"));
     body.replaceChildren(h("p", { class: "sh-note" }, PUSH_ON ? "此裝置已開啟通知。出現低價或疑似錯價時，會傳送通知到這支手機（與 Email 通知並行）。" : "開啟後，出現低價或疑似錯價時，會傳送通知到這支手機，與 Email 通知並行。每支手機需各自開啟。"),
       h("div", { style: "display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap" }, ...(PUSH_ON
