@@ -1263,3 +1263,4 @@ body.float-open{overflow:hidden}
 .dchip.on{background:var(--hfg);border-color:var(--hfg);color:#fff}
 @media (hover:hover){.dchip:not(.on):hover{border-color:var(--acc);color:var(--acc)}}
 @media (max-width:720px){.dchips{margin:10px 14px 0}.dchip{height:32px}}
+.dchips{gap:5px}.dchip{height:26px;padding:0 8px;font-size:11.5px}
