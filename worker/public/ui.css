@@ -1286,3 +1286,23 @@ body.float-open{overflow:hidden}
 .top-r.open .chev::after{border-color:var(--text)}
 .g-col.still *,.g-col.still{animation:none!important}
 .dcard.still *,.dcard.still{animation:none!important}
+/* V 2.2.4 detail toolbar: filter left, quiet actions right */
+@media (min-width:721px){
+  .dcard>.head{justify-content:flex-start!important;align-items:center;margin-bottom:14px!important;min-height:36px}
+  .dcard>.head .dt-days{padding:0}
+}
+.dt-days{display:flex;align-items:center;gap:12px}
+.dt-days-k{font-size:12px;font-weight:600;letter-spacing:.04em;color:var(--text-muted)}
+.dseg.dtin{width:auto;display:inline-flex;border-radius:8px}
+.dseg.dtin .dchip{flex:none;height:32px;min-width:52px;padding:0 14px;font-size:12.5px}
+.dt-acts{display:flex;align-items:center;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:#fff}
+.dt-act{height:32px;padding:0 14px;border:0;background:none;font:inherit;font-size:12.5px;font-weight:600;color:var(--text-2);cursor:pointer}
+.dt-act.danger{color:#b4453a}
+.dt-sep{width:1px;height:16px;background:var(--border)}
+@media (hover:hover){.dt-act:hover{background:var(--fill);color:var(--text)}.dt-act.danger:hover{background:#fbeceb;color:#a3362c}}
+@media (max-width:720px){.dt-acts{flex:none}.dt-act{padding:0 10px}.dcard>.dt-days{padding:4px 0 12px}.dseg.dtin .dchip{min-width:0;padding:0 10px}}
+/* promo board: every column except the promotion text is centred, heading and content alike */
+@media (min-width:721px){
+  .nb-cols>*,.nb-al,.nb-end,.nb-v{text-align:center;justify-self:center;align-items:center}
+  .nb-cols>:nth-child(2){text-align:left;justify-self:start}
+}

@@ -732,9 +732,13 @@ function home() {
   const open = (x, quiet) => { const { r, m, days } = x;
     const n = m.keys.length;
     const close = () => grid.querySelector(".g-col.pick.sel")?.click() ?? (slot.replaceChildren(), document.body.classList.remove("sheet-open"));
-    const bar = h("div", { class: "card dcard", style: "margin-top:16px" }, h("div", { class: "head" }, h("button", { class: "btn ico sheet-back", "aria-label": "返回", onclick: close }, "‹"), h("span", { class: "name" }, h("b", {}, r.place), h("small", {}, `${routeText(r.spec)}・${daysText(r.spec)}`)), h("span", { class: "sp" }),
-      h("button", { class: "btn", onclick: () => edit(m, r.key) }, "編輯設定"), h("span", { style: "width:8px" }), del(m, "刪除", r.key)),
-      days ? h("div", { class: "dt-days" }, h("span", { class: "dt-days-k" }, "行程天數"), dayRow(days, (v) => refilter(x, v), "dchips dtin")) : null, h("div", {}));
+    // wide screens: one toolbar row — length filter on the left, actions on the right; phones keep the filter under the sticky title
+    const wide = !matchMedia("(max-width:720px)").matches;
+    const dsel = days ? h("div", { class: "dt-days" }, h("span", { class: "dt-days-k" }, "行程天數"), dayRow(days, (v) => refilter(x, v), "dseg dtin")) : null;
+    const acts = h("div", { class: "dt-acts" }, h("button", { class: "dt-act", onclick: () => edit(m, r.key) }, "編輯設定"), h("i", { class: "dt-sep" }), h("button", { class: "dt-act danger", onclick: () => doDel(m, r.key) }, "刪除"));
+    const bar = h("div", { class: "card dcard", style: "margin-top:16px" }, h("div", { class: "head" }, h("button", { class: "btn ico sheet-back", "aria-label": "返回", onclick: close }, "‹"), h("span", { class: "name" }, h("b", {}, r.place), h("small", {}, `${routeText(r.spec)}・${daysText(r.spec)}`)),
+        wide ? dsel : null, h("span", { class: "sp" }), acts),
+      wide ? null : dsel, h("div", {}));
     if (quiet) { const old = slot.querySelector(".dcard"); if (!old) return;
       // a filter change: build the new panel off-screen and swap it in once loaded, so nothing blinks
       return showDetail(bar.lastChild, r, m.id, { bare: true }).then(() => { bar.className = old.className + " still"; bar.style.marginTop = old.style.marginTop; const st = old.scrollTop; old.replaceWith(bar); bar.scrollTop = st; }); }

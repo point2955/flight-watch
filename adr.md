@@ -529,3 +529,8 @@
 - 做法：iOS 裝置改用 GIS `ux_mode: redirect`，Google 以表單 POST ID token 到 `/api/login/google`，伺服器驗證後設 session cookie 並 303 回首頁；電腦版維持彈出視窗。
 - 此端點不經同源檢查（來源是 accounts.google.com），安全性靠 Google 簽章的 ID token（aud/iss/exp/email_verified）與每小時 30 次的 IP 限流。
 - 需在 Google Cloud OAuth 用戶端的「已授權的重新導向 URI」加入 https://fly.skumaflights.workers.dev/api/login/google。
+
+## ADR-061 詳細頁工具列與布告欄對齊（V 2.2.4）
+- 詳細頁頂端合成一列：左邊「行程天數」連體分段鈕，右邊「編輯設定｜刪除」合成一組低調按鈕（刪除為紅字、滑過才有底色）；手機版天數列維持在標題下方。
+- 天數切換保留原卡片照片、詳細頁替換時關閉進場動畫，避免閃爍。
+- 促銷布告欄：除「促銷內容」靠左外，航空、截止、實查結果的標題與內容一律置中。
