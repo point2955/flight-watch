@@ -357,7 +357,7 @@ function ticket(r, x, isLow) {
   const row = (k, v) => h("div", { class: "tk-r" }, h("span", {}, k), h("b", {}, v));
   return h("div", { class: "ticket" }, h("div", { class: "tk-h" }, h("span", { class: "chip " + (isLow ? "ok" : "") }, isLow ? "全年最低" : "所選日期"), h("div", { class: "tk-p" }, money(x.price))),
     row("去程", mdw(x.dep) + (a?.t ? `　${a.t} 起飛` : "")), back ? row("回程", mdw(back)) : null,
-    r.group ? row("機場", routeText(sp)) : null, row("航空公司", a?.n || "待下次查價更新"), a?.l?.[0]?.f ? row("航班", a.l.map((g) => `${g.c} ${g.f}`).join("、")) : null, a?.l?.[0]?.ac ? row("機型", a.l[0].ac) : null, bagText(a) ? row("託運行李", bagText(a)) : null, a ? row("轉機", a.s ? `${a.s} 次` : "直飛") : null, a?.m ? row("飛行時間", `${Math.floor(a.m / 60)} 小時 ${a.m % 60} 分`) : null,
+    r.group ? row("機場", routeText(sp)) : null, row("航空公司", carrierText(a) || "待下次查價更新"), a?.l?.[0]?.f ? row("航班", a.l.map((g) => `${g.c} ${g.f}`).join("、")) : null, a?.l?.[0]?.ac ? row("機型", a.l[0].ac) : null, bagText(a) ? row("託運行李", bagText(a)) : null, a ? row("轉機", a.s ? `${a.s} 次` : "直飛") : null, a?.m ? row("飛行時間", `${Math.floor(a.m / 60)} 小時 ${a.m % 60} 分`) : null,
     h("a", { class: "btn pri", href: url, target: "_blank", rel: "noopener", style: "margin-top:12px;width:100%;justify-content:center;text-decoration:none" }, "前往 GOOGLE FLIGHTS 訂票"));
 }
 /** Buy-or-wait box and Google's usual-price scale, from the route summary. */
@@ -414,6 +414,9 @@ const AL_NAME = { JX: "星宇航空", CI: "中華航空", BR: "長榮航空", IT
   TR: "酷航", SQ: "新加坡航空", "3K": "捷星亞洲", JQ: "捷星航空", VJ: "越捷航空", VZ: "泰越捷航空", VN: "越南航空", FD: "泰國亞洲航空", AK: "亞洲航空", D7: "全亞洲航空", "5J": "宿霧太平洋", PR: "菲律賓航空", TG: "泰國航空", MH: "馬來西亞航空", GA: "印尼航空",
   MU: "東方航空", CA: "中國國際航空", CZ: "南方航空", MF: "廈門航空", NX: "澳門航空", QF: "澳洲航空", UA: "聯合航空", DL: "達美航空", AA: "美國航空", AC: "加拿大航空", EK: "阿聯酋航空", QR: "卡達航空", TK: "土耳其航空", KL: "荷蘭皇家航空", AF: "法國航空", LH: "漢莎航空", BA: "英國航空" };
 const alName = (c) => AL_NAME[c] || c || "";
+// the carrier line: Google's name when one airline flies the whole trip; "去程 X・回程 Y" when the return is another airline
+const carrierText = (a) => { if (!a) return ""; const cs = (L) => [...new Set((L || []).map((g) => g.c).filter(Boolean))].map(alName).join("＋");
+  const o = cs(a.l), r = cs(a.r); return r && o && r !== o ? `去 ${o}・回 ${r}` : a.n; };
 const dur = (m) => `${Math.floor(m / 60)} 小時 ${m % 60} 分`;
 /** One direction of a trip, leg by leg: times, airports, aircraft, seat layout and the cabin details Google reports. */
 function legBlock(L, title, a, withBag) {
@@ -455,7 +458,7 @@ function topDays(curve, onPick, n = 10, r = null, onN = null) {
         h("a", { class: "btn pri x-book", href: gfUrl(sp, x.dep), target: "_blank", rel: "noopener" }, "前往 Google Flights 訂票 ↗")))); } onPick(x); } },
       h("span", { class: "rk" + (i == null ? " ex" : "") }, i == null ? "選" : i + 1),
       h("span", { class: "c1" }, h("b", {}, many ? `${sd(x.grp[0])} – ${sd(x.grp.at(-1))} 出發` : trip(x.dep, sp.days ?? TRIP_DAYS, true)), h("small", {}, [many ? `${x.grp.length} 個出發日同價` : null, r?.group ? routeText(sp) : null, (sp.days ?? TRIP_DAYS) ? `來回・${sp.days ?? TRIP_DAYS} 天` : "單程"].filter(Boolean).join("・"))),
-      h("span", { class: "c2" + (a?.n ? "" : " none") }, a?.n ? h("b", {}, a.n) : null, h("small", {}, a?.n ? fl : "航班資訊待更新")),
+      h("span", { class: "c2" + (a?.n ? "" : " none") }, a?.n ? h("b", {}, carrierText(a)) : null, h("small", {}, a?.n ? fl : "航班資訊待更新")),
       h("span", { class: "c3" }, h("b", {}, x.x ? h("i", { class: "errb", title: "票價低於全年中位數一半，已複查仍可查得；航空公司可能事後取消" }, "疑似錯價") : null, money(x.price)), h("small", { class: off < 0 ? "pos" : "" }, "較均價 ", dropEl(-off))),
       h("span", { class: "c4" }, h("i", { class: "chev" })));
     return row; };

@@ -107,10 +107,15 @@ def return_legs(f, best):
                              flight_segments=deepcopy(f.flight_segments), airlines=f.airlines, airlines_exclude=f.airlines_exclude,
                              max_duration=f.max_duration)
     rf.flight_segments[0].selected_flight = best
-    got = SearchFlights().search(rf, top_n=1, currency="TWD") or []
+    # Google lists returns by "best" (price and convenience), so the first one is often not the one behind the
+    # round-trip price we store: take several and pick the one whose total matches, else the cheapest
+    got = SearchFlights().search(rf, top_n=15, currency="TWD") or []
     got = [x[-1] if isinstance(x, tuple) else x for x in got]
-    got = [x for x in got if x and x.legs]
-    return min(got, key=lambda x: (x.price or 1e12)) if got else None
+    got = [x for x in got if x and x.legs and x.price]
+    if not got:
+        return None
+    same = [x for x in got if abs(round(x.price) - round(best.price or 0)) <= 2]
+    return min(same or got, key=lambda x: x.price)
 
 
 def fetch_one(q: dict, dep: str, detail: bool = False) -> dict:
