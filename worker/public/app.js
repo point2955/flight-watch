@@ -679,12 +679,11 @@ if (new URLSearchParams(location.search).has("dt")) addEventListener("load", () 
 });
 // card style for the trip-length filter: text (default) / seg / chips — ?dc= to compare
 const DC = (() => { const q = new URLSearchParams(location.search).get("dc"); return ["text", "seg", "chips"].includes(q) ? q : "text"; })();
-let REOPEN = null;   // card to reopen after a filter change, so the detail panel stays put
-function setDays(days, v, key) { const { all, id } = days; if (v.length && v.length < all.length) DAYSEL.set(id, v); else DAYSEL.delete(id); saveDaySel(); REOPEN = key || null; home(); }
-function dayRow(days, key, cls) { const { all, sel } = days;
+// the filter row: 全部 or any combination of lengths; onSet receives the new selection
+function dayRow(days, onSet, cls) { const { all, sel } = days;
   const chip = (label, on, fn) => h("button", { class: "dchip" + (on ? " on" : ""), onclick: (e) => { e.stopPropagation(); fn(); } }, label);
-  return h("div", { class: cls, onclick: (e) => e.stopPropagation() }, chip("全部", !sel.length, () => setDays(days, [], key)),
-    ...all.map((d) => chip(`${d} 天`, sel.includes(d), () => setDays(days, sel.includes(d) ? sel.filter((v) => v !== d) : [...sel, d].sort((a, b) => a - b), key)))); }
+  return h("div", { class: cls, onclick: (e) => e.stopPropagation() }, chip("全部", !sel.length, () => onSet([])),
+    ...all.map((d) => chip(`${d} 天`, sel.includes(d), () => onSet(sel.includes(d) ? sel.filter((v) => v !== d) : [...sel, d].sort((a, b) => a - b))))); }
 function home() {
   const mods = DATA.modules, sum = document.getElementById("sum");
   // every route is one small card; a route belongs to the monitor that created it
@@ -697,7 +696,7 @@ function home() {
       const dayAll = [...new Set(list.map((r) => r.spec.days))].sort((a, b) => a - b), id = `${m.id}|${sig}`;
       const sel = (DAYSEL.get(id) || []).filter((d) => dayAll.includes(d)), use = sel.length ? list.filter((r) => sel.includes(r.spec.days)) : list;
       const allKey = list.length > 1 ? "M:" + list.map((r) => r.key).sort().join("+") : list[0].key;
-      return { r: use.length > 1 ? mergeRoutes(use) : use[0], m, allKey, days: dayAll.length > 1 ? { all: dayAll, sel, id } : null };
+      return { r: use.length > 1 ? mergeRoutes(use) : use[0], m, allKey, list, days: dayAll.length > 1 ? { all: dayAll, sel, id } : null };
     });
   });
   siteChrome(); heroBody(items);
@@ -727,12 +726,15 @@ function home() {
   const scanNow = (m) => h("button", { class: "btn pri", style: "flex:1", onclick: async (e) => { const b = e.currentTarget; b.disabled = true; b.textContent = "啟動中…";
     try { await api(`/api/modules/${m.id}/scan`, { method: "POST", id: m.id }); b.textContent = "已開始查價"; toast("已開始查價，約 3–10 分鐘後更新。"); } catch (err) { b.disabled = false; b.textContent = "立即查價"; toast(err.message, true); } } }, "立即查價");
   const edit = async (m, key) => { try { const id = await own(m, key); if (id !== m.id) await load(); openPanel({ id }); } catch (err) { toast(err.message, true); } };
-  const open = ({ r, m, days, allKey }, quiet) => {
+  const open = (x, quiet) => { const { r, m, days } = x;
     const n = m.keys.length;
     const close = () => grid.querySelector(".g-col.pick.sel")?.click() ?? (slot.replaceChildren(), document.body.classList.remove("sheet-open"));
     const bar = h("div", { class: "card dcard", style: "margin-top:16px" }, h("div", { class: "head" }, h("button", { class: "btn ico sheet-back", "aria-label": "返回", onclick: close }, "‹"), h("span", { class: "name" }, h("b", {}, r.place), h("small", {}, `${routeText(r.spec)}・${daysText(r.spec)}`)), h("span", { class: "sp" }),
       h("button", { class: "btn", onclick: () => edit(m, r.key) }, "編輯設定"), h("span", { style: "width:8px" }), del(m, "刪除", r.key)),
-      days ? h("div", { class: "dt-days" }, h("span", { class: "dt-days-k" }, "行程天數"), dayRow(days, `${m.id}|${allKey}`, "dchips dtin")) : null, h("div", {}));
+      days ? h("div", { class: "dt-days" }, h("span", { class: "dt-days-k" }, "行程天數"), dayRow(days, (v) => refilter(x, v), "dchips dtin")) : null, h("div", {}));
+    if (quiet) { const old = slot.querySelector(".dcard"); if (!old) return;
+      // a filter change: build the new panel off-screen and swap it in once loaded, so nothing blinks
+      return showDetail(bar.lastChild, r, m.id, { bare: true }).then(() => { bar.className = old.className; bar.style.marginTop = old.style.marginTop; const st = old.scrollTop; old.replaceWith(bar); bar.scrollTop = st; }); }
     slot.replaceChildren(bar); showDetail(bar.lastChild, r, m.id, { bare: true });
     slot.className = "dslot"; grid.after(slot);
     // on a phone the detail is its own full-screen page; on a wide screen it follows the chosen layout (DT_MODE)
@@ -741,7 +743,7 @@ function home() {
       const card = grid.querySelector(".g-col.pick.sel"), cards = [...grid.children].filter((c) => c !== slot);
       const rowEnd = cards.filter((c) => c.offsetTop === card.offsetTop).at(-1);
       slot.className = "dslot dt-inline"; rowEnd.after(slot); bar.style.marginTop = "0";
-      if (!quiet) requestAnimationFrame(() => card.scrollIntoView({ behavior: "smooth", block: "start" }));
+      requestAnimationFrame(() => card.scrollIntoView({ behavior: "smooth", block: "start" }));
     } else if (DT_MODE === "drawer" || DT_MODE === "modal") {
       slot.className = "dslot dt-" + DT_MODE; bar.classList.add("float");
       slot.prepend(h("div", { class: "dback", onclick: close }));
@@ -758,19 +760,28 @@ function home() {
   document.addEventListener("click", () => document.querySelectorAll(".cm-menu").forEach((x) => (x.hidden = true)));
   // trip-length filter on cards that hold several lengths: all, or any combination
   const dayChips = (t, x) => { if (!x.days) return; const { all, sel } = x.days, tk = t.querySelector(".tkt"); if (!tk) return;
-    if (DC === "chips") return tk.after(dayRow(x.days, null, "dchips"));
-    if (DC === "seg") return tk.after(h("div", { class: "dseg-w" }, dayRow(x.days, null, "dseg")));
+    if (DC === "chips") return tk.after(dayRow(x.days, (v) => refilter(x, v), "dchips"));
+    if (DC === "seg") return tk.after(h("div", { class: "dseg-w" }, dayRow(x.days, (v) => refilter(x, v), "dseg")));
     // text: the stub lists every length; the ones in the current filter stay dark, the rest fade
     tk.querySelector("em")?.replaceWith(h("em", { class: "dset" }, ...all.flatMap((d, i) => [i ? h("i", {}, "・") : null, h("b", { class: !sel.length || sel.includes(d) ? "" : "off" }, d)]), " 天")); };
   const sharedTag = (t, m) => { if (m.owner && ME?.email && m.owner !== ME.email) t.querySelector(".c-pl")?.append(h("i", { class: "shb", title: m.owner }, "共享自 " + m.owner.split("@")[0])); };
-  for (const x of priced) { const t = routeTile(x.r, x.r === best, (r) => (r ? open(x) : (slot.replaceChildren(), slot.className = "", grid.after(slot), document.body.classList.remove("sheet-open", "float-open")))); t.dataset.key = `${x.m.id}|${x.allKey}`; sharedTag(t, x.m); cardMenu(t, x.m, x.allKey); dayChips(t, x); grid.append(t); }
+  const tile = (x, isBest) => { const t = routeTile(x.r, isBest, (r) => (r ? open(x) : (slot.replaceChildren(), slot.className = "", grid.after(slot), document.body.classList.remove("sheet-open", "float-open")))); t.dataset.key = `${x.m.id}|${x.allKey}`; sharedTag(t, x.m); cardMenu(t, x.m, x.allKey); dayChips(t, x); return t; };
+  // a length-filter change redraws only that card (and its open panel) in place, without animations
+  const refilter = (x, v) => { const { all, id } = x.days, keep = v.length && v.length < all.length ? v : [];
+    if (keep.length) DAYSEL.set(id, keep); else DAYSEL.delete(id); saveDaySel();
+    const use = keep.length ? x.list.filter((r) => keep.includes(r.spec.days)) : x.list; if (!use.length || use.every((r) => r.low == null)) return;
+    x.r = use.length > 1 ? mergeRoutes(use) : use[0]; x.days.sel = keep;
+    const old = [...grid.children].find((c) => c.dataset.key === `${x.m.id}|${x.allKey}`); if (!old) return;
+    const t = tile(x, !!old.querySelector(".bestb")), was = old.classList.contains("sel"); t.classList.add("still");
+    const pr = t.querySelector(".c-pr"); if (pr) { const f = pr.cloneNode(); f.textContent = money(x.r.low); pr.replaceWith(f); }
+    if (was) { t.classList.add("sel"); t.setAttribute("aria-expanded", true); }
+    old.replaceWith(t); if (was) open(x, true); };
+  for (const x of priced) grid.append(tile(x, x.r === best));
   for (const x of waiting) { const t = routeTile(x.r, false, () => {}); sharedTag(t, x.m); dayChips(t, x);
     t.append(h("div", { class: "c-wait" }, x.m.status === "pending"
       ? [h("div", { class: "g-k" }, "待信箱驗證"), h("div", { style: "display:flex;gap:6px;margin-top:6px" }, h("button", { class: "btn", style: "flex:1", onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await api(`/api/modules/${x.m.id}/resend`, { method: "POST", id: x.m.id }); toast("驗證信已重新寄出。"); } catch (er) { toast(er.message, true); } b.disabled = false; } }, "重寄驗證信"), del(x.m, "刪除", x.r.key))]
       : [h("div", { class: "g-k" }, "首次查價進行中・約 10 分鐘"), h("div", { style: "display:flex;gap:6px;margin-top:6px" }, h("button", { class: "btn", style: "flex:1", onclick: () => edit(x.m, x.r.key) }, "編輯"), del(x.m, "刪除", x.r.key))]));
     t.dataset.key = `${x.m.id}|${x.r.key}`; grid.append(t); }
-  if (REOPEN) { const k = REOPEN; REOPEN = null; requestAnimationFrame(() => { const t = [...grid.children].find((c) => c.dataset.key === k); if (!t) return; const x = priced.find((y) => `${y.m.id}|${y.allKey}` === k);
-    const y0 = scrollY; t.classList.add("sel"); t.setAttribute("aria-expanded", true); if (x) open(x, true); scrollTo(0, y0); }); }
   sortable(grid);
   // the "add" tile is a card like the others: a dotted route where a photo would be, then a short invitation
   const addArt = h("div", { class: "a-art" }); addArt.innerHTML = `<svg viewBox="0 0 260 150" preserveAspectRatio="xMidYMid meet"><path d="M30 118 C 90 40, 170 30, 230 70" fill="none" stroke="currentColor" stroke-opacity=".35" stroke-width="1.6" stroke-dasharray="3 8" stroke-linecap="round"/><circle cx="30" cy="118" r="4" fill="currentColor" fill-opacity=".45"/><circle cx="230" cy="70" r="5" fill="none" stroke="currentColor" stroke-width="1.6"/><g transform="translate(118 36) rotate(70 12 12)" fill="currentColor">${PLANE}</g></svg>`;

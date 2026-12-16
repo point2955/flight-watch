@@ -1274,3 +1274,14 @@ body.float-open{overflow:hidden}
 .dseg .dchip{flex:1;height:26px;border:0;border-left:1px solid var(--border);border-radius:0;padding:0 4px;font-size:11.5px}
 .dseg .dchip:first-child{border-left:0}
 @media (max-width:720px){.dseg-w{margin:10px 14px 0}.dt-days{padding:12px 14px 0}}
+/* V 2.2.2 detail calendar fills its box; row chevron without a fill */
+@media (min-width:721px){
+  .dcard .cal{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px 20px}
+  .dcard .cal .g{grid-template-columns:repeat(7,minmax(0,26px));gap:3px}
+  .dcard .cal i{width:auto;height:auto;aspect-ratio:1}
+}
+.top-r .chev{background:none!important;width:28px;height:28px;border-radius:7px}
+.top-r .chev::after{left:10px;top:8px;width:7px;height:7px;border-width:0 1.5px 1.5px 0;border-color:#9aa6b2}
+@media (hover:hover){.top-r:hover .chev::after{border-color:var(--text)}}
+.top-r.open .chev::after{border-color:var(--text)}
+.g-col.still *,.g-col.still{animation:none!important}
