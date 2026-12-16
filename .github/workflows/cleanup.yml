@@ -1,0 +1,38 @@
+name: cleanup
+# One-off: permanently delete every route that does not belong to point2955@gmail.com (Ken asked 2026-12-16).
+# Prints counts only, never addresses.
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      WRANGLER: npx --yes wrangler@4
+    defaults:
+      run:
+        working-directory: worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - run: |
+          id=$($WRANGLER d1 list --json | jq -r '.[] | select(.name=="flight-watch") | .uuid'); test -n "$id"
+          sed -i "s/__D1_ID__/$id/" wrangler.toml
+      - name: Count before
+        run: $WRANGLER d1 execute flight-watch --remote --json --command "SELECT SUM(owner = 'point2955@gmail.com') AS keep, SUM(owner <> 'point2955@gmail.com' OR owner IS NULL) AS remove FROM modules" | jq -c '.[0].results'
+      - name: Delete
+        run: |
+          cat > /tmp/clean.sql <<'SQL'
+          DELETE FROM module_queries WHERE module_id IN (SELECT id FROM modules WHERE owner IS NULL OR owner <> 'point2955@gmail.com');
+          DELETE FROM confirms WHERE module_id IN (SELECT id FROM modules WHERE owner IS NULL OR owner <> 'point2955@gmail.com');
+          DELETE FROM alerts WHERE module_id IN (SELECT id FROM modules WHERE owner IS NULL OR owner <> 'point2955@gmail.com');
+          DELETE FROM tokens WHERE module_id IN (SELECT id FROM modules WHERE owner IS NULL OR owner <> 'point2955@gmail.com');
+          DELETE FROM modules WHERE owner IS NULL OR owner <> 'point2955@gmail.com';
+          DELETE FROM settings WHERE k LIKE 'order:%' AND k <> 'order:point2955@gmail.com';
+          SQL
+          $WRANGLER d1 execute flight-watch --remote --file /tmp/clean.sql > /dev/null && echo deleted
+      - name: Count after
+        run: $WRANGLER d1 execute flight-watch --remote --json --command "SELECT COUNT(*) AS routes_left, SUM(owner = 'point2955@gmail.com') AS kept FROM modules" | jq -c '.[0].results'
