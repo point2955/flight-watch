@@ -631,7 +631,7 @@ function pushDialog() {
   const body = h("div", { style: "padding:18px;text-transform:none" });
   const draw = () => {
     if (isIOS && !standalone) return body.replaceChildren(h("p", { class: "sh-note" }, "iPhone 需先將網站加入主畫面，才能接收通知："),
-      h("ol", { class: "pn-steps" }, h("li", {}, "使用 Safari 開啟本網站"), h("li", {}, "點下方「分享」按鈕，選擇「加入主畫面」"), h("li", {}, "從主畫面的 SKUMA 圖示開啟，再到帳號選單開啟手機通知")));
+      h("ol", { class: "pn-steps" }, h("li", {}, "使用 Safari、Chrome 或 Edge 開啟本網站"), h("li", {}, "點「分享」按鈕（Safari 在下方，Chrome 在網址列右側），選擇「加入主畫面」"), h("li", {}, "從主畫面的 SKUMA 圖示開啟，再到帳號選單開啟手機通知")));
     if (!pushable) return body.replaceChildren(h("p", { class: "sh-note" }, "此瀏覽器不支援通知，請改用 Chrome、Edge，或 iPhone 加入主畫面後的網頁 App。"));
     body.replaceChildren(h("p", { class: "sh-note" }, PUSH_ON ? "此裝置已開啟通知。出現低價或疑似錯價時，會傳送通知到這支手機（與 Email 通知並行）。" : "開啟後，出現低價或疑似錯價時，會傳送通知到這支手機，與 Email 通知並行。每支手機需各自開啟。"),
       h("div", { style: "display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap" }, ...(PUSH_ON
