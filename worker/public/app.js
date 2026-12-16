@@ -637,7 +637,7 @@ function pushDialog() {
     if (isIOS && !standalone) { const other = /CriOS|EdgiOS|FxiOS/.test(navigator.userAgent);
       // only Safari's own menu has 加入主畫面 reliably; from Chrome/Edge, hand the page over to Safari in one tap
       return body.replaceChildren(h("p", { class: "sh-note" }, "iPhone 需先將網站加入主畫面，才能接收通知："),
-        other ? h("a", { class: "btn pri", style: "width:100%;margin:4px 0 12px;display:flex;justify-content:center", href: "x-safari-https://" + location.host + "/" }, "改用 Safari 開啟") : null,
+        other ? h("a", { class: "btn pri", style: "width:100%;margin:4px 0 12px;display:flex;align-items:center;justify-content:center;text-decoration:none;box-sizing:border-box", href: "x-safari-https://" + location.host + "/" }, "改用 Safari 開啟") : null,
         h("ol", { class: "pn-steps" }, other ? h("li", {}, "按上方按鈕，網站會在 Safari 開啟") : null,
           h("li", {}, "在 Safari 點右下角「⋯」→「分享」（或下方的分享圖示），向下滑選「加入主畫面」"),
           h("li", {}, "從主畫面的 SKUMA 圖示開啟，登入後到帳號選單開啟手機通知"))); }
