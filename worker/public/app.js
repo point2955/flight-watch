@@ -732,7 +732,7 @@ function home() {
     const close = () => grid.querySelector(".g-col.pick.sel")?.click() ?? (slot.replaceChildren(), document.body.classList.remove("sheet-open"));
     const bar = h("div", { class: "card dcard", style: "margin-top:16px" }, h("div", { class: "head" }, h("button", { class: "btn ico sheet-back", "aria-label": "返回", onclick: close }, "‹"), h("span", { class: "name" }, h("b", {}, r.place), h("small", {}, `${routeText(r.spec)}・${daysText(r.spec)}`)), h("span", { class: "sp" }),
       h("button", { class: "btn", onclick: () => edit(m, r.key) }, "編輯設定"), h("span", { style: "width:8px" }), del(m, "刪除", r.key)),
-      days ? h("div", { class: "dt-days" }, h("span", { class: "dt-days-k" }, "行程天數"), dayRow(days, `${m.id}|${allKey}`, "dchips in")) : null, h("div", {}));
+      days ? h("div", { class: "dt-days" }, h("span", { class: "dt-days-k" }, "行程天數"), dayRow(days, `${m.id}|${allKey}`, "dchips dtin")) : null, h("div", {}));
     slot.replaceChildren(bar); showDetail(bar.lastChild, r, m.id, { bare: true });
     slot.className = "dslot"; grid.after(slot);
     // on a phone the detail is its own full-screen page; on a wide screen it follows the chosen layout (DT_MODE)

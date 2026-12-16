@@ -1267,7 +1267,7 @@ body.float-open{overflow:hidden}
 /* V 2.2.1 trip-length filter: full control inside the detail panel, light touch on the card */
 .dt-days{display:flex;align-items:center;gap:12px;padding:12px 20px 0;flex-wrap:wrap}
 .dt-days-k{font-size:12px;font-weight:600;color:var(--text-muted)}
-.dchips.in{margin:0}.dchips.in .dchip{height:30px;padding:0 12px;font-size:12.5px}
+.dchips.dtin{margin:0}.dchips.dtin .dchip{height:30px;padding:0 12px;font-size:12.5px}
 .tkt em.dset b{font-weight:600;color:var(--text-2)}.tkt em.dset b.off{color:#c3cbd4;font-weight:500}.tkt em.dset i{font-style:normal;color:#c3cbd4}
 .dseg-w{margin:10px 20px 0}
 .dseg{display:flex;border:1px solid var(--border);border-radius:7px;overflow:hidden;width:100%}
