@@ -1,53 +1,58 @@
 {
-  "updated": "2026-12-15",
+  "updated": "2026-12-16",
   "items": [
-    {
-      "airline": "台灣虎航",
-      "title": "台中飛東京成田單程未稅1899元起",
-      "sale": "12/15 10:00 起，售完為止",
-      "travel": "2027/03/28 – 2027/10/30",
-      "url": "https://roundtripjp.com/2026/12/14/lcc-sale-guide-154/",
-      "dests": [
-        "NRT"
-      ],
-      "src": "news"
-    },
     {
       "airline": "長榮航空",
       "title": "歲末精選航線81折起",
-      "sale": "即日起 – 12/18",
-      "travel": "即日起 – 2027/06/30（依航線）",
+      "sale": "12/12 – 12/18",
+      "travel": "2026/12/12 – 2027/06/30（依航線）",
       "end": "2026-12-18",
-      "url": "https://flights.evaair.com/zh-tw/online-travel-fair",
+      "url": "https://www.evaair.com/zh-tw/plan-and-book/special-offers/promotions/flight/2026XMAS.html",
+      "src": "official",
       "dests": [
         "HKG",
         "MFM",
         "BKK",
         "CNX",
-        "SGN",
-        "KUL",
         "SIN",
+        "KUL",
+        "MNL",
+        "CRK",
+        "CEB",
+        "CGK",
         "DPS",
+        "SGN",
+        "DAD",
+        "HAN",
         "ICN",
         "PUS",
         "NRT",
         "KIX",
         "UKB",
         "FUK",
-        "CTS",
         "OKA",
+        "CTS",
+        "SDJ",
+        "AOJ",
         "PVG",
         "PEK",
+        "CAN",
+        "TFU",
+        "SZX",
         "DEL",
         "BNE",
-        "SFO",
         "LAX",
+        "SFO",
         "SEA",
-        "MXP",
+        "JFK",
+        "YVR",
+        "AMS",
+        "LHR",
+        "VIE",
         "CDG",
-        "VIE"
-      ],
-      "src": "official"
+        "MXP",
+        "MUC"
+      ]
     },
     {
       "airline": "星宇航空",
@@ -56,19 +61,22 @@
       "travel": "2026/12/18 – 2027/06/30（依航線）",
       "end": "2026-12-18",
       "url": "https://www.starlux-airlines.com/flights/zh-tw/flights-from-taiwan",
+      "src": "official",
       "dests": [
         "HKG",
         "MFM",
+        "SHI",
+        "OKA",
         "KMJ",
+        "FUK",
         "KIX",
         "UKB",
-        "FUK",
         "NRT",
         "NGO",
         "HKD",
+        "SDJ",
         "CTS",
         "TAK",
-        "OKA",
         "PUS",
         "BKK",
         "KUL",
@@ -81,16 +89,16 @@
         "PRG",
         "SYD",
         "AKL"
-      ],
-      "src": "official"
+      ]
     },
     {
       "airline": "中華航空",
-      "title": "台灣出發88折、香港來回2767元起",
+      "title": "67週年台灣出發88折、歐洲85折",
       "sale": "12/11 – 12/18",
-      "travel": "即日起 – 2027/08/31（旺季除外）",
+      "travel": "2026/12/11 – 2027/08/31（旺季除外）",
       "end": "2026-12-18",
-      "url": "https://news.tvbs.com.tw/life/4063903",
+      "url": "https://party67.china-airlines.com/",
+      "src": "official",
       "dests": [
         "HKG",
         "CEB",
@@ -100,9 +108,14 @@
         "PVG",
         "PUS",
         "DPS",
-        "KIX"
-      ],
-      "src": "news"
+        "NRT",
+        "KIX",
+        "CTS",
+        "HND",
+        "FRA",
+        "AMS",
+        "LHR"
+      ]
     },
     {
       "airline": "國泰航空",
@@ -111,6 +124,7 @@
       "travel": "即日起 – 2027/03/31（依航線）",
       "end": "2026-12-18",
       "url": "https://flights.cathaypacific.com/zh_TW/offers/short-term-flight-offer.html",
+      "src": "official",
       "dests": [
         "HKG",
         "NRT",
@@ -128,8 +142,22 @@
         "LHR",
         "MAD",
         "MXP"
-      ],
-      "src": "official"
+      ]
+    },
+    {
+      "airline": "國泰航空",
+      "title": "雙12會員碼：香港折500、日本折600",
+      "sale": "12/03 – 12/31（折扣碼限量）",
+      "travel": "2026/12/03 – 2027/06/30",
+      "end": "2026-12-31",
+      "url": "https://news.cathaypacific.com/%E5%9C%8B%E6%B3%B0%E8%88%AA%E7%A9%BA%E6%8E%A8%E5%87%BA%E9%9B%9912%E6%9C%83%E5%93%A1%E7%8D%A8%E5%AE%B6%E5%84%AA%E6%83%A0-%E6%9A%A2%E9%81%8A%E9%A6%99%E6%B8%AF-%E6%9D%B1%E5%8C%97%E4%BA%9E%E6%9C%80%E9%AB%98%E4%BA%ABtwd600%E6%8A%98%E6%89%A3",
+      "src": "official",
+      "dests": [
+        "HKG",
+        "NRT",
+        "KIX",
+        "NGO"
+      ]
     },
     {
       "airline": "長榮航空",
@@ -137,10 +165,10 @@
       "sale": "12/11 – 12/31（LINE 限量折扣碼）",
       "end": "2026-12-31",
       "url": "https://newtalk.tw/news/view/2026-12-11/1076609",
+      "src": "news",
       "dests": [
         "MYJ"
-      ],
-      "src": "news"
+      ]
     },
     {
       "airline": "星宇航空",
@@ -149,12 +177,44 @@
       "travel": "即日起 – 2026/12/31",
       "end": "2026-12-31",
       "url": "https://www.travelideas.tw/2026/12/EVA-STARLUX-Cathay-2026-Year-End-Flight-Deals.html",
+      "src": "news",
       "dests": [
         "CEB",
         "MNL",
         "CRK"
-      ],
-      "src": "news"
+      ]
+    },
+    {
+      "airline": "台灣虎航",
+      "title": "台中飛東京成田單程未稅1899元起",
+      "sale": "12/15 10:00 起，售完為止",
+      "travel": "2027/03/28 – 2027/10/30",
+      "url": "https://roundtripjp.com/2026/12/14/lcc-sale-guide-154/",
+      "src": "news",
+      "dests": [
+        "NRT"
+      ]
+    },
+    {
+      "airline": "台灣虎航",
+      "title": "桃園飛岡山增班單程未稅1799元起",
+      "sale": "即日起，售完為止",
+      "url": "https://www.tigerairtw.com/zh-TW/news/261211",
+      "src": "official",
+      "dests": [
+        "OKJ"
+      ]
+    },
+    {
+      "airline": "星悅航空",
+      "title": "桃園飛北九州夏季班單程未稅1000元起",
+      "sale": "12/16 08:00 起，售完為止",
+      "travel": "2027/03/28 – 2027/07/31",
+      "url": "https://roundtripjp.com/2026/12/14/fsa-sale-guide-91/",
+      "src": "news",
+      "dests": [
+        "KKJ"
+      ]
     }
   ]
 }
