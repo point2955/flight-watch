@@ -691,6 +691,8 @@ function dayRow(days, onSet, cls) { const { all, sel } = days;
   const chip = (label, on, fn) => h("button", { class: "dchip" + (on ? " on" : ""), onclick: (e) => { e.stopPropagation(); fn(); } }, label);
   return h("div", { class: cls, onclick: (e) => e.stopPropagation() }, chip("全部", !sel.length, () => onSet([])),
     ...all.map((d) => chip(`${d} 天`, sel.includes(d), () => onSet(sel.includes(d) ? sel.filter((v) => v !== d) : [...sel, d].sort((a, b) => a - b))))); }
+// a tapped phone notification lands on /?open=<module>&k=<route key>: open that route's detail once the cards are drawn
+let OPEN_REQ = (() => { const q = new URLSearchParams(location.search), m = q.get("open"); if (!m) return null; history.replaceState(0, "", location.pathname); return { m, k: q.get("k") || "" }; })();
 function home() {
   const mods = DATA.modules, sum = document.getElementById("sum");
   // every route is one small card; a route belongs to the monitor that created it
@@ -789,6 +791,10 @@ function home() {
     if (was) { t.classList.add("sel"); t.setAttribute("aria-expanded", true); }
     old.replaceWith(t); if (was) open(x, true); };
   for (const x of priced) grid.append(tile(x, x.r === best));
+  if (OPEN_REQ) { const { m, k } = OPEN_REQ; OPEN_REQ = null;
+    const x = priced.find((y) => y.m.id === m && (y.allKey === k || y.allKey.split(/[:+]/).includes(k))) || priced.find((y) => y.m.id === m);
+    const t = x && [...grid.children].find((c) => c.dataset.key === `${x.m.id}|${x.allKey}`);
+    if (t) setTimeout(() => { t.click(); t.scrollIntoView({ behavior: "smooth", block: "start" }); }, 300); }
   for (const x of waiting) { const t = routeTile(x.r, false, () => {}); sharedTag(t, x.m); dayChips(t, x);
     t.append(h("div", { class: "c-wait" }, x.m.status === "pending"
       ? [h("div", { class: "g-k" }, "待信箱驗證"), h("div", { style: "display:flex;gap:6px;margin-top:6px" }, h("button", { class: "btn", style: "flex:1", onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await api(`/api/modules/${x.m.id}/resend`, { method: "POST", id: x.m.id }); toast("驗證信已重新寄出。"); } catch (er) { toast(er.message, true); } b.disabled = false; } }, "重寄驗證信"), del(x.m, "刪除", x.r.key))]

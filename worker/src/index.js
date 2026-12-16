@@ -492,7 +492,9 @@ async function runner(request, env, url) {
       const top = [...items].sort((a, c) => a.price - c.price)[0], place = placeOf(top.spec.d);
       const err = (top.rules || []).includes("E");
       pushed = await pushTo(env, people, { title: err ? "SKUMA FLIGHTS・疑似錯價" : "SKUMA FLIGHTS・降價通知",
-        body: `${place} NT$${Number(top.price).toLocaleString("en-US")}（${String(top.dep || "").slice(5).replace("-", "/")} 出發）${items.length > 1 ? `等 ${items.length} 筆` : ""}`, url: "/" });
+        // which route, which day, how long: enough to know at a glance; tapping opens that route's detail
+        body: `${placeOf(top.spec.o)} → ${place}${top.spec.days ? `・${top.spec.days} 天` : "・單程"}\nNT$${Number(top.price).toLocaleString("en-US")}　${String(top.dep || "").slice(5).replace("-", "/")} 出發${items.length > 1 ? `（另有 ${items.length - 1} 筆）` : ""}`,
+        url: `/?open=${encodeURIComponent(mod.id)}&k=${encodeURIComponent(top.key)}`, tag: `fare-${mod.id}` });
     }
     if (!pick(em.to).length || !items.length) {
       if (pushed && !baseline) { const rows = items.flatMap((i) => (i.deps || [i.dep]).map((d) => ({ k: i.key, d, p: i.price, r: (i.rules || []).join(""), x: JSON.stringify(i.detail || null) })));
