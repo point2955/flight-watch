@@ -606,6 +606,7 @@ function account() {
   const menu = h("div", { class: "acct-menu", hidden: true },
     h("div", { class: "am-who" }, h("b", {}, ME.name || ME.email), h("small", {}, ME.email)),
     h("button", { onclick: () => { menu.hidden = true; pushDialog(); } }, "手機通知", h("i", { class: "pn-state" }, PUSH_ON ? "已開啟" : "未開啟")),
+    h("button", { onclick: () => { menu.hidden = true; alertsDialog(); } }, "通知紀錄"),
     h("button", { onclick: () => { menu.hidden = true; shareDialog(); } }, "共享設定", ME.shared_with?.length ? h("i", {}, ME.shared_with.length) : null),
     h("button", { onclick: async () => { await api("/api/logout", { method: "POST" }).catch(() => {}); try { google.accounts.id.disableAutoSelect(); } catch {} toast("已登出。"); await refresh(); } }, "登出"));
   const face = ME.picture ? h("img", { src: ME.picture, alt: "", referrerpolicy: "no-referrer" }) : h("span", {}, (ME.name || ME.email)[0].toUpperCase());
@@ -657,6 +658,26 @@ function pushDialog() {
 }
 pushState().then((v) => { PUSH_ON = v; if (ME?.email) account(); });
 
+// notification history: the drops of the last 30 days, newest first; a row opens that route
+function alertsDialog() {
+  const box = h("div", { class: "modal on", style: "max-width:520px;height:max-content;max-height:86vh;inset:0;display:flex;flex-direction:column" }), bg = h("div", { class: "mask", style: "opacity:1;visibility:visible;z-index:30" });
+  const shut = () => { box.remove(); bg.remove(); }; bg.onclick = shut;
+  const body = h("div", { class: "al-body" }, h("div", { class: "muted", style: "padding:24px 0;text-align:center" }, "LOADING"));
+  box.append(h("div", { class: "ph" }, h("b", { style: "font-size:15px" }, "通知紀錄"), h("button", { class: "btn ico", onclick: shut, "aria-label": "關閉" }, "✕")), body);
+  document.body.append(bg, box);
+  const md = (iso) => `${iso.slice(5, 7)}/${iso.slice(8, 10)}`, tw = (iso) => new Date(Date.parse(iso) + 8 * 3600e3).toISOString();
+  api("/api/alerts").then(({ items }) => {
+    if (!items.length) return body.replaceChildren(h("div", { class: "al-empty" }, h("b", {}, "最近 30 天沒有降價通知"), "出現低於行情的票價時，會記錄在這裡。"));
+    const days = new Map(); for (const x of items) { const d = tw(x.at).slice(0, 10); (days.get(d) || days.set(d, []).get(d)).push(x); }
+    body.replaceChildren(h("p", { class: "al-note" }, "最近 30 天的降價通知。點一筆即可開啟該航線。"), ...[...days].map(([d, xs]) => h("div", { class: "al-day" },
+      h("div", { class: "al-dh mono" }, `${md(d)}（${WD[D(d).getDay()]}）`),
+      ...xs.map((x) => h("button", { class: "al-row", onclick: () => { shut(); OPEN_REQ = { m: x.module, k: x.key }; home(); } },
+        h("span", { class: "al-t mono" }, tw(x.at).slice(11, 16)),
+        h("span", { class: "al-m" }, h("b", {}, `${x.from} → ${x.to}`, h("small", {}, x.days ? `${x.days} 天` : "單程")),
+          h("small", {}, `${x.deps.slice(0, 3).map(md).join("、")} 出發${x.deps.length > 3 ? `・共 ${x.deps.length} 個出發日` : ""}`)),
+        h("span", { class: "al-p" }, x.err ? h("i", { class: "al-err" }, "疑似錯價") : null, money(x.price)))))));
+  }).catch((e) => body.replaceChildren(h("div", { class: "al-empty" }, e.message)));
+}
 // share the whole account with other Google addresses (they can see and edit every route)
 function shareDialog() {
   const box = h("div", { class: "modal on", style: "max-width:440px;height:max-content;inset:0" }), bg = h("div", { class: "mask", style: "opacity:1;visibility:visible;z-index:30" });

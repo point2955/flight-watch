@@ -22,7 +22,8 @@ for (const k of Object.keys(ALIASES)) if (!ALIASES[k]) delete ALIASES[k];
 const BY_CODE = {}, BY_CITY = {};
 for (const [country, list] of Object.entries(PLACES)) for (const [city, code] of list) { BY_CODE[code] = { country, city }; BY_CITY[city] = code; }
 /** "日本 大阪" for KIX; the bare code when unknown. */
-export const placeOf = (code) => { const p = BY_CODE[code]; return !p ? code : p.city.startsWith(p.country) || p.city === p.country ? p.city : `${p.country} ${p.city}`; };
+const HOME = { TPE: "台北", TSA: "台北松山", KHH: "高雄", RMQ: "台中", TNN: "台南", HUN: "花蓮" };
+export const placeOf = (code) => { const p = BY_CODE[code]; return HOME[code] && !p ? HOME[code] : !p ? code : p.city.startsWith(p.country) || p.city === p.country ? p.city : `${p.country} ${p.city}`; };
 export const countryOf = (code) => BY_CODE[code]?.country || code;
 /** Resolve user input (city names, country names or IATA codes) to airport codes. */
 export function resolveDests(items) {

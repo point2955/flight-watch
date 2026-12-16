@@ -233,6 +233,19 @@ async function api(request, env, url) {
     const r = await db.prepare("SELECT v FROM settings WHERE k = 'promos_checked'").first();
     return json(r ? JSON.parse(r.v) : { day: null, items: [] });
   }
+  // notification history: every drop alert of the last 30 days on routes this user can see
+  if (p === "/api/alerts") {
+    if (!user) return fail(401, "請先登入");
+    const since = new Date(Date.now() - 30 * 864e5).toISOString();
+    const rs = (await db.prepare(`SELECT a.module_id, a.key, a.dep, a.price, a.rules, a.sent_at, q.spec FROM alerts a JOIN modules m ON m.id = a.module_id LEFT JOIN queries q ON q.key = a.key
+      WHERE m.owner IN (SELECT value FROM json_each(?1)) AND a.sent_at >= ?2 ORDER BY a.sent_at DESC LIMIT 600`).bind(JSON.stringify(owners), since).all()).results;
+    const g = new Map();
+    for (const r of rs) { const id = `${r.module_id}|${r.key}|${r.sent_at}`; let x = g.get(id);
+      if (!x) { const sp = r.spec ? JSON.parse(r.spec) : {}; g.set(id, x = { module: r.module_id, key: r.key, at: r.sent_at, from: placeOf(sp.o), to: placeOf(sp.d), days: sp.days || 0, price: r.price, deps: [], err: false }); }
+      x.price = Math.min(x.price, r.price); x.deps.push(r.dep); if (String(r.rules).includes("E")) x.err = true; }
+    const items = [...g.values()].map((x) => ({ ...x, deps: [...new Set(x.deps)].sort() })).slice(0, 100);
+    return json({ items });
+  }
   if (p === "/api/mine") {
     const day = taipeiDay(), gone = [];
     if (!user) return json({ signed_in: false, modules: [], routes: [], gone, order: [] });
