@@ -631,7 +631,7 @@ async function pushOn() {
 }
 async function pushOff() { const r = await swReg(), sub = await r.pushManager.getSubscription(); if (sub) { await api("/api/push", { method: "DELETE", body: { endpoint: sub.endpoint } }).catch(() => {}); await sub.unsubscribe(); } PUSH_ON = false; }
 function pushDialog() {
-  const box = h("div", { class: "modal on", style: "max-width:420px;height:max-content;inset:0" }), bg = h("div", { class: "mask", style: "opacity:1;visibility:visible;z-index:30" });
+  const box = h("div", { class: "modal on dlg", style: "max-width:420px;height:max-content;inset:0" }), bg = h("div", { class: "mask", style: "opacity:1;visibility:visible;z-index:30" });
   const shut = () => { box.remove(); bg.remove(); account(); }; bg.onclick = shut;
   const body = h("div", { style: "padding:18px;text-transform:none" });
   const draw = () => {
@@ -660,7 +660,7 @@ pushState().then((v) => { PUSH_ON = v; if (ME?.email) account(); });
 
 // notification history: the drops of the last 30 days, newest first; a row opens that route
 function alertsDialog() {
-  const box = h("div", { class: "modal on", style: "max-width:520px;height:max-content;max-height:86vh;inset:0;display:flex;flex-direction:column" }), bg = h("div", { class: "mask", style: "opacity:1;visibility:visible;z-index:30" });
+  const box = h("div", { class: "modal on dlg", style: "max-width:520px;height:max-content;max-height:86vh;inset:0;display:flex;flex-direction:column" }), bg = h("div", { class: "mask", style: "opacity:1;visibility:visible;z-index:30" });
   const shut = () => { box.remove(); bg.remove(); }; bg.onclick = shut;
   const body = h("div", { class: "al-body" }, h("div", { class: "muted", style: "padding:24px 0;text-align:center" }, "LOADING"));
   box.append(h("div", { class: "ph" }, h("b", { style: "font-size:15px" }, "通知紀錄"), h("button", { class: "btn ico", onclick: shut, "aria-label": "關閉" }, "✕")), body);
@@ -680,7 +680,7 @@ function alertsDialog() {
 }
 // share the whole account with other Google addresses (they can see and edit every route)
 function shareDialog() {
-  const box = h("div", { class: "modal on", style: "max-width:440px;height:max-content;inset:0" }), bg = h("div", { class: "mask", style: "opacity:1;visibility:visible;z-index:30" });
+  const box = h("div", { class: "modal on dlg", style: "max-width:440px;height:max-content;inset:0" }), bg = h("div", { class: "mask", style: "opacity:1;visibility:visible;z-index:30" });
   const shut = async () => { box.remove(); bg.remove(); await refresh(); }; bg.onclick = shut;
   const list = h("div", { class: "sh-list" }), inp = h("input", { class: "in", placeholder: "對方的 Gmail", inputmode: "email", autocomplete: "off" });
   const draw = () => list.replaceChildren(...(ME.shared_with || []).map((v) => h("div", { class: "sh-row" }, h("span", {}, v),
@@ -790,7 +790,7 @@ function home() {
     const menu = h("div", { class: "cm-menu", hidden: true }, h("button", { onclick: (e) => { e.stopPropagation(); menu.hidden = true; edit(m, key); } }, "編輯"),
       h("button", { class: "danger", onclick: (e) => { e.stopPropagation(); menu.hidden = true; doDel(m, key); } }, "刪除"));
     const btn = h("button", { class: "cm-btn", "aria-label": "更多操作", onclick: (e) => { e.stopPropagation(); document.querySelectorAll(".cm-menu").forEach((x) => x !== menu && (x.hidden = true)); menu.hidden = !menu.hidden; } }, h("i"), h("i"), h("i"));
-    ph.append(btn, menu); };
+    ph.append(btn); t.append(menu); };
   document.addEventListener("click", () => document.querySelectorAll(".cm-menu").forEach((x) => (x.hidden = true)));
   // trip-length filter on cards that hold several lengths: all, or any combination
   const dayChips = (t, x) => { if (!x.days) return; const { all, sel } = x.days, tk = t.querySelector(".tkt"); if (!tk) return;
@@ -976,7 +976,7 @@ if (r === "沖繩") return [INSET[0][0] - 10, INSET[0][1] - 10, INSET[1][0] - IN
   drawPicked();
   const stdO = ["TPE", "TSA", "KHH", "RMQ"], oName = { TPE: "桃園", TSA: "松山", KHH: "高雄", RMQ: "台中" }, curO = c.origins || ["TPE"];
   const origins = seg(stdO.map((o) => [o, h("span", { class: "o2" }, oName[o], h("small", {}, o))]), curO.filter((o) => stdO.includes(o)).length ? curO.filter((o) => stdO.includes(o)) : ["TPE"], true, () => count());
-  const merge = toggleSw("同區域合併比價", "同城市各機場（如東京成田＋羽田）與不同天數合為一張卡，可在卡片上篩選天數", c.merge !== false, () => {});
+  const merge = toggleSw("同區域合併比價", "同城市各機場（如東京成田＋羽田）與不同天數合為一張卡比價", c.merge !== false, () => {});
   const jaw = toggleSw("去回程可不同機場", "例：桃園出發、松山返回，一併比價", !!c.open_jaw, () => count());
   // trip length: a grid of day counts. One click = that length; a second click = the range between the two.
   const d0 = (c.days || [7]).slice().sort((x, y) => x - y), DMAX = Math.max(30, d0.at(-1)), SPAN = mt.limits.days - 1;
@@ -1015,7 +1015,7 @@ if (r === "沖繩") return [INSET[0][0] - 10, INSET[0][1] - 10, INSET[1][0] - IN
   const mailBox = h("button", { type: "button", class: "msum", style: "margin:0" });
   const drawRow = () => mailBox.replaceChildren(h("b", { style: "text-transform:none" }, mails.length === 1 && mails[0] === ME?.email ? `通知寄到 ${ME.email}` : mails.length ? `${mails.length} 位收件人` : "不寄送通知（僅在看板查看）"), h("span", { class: "muted", style: "margin-left:auto;font-size:12.5px" }, "管理"), h("i", { class: "chev", style: "transform:rotate(-90deg);margin-left:6px" }));
   mailBox.onclick = () => {
-    const box = h("div", { class: "modal on", style: "max-width:400px;height:max-content;inset:0" }), shut = () => { if (!addMail()) return; box.remove(); bg.remove(); drawRow(); }, bg = h("div", { class: "mask", style: "opacity:1;visibility:visible;z-index:30", onclick: () => shut() });
+    const box = h("div", { class: "modal on dlg", style: "max-width:400px;height:max-content;inset:0" }), shut = () => { if (!addMail()) return; box.remove(); bg.remove(); drawRow(); }, bg = h("div", { class: "mask", style: "opacity:1;visibility:visible;z-index:30", onclick: () => shut() });
     mOpen = true; mSum.style.display = "none"; drawMails(); mSum.style.display = "none";
     box.append(h("div", { class: "ph" }, h("b", { style: "font-size:15px" }, "通知對象"), h("button", { class: "btn ico", onclick: shut, "aria-label": "關閉" }, "✕")),
       h("div", { style: "padding:16px" }, mList, h("div", { style: "display:grid;grid-template-columns:1fr 72px;gap:8px;margin-top:8px" }, mIn, h("button", { type: "button", class: "btn", onclick: addMail }, "新增")),
