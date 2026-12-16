@@ -1245,3 +1245,12 @@ body.float-open{overflow:hidden}
 .sh-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;font-size:14px}
 .sh-row .btn{height:32px}
 @media (max-width:720px){.invite{grid-template-columns:1fr;padding:20px}.inv-art{height:100px}.acct-menu{right:-8px}}
+/* card menu: edit / delete right on the card */
+.g-col .ph{position:relative}
+.cm-btn{position:absolute;top:10px;right:10px;width:34px;height:34px;border-radius:9px;border:0;background:rgba(255,255,255,.92);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;gap:3px;cursor:pointer;box-shadow:0 2px 8px rgba(29,42,58,.18);opacity:0;transition:opacity .15s}
+.cm-btn i{width:4px;height:4px;border-radius:50%;background:var(--text)}
+.g-col:hover .cm-btn,.g-col:focus-within .cm-btn,.cm-btn:focus-visible{opacity:1}
+@media (hover:none){.cm-btn{opacity:1}}
+.cm-menu{position:absolute;top:50px;right:10px;z-index:5;min-width:140px;background:#fff;border:1px solid var(--border);border-radius:10px;box-shadow:0 14px 34px rgba(29,42,58,.18);padding:5px;text-transform:none}
+.cm-menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:9px 12px;border-radius:7px;font:inherit;font-size:14px;color:var(--text);cursor:pointer}
+.cm-menu button:hover{background:var(--fill)}.cm-menu button.danger{color:#c0392b}

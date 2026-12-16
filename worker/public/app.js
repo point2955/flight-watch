@@ -664,9 +664,10 @@ function home() {
     if (key.startsWith("M:")) { const ks = key.slice(2).split("+"); if (ks.length >= m.keys.length) return m.id;
       let id = m.id; for (const k of ks) id = (await api(`/api/modules/${m.id}/detach`, { method: "POST", body: { key: k } })).id; return id; }
     return m.keys.length > 1 ? (await api(`/api/modules/${m.id}/detach`, { method: "POST", body: { key } })).id : m.id; };
-  const del = (m, label, key) => h("button", { class: "btn danger", onclick: async () => { const r = DATA.routes[key];
+  const del = (m, label, key) => h("button", { class: "btn danger", onclick: () => doDel(m, key) }, label);
+  const doDel = async (m, key) => { const r = DATA.routes[key];
     if (!(await confirmBox("刪除這條航線？", h("span", {}, h("b", { style: "color:#1d1d1f" }, r ? `${r.place}　${routeText(r.spec)}　${daysText(r.spec)}` : "這條航線"), h("br"), "刪除後將停止查價，通知設定一併移除，無法復原。")))) return;
-    try { const id = await own(m, key); await api(`/api/modules/${id}`, { method: "DELETE", id }); toast("航線已刪除。"); await refresh(); } catch (err) { toast(err.message, true); } } }, label);
+    try { const id = await own(m, key); await api(`/api/modules/${id}`, { method: "DELETE", id }); toast("航線已刪除。"); await refresh(); } catch (err) { toast(err.message, true); } };
   const scanNow = (m) => h("button", { class: "btn pri", style: "flex:1", onclick: async (e) => { const b = e.currentTarget; b.disabled = true; b.textContent = "啟動中…";
     try { await api(`/api/modules/${m.id}/scan`, { method: "POST", id: m.id }); b.textContent = "已開始查價"; toast("已開始查價，約 3–10 分鐘後更新。"); } catch (err) { b.disabled = false; b.textContent = "立即查價"; toast(err.message, true); } } }, "立即查價");
   const edit = async (m, key) => { try { const id = await own(m, key); if (id !== m.id) await load(); openPanel({ id }); } catch (err) { toast(err.message, true); } };
@@ -691,8 +692,15 @@ function home() {
       const esc = (e) => { if (e.key === "Escape") { close(); removeEventListener("keydown", esc); } }; addEventListener("keydown", esc);
     } else bar.scrollIntoView({ behavior: "smooth", block: "nearest" });
   };
+  // every card carries its own edit / delete menu, so nothing needs the detail panel open
+  const cardMenu = (t, m, key) => { const ph = t.querySelector(".ph"); if (!ph) return;
+    const menu = h("div", { class: "cm-menu", hidden: true }, h("button", { onclick: (e) => { e.stopPropagation(); menu.hidden = true; edit(m, key); } }, "編輯設定"),
+      h("button", { class: "danger", onclick: (e) => { e.stopPropagation(); menu.hidden = true; doDel(m, key); } }, "刪除"));
+    const btn = h("button", { class: "cm-btn", "aria-label": "更多操作", onclick: (e) => { e.stopPropagation(); document.querySelectorAll(".cm-menu").forEach((x) => x !== menu && (x.hidden = true)); menu.hidden = !menu.hidden; } }, h("i"), h("i"), h("i"));
+    ph.append(btn, menu); };
+  document.addEventListener("click", () => document.querySelectorAll(".cm-menu").forEach((x) => (x.hidden = true)));
   const sharedTag = (t, m) => { if (m.owner && ME?.email && m.owner !== ME.email) t.querySelector(".c-pl")?.append(h("i", { class: "shb", title: m.owner }, "共享自 " + m.owner.split("@")[0])); };
-  for (const x of priced) { const t = routeTile(x.r, x.r === best, (r) => (r ? open(x) : (slot.replaceChildren(), slot.className = "", grid.after(slot), document.body.classList.remove("sheet-open", "float-open")))); t.dataset.key = `${x.m.id}|${x.r.key}`; sharedTag(t, x.m); grid.append(t); }
+  for (const x of priced) { const t = routeTile(x.r, x.r === best, (r) => (r ? open(x) : (slot.replaceChildren(), slot.className = "", grid.after(slot), document.body.classList.remove("sheet-open", "float-open")))); t.dataset.key = `${x.m.id}|${x.r.key}`; sharedTag(t, x.m); cardMenu(t, x.m, x.r.key); grid.append(t); }
   for (const x of waiting) { const t = routeTile(x.r, false, () => {}); sharedTag(t, x.m);
     t.append(h("div", { class: "c-wait" }, x.m.status === "pending"
       ? [h("div", { class: "g-k" }, "待信箱驗證"), h("div", { style: "display:flex;gap:6px;margin-top:6px" }, h("button", { class: "btn", style: "flex:1", onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await api(`/api/modules/${x.m.id}/resend`, { method: "POST", id: x.m.id }); toast("驗證信已重新寄出。"); } catch (er) { toast(er.message, true); } b.disabled = false; } }, "重寄驗證信"), del(x.m, "刪除", x.r.key))]
