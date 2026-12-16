@@ -19,9 +19,13 @@ function mergeRoutes(rs) {
   const deps = [...by.keys()].sort(), prices = deps.map((d) => by.get(d).p), best = rs.filter((r) => r.low != null).sort((a, b) => a.low - b.low)[0];
   const low = prices.length ? Math.min(...prices) : null;
   return { ...(best || rs[0]), key: "M:" + rs.map((r) => r.key).sort().join("+"), keys: rs.map((r) => r.key), group: rs, deps, prices, low, avg: prices.length ? prices.reduce((a, b) => a + b, 0) / prices.length : null,
-    low_dep: low != null ? deps[prices.indexOf(low)] : null, place: METRO[sp0.d] ? rs[0].place.replace(/\S+$/, "") + METRO[sp0.d] : rs[0].place, spec: { ...sp0, o: ap("o").join("/"), d: ap("d").join("/"), r: sp0.r ? ap("r").join("/") : null }, parts };
+    low_dep: low != null ? deps[prices.indexOf(low)] : null, place: METRO[sp0.d] ? rs[0].place.replace(/\S+$/, "") + METRO[sp0.d] : rs[0].place,
+    spec: { ...sp0, o: ap("o").join("/"), d: ap("d").join("/"), r: sp0.r ? ap("r").join("/") : null, days: (best || rs[0]).spec.days, dayset: [...new Set(rs.map((r) => r.spec.days))].sort((a, b) => a - b) }, parts };
 }
-const daysText = (sp) => (sp.days ? `${sp.days} 天` : "單程");
+const daysText = (sp) => (sp.dayset?.length > 1 ? `${sp.dayset.join("・")} 天` : sp.days ? `${sp.days} 天` : "單程");
+// which trip lengths each multi-length card shows (kept in this browser)
+const DAYSEL = (() => { try { return new Map(Object.entries(JSON.parse(localStorage.getItem("fw_daysel") || "{}"))); } catch { return new Map(); } })();
+const saveDaySel = () => { try { localStorage.setItem("fw_daysel", JSON.stringify(Object.fromEntries(DAYSEL))); } catch {} };
 const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
 const $app = document.getElementById("app"), $panel = document.getElementById("panel"), $toast = document.getElementById("toast");
 
@@ -429,7 +433,7 @@ function legsView(a) {
 /** The cheapest trips: dates, carrier, timing, how it compares, and a booking link. */
 function topDays(curve, onPick, n = 10, r = null, onN = null) {
   const avg = curve.reduce((a, b) => a + b.price, 0) / curve.length;
-  const box = h("div", { class: "vbox top" }, h("h4", {}, "最低價行程", h("span", { class: "muted", style: "font-weight:500;font-size:12px;margin-left:8px;text-transform:none" }, TRIP_DAYS ? `來回票價・去回間隔 ${TRIP_DAYS} 天` : "單程票價"),
+  const box = h("div", { class: "vbox top" }, h("h4", {}, "最低價行程", h("span", { class: "muted", style: "font-weight:500;font-size:12px;margin-left:8px;text-transform:none" }, r?.spec?.dayset?.length > 1 ? `來回票價・${r.spec.dayset.join("・")} 天` : TRIP_DAYS ? `來回票價・去回間隔 ${TRIP_DAYS} 天` : "單程票價"),
       onN ? h("label", { class: "topn" }, "顯示", (() => { const sel = h("select", { class: "in", onchange: (e) => onN(+e.target.value) }, [10, 20, 30, 50].map((k) => h("option", { value: k }, `前 ${k} 名`))); sel.value = n; return sel; })()) : null),
     h("div", { class: "top-hd" }, h("span", {}), h("span", {}, "行程"), h("span", {}, "航班"), h("span", {}, "票價"), h("span", {})));
   // consecutive departure days on the same flight at the same price are one entry
@@ -441,10 +445,10 @@ function topDays(curve, onPick, n = 10, r = null, onN = null) {
     const sp = x.spec || r?.spec || {}, off = ((x.price - avg) / avg) * 100, many = (x.grp?.length || 1) > 1;
     const fl = a ? [a.t ? `${a.t} 起飛` : null, a.s ? `轉機 ${a.s} 次` : "直飛", a.m ? `${Math.floor(a.m / 60)}h${String(a.m % 60).padStart(2, "0")}` : null].filter(Boolean).join("・") : "待下次查價更新";
     const row = h("div", { class: "top-r", role: "button", tabindex: 0, onclick: (e) => { if (e.target.closest("a")) return; const open = row.classList.contains("open"); box.querySelectorAll(".top-r").forEach((el) => { el.classList.toggle("on", el === row); el.classList.remove("open"); }); box.querySelectorAll(".top-x").forEach((el) => el.remove());
-      if (!open) { row.classList.add("open"); row.after(h("div", { class: "top-x" }, many ? h("div", { class: "grp" }, h("span", {}, "同價出發日"), x.grp.map((dp) => h("a", { class: "btn", href: gfUrl(sp, dp), target: "_blank", rel: "noopener" }, trip(dp, TRIP_DAYS, true)))) : null, legsView(a), h("div", { class: "x-foot" }, h("div", { class: "xnote" }, a?.r?.length ? "票價為來回總價；座位排列依機型推估，實際以訂票頁為準。" : "回程班機於下次查價後提供；票價為來回總價。"),
+      if (!open) { row.classList.add("open"); row.after(h("div", { class: "top-x" }, many ? h("div", { class: "grp" }, h("span", {}, "同價出發日"), x.grp.map((dp) => h("a", { class: "btn", href: gfUrl(sp, dp), target: "_blank", rel: "noopener" }, trip(dp, sp.days ?? TRIP_DAYS, true)))) : null, legsView(a), h("div", { class: "x-foot" }, h("div", { class: "xnote" }, a?.r?.length ? "票價為來回總價；座位排列依機型推估，實際以訂票頁為準。" : "回程班機於下次查價後提供；票價為來回總價。"),
         h("a", { class: "btn pri x-book", href: gfUrl(sp, x.dep), target: "_blank", rel: "noopener" }, "前往 Google Flights 訂票 ↗")))); } onPick(x); } },
       h("span", { class: "rk" + (i == null ? " ex" : "") }, i == null ? "選" : i + 1),
-      h("span", { class: "c1" }, h("b", {}, many ? `${sd(x.grp[0])} – ${sd(x.grp.at(-1))} 出發` : trip(x.dep, TRIP_DAYS, true)), h("small", {}, [many ? `${x.grp.length} 個出發日同價` : null, r?.group ? routeText(sp) : TRIP_DAYS ? `來回・${TRIP_DAYS} 天` : "單程"].filter(Boolean).join("・"))),
+      h("span", { class: "c1" }, h("b", {}, many ? `${sd(x.grp[0])} – ${sd(x.grp.at(-1))} 出發` : trip(x.dep, sp.days ?? TRIP_DAYS, true)), h("small", {}, [many ? `${x.grp.length} 個出發日同價` : null, r?.group ? routeText(sp) : null, (sp.days ?? TRIP_DAYS) ? `來回・${sp.days ?? TRIP_DAYS} 天` : "單程"].filter(Boolean).join("・"))),
       h("span", { class: "c2" + (a?.n ? "" : " none") }, a?.n ? h("b", {}, a.n) : null, h("small", {}, a?.n ? fl : "航班資訊待更新")),
       h("span", { class: "c3" }, h("b", {}, x.x ? h("i", { class: "errb", title: "票價低於全年中位數一半，已複查仍可查得；航空公司可能事後取消" }, "疑似錯價") : null, money(x.price)), h("small", { class: off < 0 ? "pos" : "" }, "較均價 ", dropEl(-off))),
       h("span", { class: "c4" }, h("i", { class: "chev" })));
@@ -471,7 +475,7 @@ async function showDetail(slot, r, modId, opts = {}) {
     const stat = (k, v, sub, cls = "") => h("div", { class: "kpi" }, h("div", { class: "k" }, k), h("div", { class: "v " + cls }, v), h("div", { class: "s" }, sub));
     const level = r.typ_lo && r.typ_hi ? (lo < r.typ_lo ? ["低於行情", "pos"] : lo > r.typ_hi ? ["高於行情", "neg"] : ["行情價", ""]) : null;
     const p20 = pctl(ps, 0.2), hiDay = d.curve.find((x) => x.price === hi);
-    const stats = h("div", { class: "d-stats" }, stat("最低", money(lo), trip(lowDay.dep, TRIP_DAYS, true), "pos"), stat("平均", money(avg), `未來 ${d.curve.length} 個出發日`), stat("最高", money(hi), trip(hiDay.dep, TRIP_DAYS, true)), stat("建議買點", money(p20), "全年最低 20% 門檻", "pos"));
+    const stats = h("div", { class: "d-stats" }, stat("最低", money(lo), trip(lowDay.dep, lowDay.spec?.days ?? TRIP_DAYS, true), "pos"), stat("平均", money(avg), `未來 ${d.curve.length} 個出發日`), stat("最高", money(hi), trip(hiDay.dep, hiDay.spec?.days ?? TRIP_DAYS, true)), stat("建議買點", money(p20), "全年最低 20% 門檻", "pos"));
     let top; const mkTop = (n) => topDays(d.curve, () => {}, n, r, (k) => { const t = mkTop(k); top.replaceWith(t); top = t; });
     top = mkTop(10); const choose = (x) => top.pick(x);
     slot.append(...[h("div", { class: "d-head one" }, verdict(r)),
@@ -677,8 +681,14 @@ function home() {
   const items = mods.flatMap((m) => {
     const rs = m.keys.map((k) => DATA.routes[k]).filter(Boolean);
     if (m.merge === false) return rs.map((r) => ({ r, m }));
-    const g = new Map(); for (const r of rs) { const [, ...rest] = r.key.split("|"), sp = r.spec, sig = `${metroOf(sp.o)}-${metroOf(sp.d)}-${sp.r ? metroOf(sp.r) : ""}|${rest.join("|")}`; (g.get(sig) || g.set(sig, []).get(sig)).push(r); }
-    return [...g.values()].map((list) => ({ r: list.length > 1 ? mergeRoutes(list) : list[0], m }));
+    // one card per city pair: airports of the same city and different trip lengths share a card
+    const g = new Map(); for (const r of rs) { const [, , ...rest] = r.key.split("|"), sp = r.spec, sig = `${metroOf(sp.o)}-${metroOf(sp.d)}-${sp.r ? metroOf(sp.r) : ""}|${rest.join("|")}`; (g.get(sig) || g.set(sig, []).get(sig)).push(r); }
+    return [...g.entries()].map(([sig, list]) => {
+      const dayAll = [...new Set(list.map((r) => r.spec.days))].sort((a, b) => a - b), id = `${m.id}|${sig}`;
+      const sel = (DAYSEL.get(id) || []).filter((d) => dayAll.includes(d)), use = sel.length ? list.filter((r) => sel.includes(r.spec.days)) : list;
+      const allKey = list.length > 1 ? "M:" + list.map((r) => r.key).sort().join("+") : list[0].key;
+      return { r: use.length > 1 ? mergeRoutes(use) : use[0], m, allKey, days: dayAll.length > 1 ? { all: dayAll, sel, id } : null };
+    });
   });
   siteChrome(); heroBody(items);
   if (!DATA.signedIn || !DATA.modules.length) {
@@ -735,9 +745,15 @@ function home() {
     const btn = h("button", { class: "cm-btn", "aria-label": "更多操作", onclick: (e) => { e.stopPropagation(); document.querySelectorAll(".cm-menu").forEach((x) => x !== menu && (x.hidden = true)); menu.hidden = !menu.hidden; } }, h("i"), h("i"), h("i"));
     ph.append(btn, menu); };
   document.addEventListener("click", () => document.querySelectorAll(".cm-menu").forEach((x) => (x.hidden = true)));
+  // trip-length filter on cards that hold several lengths: all, or any combination
+  const dayChips = (t, x) => { if (!x.days) return; const { all, sel, id } = x.days;
+    const set = (v) => { if (v.length && v.length < all.length) DAYSEL.set(id, v); else DAYSEL.delete(id); saveDaySel(); home(); };
+    const chip = (label, on, fn) => h("button", { class: "dchip" + (on ? " on" : ""), onclick: (e) => { e.stopPropagation(); fn(); } }, label);
+    t.querySelector(".tkt")?.after(h("div", { class: "dchips", onclick: (e) => e.stopPropagation() }, chip("全部", !sel.length, () => set([])),
+      ...all.map((d) => chip(`${d} 天`, sel.includes(d), () => set(sel.includes(d) ? sel.filter((v) => v !== d) : [...sel, d].sort((a, b) => a - b)))))); };
   const sharedTag = (t, m) => { if (m.owner && ME?.email && m.owner !== ME.email) t.querySelector(".c-pl")?.append(h("i", { class: "shb", title: m.owner }, "共享自 " + m.owner.split("@")[0])); };
-  for (const x of priced) { const t = routeTile(x.r, x.r === best, (r) => (r ? open(x) : (slot.replaceChildren(), slot.className = "", grid.after(slot), document.body.classList.remove("sheet-open", "float-open")))); t.dataset.key = `${x.m.id}|${x.r.key}`; sharedTag(t, x.m); cardMenu(t, x.m, x.r.key); grid.append(t); }
-  for (const x of waiting) { const t = routeTile(x.r, false, () => {}); sharedTag(t, x.m);
+  for (const x of priced) { const t = routeTile(x.r, x.r === best, (r) => (r ? open(x) : (slot.replaceChildren(), slot.className = "", grid.after(slot), document.body.classList.remove("sheet-open", "float-open")))); t.dataset.key = `${x.m.id}|${x.allKey}`; sharedTag(t, x.m); cardMenu(t, x.m, x.allKey); dayChips(t, x); grid.append(t); }
+  for (const x of waiting) { const t = routeTile(x.r, false, () => {}); sharedTag(t, x.m); dayChips(t, x);
     t.append(h("div", { class: "c-wait" }, x.m.status === "pending"
       ? [h("div", { class: "g-k" }, "待信箱驗證"), h("div", { style: "display:flex;gap:6px;margin-top:6px" }, h("button", { class: "btn", style: "flex:1", onclick: async (e) => { const b = e.currentTarget; b.disabled = true; try { await api(`/api/modules/${x.m.id}/resend`, { method: "POST", id: x.m.id }); toast("驗證信已重新寄出。"); } catch (er) { toast(er.message, true); } b.disabled = false; } }, "重寄驗證信"), del(x.m, "刪除", x.r.key))]
       : [h("div", { class: "g-k" }, "首次查價進行中・約 10 分鐘"), h("div", { style: "display:flex;gap:6px;margin-top:6px" }, h("button", { class: "btn", style: "flex:1", onclick: () => edit(x.m, x.r.key) }, "編輯"), del(x.m, "刪除", x.r.key))]));
@@ -897,7 +913,7 @@ if (r === "沖繩") return [INSET[0][0] - 10, INSET[0][1] - 10, INSET[1][0] - IN
   drawPicked();
   const stdO = ["TPE", "TSA", "KHH", "RMQ"], oName = { TPE: "桃園", TSA: "松山", KHH: "高雄", RMQ: "台中" }, curO = c.origins || ["TPE"];
   const origins = seg(stdO.map((o) => [o, h("span", { class: "o2" }, oName[o], h("small", {}, o))]), curO.filter((o) => stdO.includes(o)).length ? curO.filter((o) => stdO.includes(o)) : ["TPE"], true, () => count());
-  const merge = toggleSw("同區域機場合併比價", "東京成田＋羽田、北海道各機場等合為一張卡，取最低價", c.merge !== false, () => {});
+  const merge = toggleSw("同區域合併比價", "同城市各機場（如東京成田＋羽田）與不同天數合為一張卡，可在卡片上篩選天數", c.merge !== false, () => {});
   const jaw = toggleSw("去回程可不同機場", "例：桃園出發、松山返回，一併比價", !!c.open_jaw, () => count());
   // trip length: a grid of day counts. One click = that length; a second click = the range between the two.
   const d0 = (c.days || [7]).slice().sort((x, y) => x - y), DMAX = Math.max(30, d0.at(-1)), SPAN = mt.limits.days - 1;

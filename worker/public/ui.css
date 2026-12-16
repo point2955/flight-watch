@@ -1256,3 +1256,10 @@ body.float-open{overflow:hidden}
 .cm-menu button:hover{background:var(--fill)}.cm-menu button.danger{color:#c0392b}
 .acct-menu .pn-state{background:var(--fill)!important;color:var(--text-muted)!important;font-weight:600}
 .pn-steps{margin:0;padding-left:20px;line-height:2;font-size:14px;color:var(--text)}
+
+/* trip-length filter on a card */
+.dchips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 20px 0}
+.dchip{height:28px;padding:0 10px;border-radius:7px;border:1px solid var(--border);background:#fff;font:inherit;font-size:12px;font-weight:600;color:var(--text-2);cursor:pointer;text-transform:none}
+.dchip.on{background:var(--hfg);border-color:var(--hfg);color:#fff}
+@media (hover:hover){.dchip:not(.on):hover{border-color:var(--acc);color:var(--acc)}}
+@media (max-width:720px){.dchips{margin:10px 14px 0}.dchip{height:32px}}
