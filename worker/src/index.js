@@ -435,9 +435,10 @@ async function api(request, env, url) {
 // URLs, only with a run token from /runner/pagetoken; only the ds:1 data block is returned (a few KB, not 2 MB).
 const GF_PAGE = "https://www.google.com/travel/flights?tfs=";
 const SOCS = "CAISNQgQEitib3FfaWRlbnRpdHlmcm9udGVuZHVpc2VydmVyXzIwMjQwMzE3LjA5X3AwGgJlbiADGgYIgLC_rwY";
-async function page(url, env) {
+async function page(url, env, request) {
   const u = url.searchParams.get("u") || "", t = url.searchParams.get("t") || "", x = Number(url.searchParams.get("x"));
-  if (!env.RUNNER_SECRET || !(x > Date.now() / 1000) || !safeEq(await hmac(env.RUNNER_SECRET, `page:${x}`), t)) return fail(401, "bad token");
+  const owner = (await currentUser(request, env))?.email === "point2955@gmail.com";   // the site owner may check the relay by hand
+  if (!owner && (!env.RUNNER_SECRET || !(x > Date.now() / 1000) || !safeEq(await hmac(env.RUNNER_SECRET, `page:${x}`), t))) return fail(401, "bad token");
   if (!u.startsWith(GF_PAGE) || u.length > 2000) return fail(400, "not a search page");
   const hl = new URL(u).searchParams.get("hl") || "en";
   const r = await fetch(u, { redirect: "follow", headers: {
@@ -578,7 +579,7 @@ export default {
     env = { ...env, ctx };
     const url = new URL(request.url);
     try {
-      if (url.pathname === "/page") return await page(url, env);
+      if (url.pathname === "/page") return await page(url, env, request);
       if (url.pathname.startsWith("/runner/")) return await runner(request, env, url);
       if (url.pathname.startsWith("/api/")) return await api(request, env, url);
       return env.ASSETS.fetch(request);
