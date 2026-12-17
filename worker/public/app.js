@@ -348,7 +348,7 @@ function calendar(c, onPick) {
 }
 /** The fare of one departure day: who flies it, when, and a link to book it. */
 const gfUrl = (sp, dep) => { const back = sp.days ? new Date(Date.parse(dep + "T00:00:00Z") + sp.days * 864e5).toISOString().slice(0, 10) : null;
-  return "https://www.google.com/travel/flights?hl=zh-TW&curr=TWD&q=" + encodeURIComponent(`Flights from ${sp.o} to ${sp.d} on ${dep}` + (back && (!sp.r || sp.r === sp.o) ? ` through ${back}` : sp.days ? "" : " one way")); };
+  return "https://www.google.com/travel/flights?hl=zh-TW&curr=TWD&q=" + encodeURIComponent(`Flights from ${sp.o} to ${sp.d} on ${dep}` + (back && (!sp.r || sp.r === sp.o) ? ` through ${back}` : sp.days ? "" : " one way") + (+sp.stops === 0 ? " nonstop" : "")); };
 function ticket(r, x, isLow) {
   const sp = x.spec || r.spec, back = sp.days ? new Date(Date.parse(x.dep + "T00:00:00Z") + sp.days * 864e5).toISOString().slice(0, 10) : null;
   let a = null; try { a = x.info ? JSON.parse(x.info) : null; } catch {}
@@ -455,7 +455,8 @@ function topDays(curve, onPick, n = 10, r = null, onN = null) {
     const fl = a ? [a.t ? `${a.t} 起飛` : null, a.s ? `轉機 ${a.s} 次` : "直飛", a.m ? `${Math.floor(a.m / 60)}h${String(a.m % 60).padStart(2, "0")}` : null].filter(Boolean).join("・") : "待下次查價更新";
     const row = h("div", { class: "top-r", role: "button", tabindex: 0, onclick: (e) => { if (e.target.closest("a")) return; const open = row.classList.contains("open"); box.querySelectorAll(".top-r").forEach((el) => { el.classList.toggle("on", el === row); el.classList.remove("open"); }); box.querySelectorAll(".top-x").forEach((el) => el.remove());
       if (!open) { row.classList.add("open"); row.after(h("div", { class: "top-x" }, many ? h("div", { class: "grp" }, h("span", {}, "同價出發日"), x.grp.map((dp) => h("a", { class: "btn", href: gfUrl(sp, dp), target: "_blank", rel: "noopener" }, trip(dp, sp.days ?? TRIP_DAYS, true)))) : null, legsView(a), h("div", { class: "x-foot" }, h("div", { class: "xnote" }, a?.r?.length ? "票價為來回總價；座位排列依機型推估，實際以訂票頁為準。" : "回程班機於下次查價後提供；票價為來回總價。"),
-        h("a", { class: "btn pri x-book", href: gfUrl(sp, x.dep), target: "_blank", rel: "noopener" }, "前往 Google Flights 訂票 ↗")))); } onPick(x); } },
+        h("div", { class: "x-foot" }, x.seen_day ? h("span", { class: "x-seen" }, `票價查得日 ${x.seen_day.slice(5).replace("-", "/")}`) : null,
+          h("a", { class: "btn pri x-book", href: gfUrl(sp, x.dep), target: "_blank", rel: "noopener" }, "前往 Google Flights 訂票 ↗"))))); } onPick(x); } },
       h("span", { class: "rk" + (i == null ? " ex" : "") }, i == null ? "選" : i + 1),
       h("span", { class: "c1" }, h("b", {}, many ? `${sd(x.grp[0])} – ${sd(x.grp.at(-1))} 出發` : trip(x.dep, sp.days ?? TRIP_DAYS, true)), h("small", {}, [many ? `${x.grp.length} 個出發日同價` : null, r?.group ? routeText(sp) : null, (sp.days ?? TRIP_DAYS) ? `來回・${sp.days ?? TRIP_DAYS} 天` : "單程"].filter(Boolean).join("・"))),
       h("span", { class: "c2" + (a?.n ? "" : " none") }, a?.n ? h("b", {}, carrierText(a)) : null, h("small", {}, a?.n ? fl : "航班資訊待更新")),
