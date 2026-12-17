@@ -21,7 +21,7 @@ from fli.search.dates import _flights_in
 
 logging.getLogger("fli").setLevel(logging.ERROR)
 
-GAP = 0.3            # seconds between requests
+GAP = 1.0            # seconds between requests (Google throttles bursts, ADR-069)
 BREAK_AFTER = 5      # consecutive failures before pausing
 PAUSES = [60, 120, 180, 240, 300, 300]  # escalating waits; after the last one this shard stops
 RETRY_ROUNDS = 2

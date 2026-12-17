@@ -257,9 +257,9 @@ async function api(request, env, url) {
       db.prepare(`SELECT q.key, q.spec, q.split, t.low, t.high, t.avg, t.n, t.spark, t.spark_d, b.dep AS low_dep, b.typ_lo, b.typ_hi
         FROM queries q LEFT JOIN (
           SELECT key, MIN(price) AS low, MAX(price) AS high, AVG(price) AS avg, COUNT(*) AS n, json_group_array(price) AS spark, json_group_array(dep) AS spark_d
-          FROM (SELECT key, dep, price FROM latest WHERE state = 'ok' AND seen_day >= date(?2, '-3 day') AND dep > ?2 ORDER BY key, dep) GROUP BY key
+          FROM (SELECT key, dep, price FROM latest WHERE state = 'ok' AND seen_day >= date(?2, '-10 day') AND dep > ?2 ORDER BY key, dep) GROUP BY key
         ) t ON t.key = q.key
-        LEFT JOIN latest b ON b.key = q.key AND b.dep = (SELECT dep FROM latest WHERE key = q.key AND state = 'ok' AND seen_day >= date(?2, '-3 day') AND dep > ?2 ORDER BY price, dep LIMIT 1)
+        LEFT JOIN latest b ON b.key = q.key AND b.dep = (SELECT dep FROM latest WHERE key = q.key AND state = 'ok' AND seen_day >= date(?2, '-10 day') AND dep > ?2 ORDER BY price, dep LIMIT 1)
         WHERE q.key IN (SELECT key FROM module_queries WHERE module_id IN (SELECT value FROM json_each(?1)))`).bind(j, day),
     ]);
     const ms = {};
@@ -315,13 +315,13 @@ async function api(request, env, url) {
       if (key) {
         const own = await db.prepare("SELECT 1 FROM module_queries WHERE module_id = ?1 AND key = ?2").bind(id, key).first();
         if (!own) return fail(404, "找不到這條航線");
-        const curve = await db.prepare("SELECT dep, price, seen_day, info, suspicious AS x FROM latest WHERE key = ?1 AND state = 'ok' AND seen_day >= date(?2, '-3 day') AND dep > ?2 ORDER BY dep").bind(key, day).all();
+        const curve = await db.prepare("SELECT dep, price, seen_day, info, suspicious AS x FROM latest WHERE key = ?1 AND state = 'ok' AND seen_day >= date(?2, '-10 day') AND dep > ?2 ORDER BY dep").bind(key, day).all();
         const al = await db.prepare("SELECT dep, price, sent_at FROM alerts WHERE module_id = ?1 AND key = ?2 ORDER BY id DESC LIMIT 50").bind(id, key).all();
         return json({ curve: curve.results, alerts: al.results });
       }
       const keys = await db.prepare(`SELECT q.key, q.spec, q.split, COUNT(l.dep) AS n, MIN(l.price) AS low, MAX(l.seen_day) AS seen,
-        (SELECT dep FROM latest WHERE key = q.key AND state = 'ok' AND seen_day >= date(?2, '-3 day') AND dep > ?2 ORDER BY price, dep LIMIT 1) AS low_dep
-        FROM module_queries mq JOIN queries q ON q.key = mq.key LEFT JOIN latest l ON l.key = q.key AND l.state = 'ok' AND l.seen_day >= date(?2, '-3 day') AND l.dep > ?2
+        (SELECT dep FROM latest WHERE key = q.key AND state = 'ok' AND seen_day >= date(?2, '-10 day') AND dep > ?2 ORDER BY price, dep LIMIT 1) AS low_dep
+        FROM module_queries mq JOIN queries q ON q.key = mq.key LEFT JOIN latest l ON l.key = q.key AND l.state = 'ok' AND l.seen_day >= date(?2, '-10 day') AND l.dep > ?2
         WHERE mq.module_id = ?1 GROUP BY q.key`).bind(id, day).all();
       const al = a.ok ? await db.prepare("SELECT key, dep, price, rules, sent_at FROM alerts WHERE module_id = ?1 ORDER BY id DESC LIMIT 30").bind(id).all() : { results: [] };
       return json({ module: publicView(mod), keys: keys.results.map((k) => ({ ...k, spec: JSON.parse(k.spec), place: placeOf(JSON.parse(k.spec).d) })), alerts: al.results });

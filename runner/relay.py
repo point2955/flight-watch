@@ -24,12 +24,13 @@ class _Resp:
             raise RuntimeError(f"relay HTTP {self.status_code}")
 
 
-# ds:1 holding Google's error envelope: code 8 RESOURCE_EXHAUSTED / 13 INTERNAL (throttling)
-_REFUSED = re.compile(r"data:\[\[null,null,0,\"[^\"]*\"\],\[\[(?:8|13),")
+# ds:1 holding Google's error envelope, e.g. [[null,null,0,"id"],[[8,…]]] — code 8 RESOURCE_EXHAUSTED / 13 INTERNAL
+_REFUSED = re.compile(r"data:\[\[null,[^\]]*?\],\[\[(?:8|13),|data:\[\[null,null,0,\"[^\"]*\"\],\[\[(?:8|13),")
 
 
 def _usable(resp) -> bool:
-    return resp.status_code == 200 and "key: 'ds:1'" in resp.text and not _REFUSED.search(resp.text[:600])
+    t = resp.text
+    return resp.status_code == 200 and "key: 'ds:1'" in t and not _REFUSED.search(t[:600]) and len(t) > 3000
 
 
 class RelayClient:
@@ -50,6 +51,9 @@ class RelayClient:
                 continue
             try:
                 resp = self._relay(url) if path == "relay" else self.direct.get(url, **kw)
+                if path == "relay" and not _usable(resp):     # Cloudflare's next request often goes out another way
+                    time.sleep(1)
+                    resp = self._relay(url)
             except Exception as e:              # noqa: BLE001 — try the other path
                 if len(self.errors) < 5:
                     self.errors.append(f"{path}: {type(e).__name__}: {str(e)[:200]}")

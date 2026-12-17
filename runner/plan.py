@@ -12,9 +12,9 @@ from urllib.parse import quote
 from runner import api
 from runner.logic import allowed_dates, plan_dates
 
-PER_SHARD = 120
+PER_SHARD = 200
 PER_SHARD_NEW = 30   # a new route is spread over several runners so its first prices arrive in minutes
-MAX_SHARDS = 20
+MAX_SHARDS = 12
 RETURN_DETAIL = 10   # cheapest dates per route that also get their return flight (one extra request each)
 FULL_BUDGET = 8000   # requests; while every date of every route fits, the daily scan checks all 12 months
 
