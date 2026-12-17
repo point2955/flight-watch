@@ -1345,3 +1345,10 @@ body.float-open{overflow:hidden}
 .x-foot{display:flex;align-items:center;justify-content:flex-end;gap:14px;flex-wrap:wrap}
 .x-seen{font-size:12px;color:var(--text-muted);margin-right:auto}
 @media (max-width:720px){.x-foot{flex-direction:column;align-items:stretch;gap:8px}.x-seen{margin:0}}
+/* V 2.4.1 smoothness: skip rendering work for what is off screen; no live blur on phones */
+.nboard,.why,.foot{content-visibility:auto;contain-intrinsic-size:auto 900px}
+.cm-btn{backdrop-filter:none}
+@media (max-width:720px){.board{backdrop-filter:none;background:rgb(var(--hbg) / .97)}.dback{backdrop-filter:none}}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important}}
+.nw{white-space:nowrap}
+.dcard>.head .name{min-width:0}.dcard>.head .name small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

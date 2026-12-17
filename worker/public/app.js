@@ -97,7 +97,9 @@ function weekly(curve) {
 }
 /** One tinted tile per route: price, monthly-low bars, cheapest date, vs average. */
 // destination photos (Unsplash, free licence); clouds when the destination has none
-const U = (id, w = 1200) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&q=70`;
+// never ask for more pixels than the screen can show (a 2000px hero on a phone is ~4x the bytes and decode time)
+const SCREEN_W = Math.ceil(Math.min(screen.width || innerWidth, innerWidth) * Math.min(devicePixelRatio || 1, 2) / 100) * 100;
+const U = (id, w = 1200) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${Math.min(w, Math.max(SCREEN_W, 400))}&q=70`;
 const PHOTO = [[/HND|NRT|TYO/, "photo-1513407030348-c983a97b98d8"], [/PUS/, "photo-1638591751482-1a7d27fcea15"], [/AKJ/, "photo-1629725593792-727bbe2255b2"], [/CTS|SPK/, "photo-1645611539916-e9b328d3832c"], [/HKD/, "photo-1637410909576-39822b1f254e"],
   [/FUK/, "photo-1605088298038-2876387a80c1"], [/ICN|GMP|SEL/, "photo-1546874177-9e664107314e"], [/KIX|ITM|UKB|OSA/, "photo-1589452271712-64b8a66c7b71"],
   [/TAS|SKD|BHK/, "photo-1733586092622-1b3201e802a5"], [/CMB/, "photo-1566296314736-6eaac1ca0cb9"], [/NGO/, "photo-1747546314703-6c4fc20c5a37"], [/OKA/, "photo-1785733249951-4d7bc8fb8472"]];
@@ -112,7 +114,7 @@ const dropEl = (n, digits = 0) => { const i = h("i", { class: "dic" }); i.innerH
 const ticketLine = (sp) => h("div", { class: "tkt mono" }, h("span", {}, String(sp.o).split("/")[0]), h("i", { class: "dots" }), planeIcon("sm"), h("i", { class: "dots" }), h("span", {}, String(sp.d).split("/")[0]), h("em", {}, daysText(sp)));
 
 function routeTile(r, best, onPick) {
-  const ph = h("div", { class: "ph" }, h("img", { src: photo(r.spec, 700), alt: "", loading: "lazy", draggable: "false" }));
+  const ph = h("div", { class: "ph" }, h("img", { src: photo(r.spec, 700), alt: "", loading: "lazy", decoding: "async", draggable: "false" }));
   const head = [ph, h("div", { class: "c-pl" }, h("b", {}, r.place), best ? h("i", { class: "bestb" }, "最划算") : null), ticketLine(r.spec)];
   if (r.low == null) return h("div", { class: "g-col wait" }, ...head, h("div", { class: "c-in" }, h("div", { class: "c-pr muted" }, "查價中"),
     h("div", { class: "g-bars" }, Array.from({ length: 12 }, (_, k) => h("div", { class: "g-b" }, h("i", { class: "wait", style: `height:${24 + ((k * 37) % 40)}%` }))))));
@@ -367,7 +369,7 @@ function verdict(r) {
   const level = r.typ_lo && r.typ_hi ? (lo < r.typ_lo ? ["低於行情", "pos"] : lo > r.typ_hi ? ["高於行情", "neg"] : ["行情價", ""]) : null, good = level ? level[1] === "pos" : off >= 15;
   const kv = (k, v, cls = "", sub) => h("div", { class: "bk" }, h("span", {}, k), h("b", { class: cls }, v), sub ? h("small", {}, sub) : null);
   const box = h("div", { class: "buy" + (good ? "" : " wait") }, h("div", { class: "bl" }, h("div", { class: "v" }, good ? "低於行情・建議購入" : level ? "接近行情・建議觀望" : "未達低點・建議觀望"),
-    (() => { const v = h("div", { class: "p" }); countUp(v, lo); return v; })(), h("div", { class: "pd" }, r.spec.days ? `最低價行程　${trip(r.low_dep, r.spec.days)}（${r.spec.days}\u00a0天）` : `最低價出發日　${mdw(r.low_dep)}`)),
+    (() => { const v = h("div", { class: "p" }); countUp(v, lo); return v; })(), h("div", { class: "pd" }, ...(r.spec.days ? ["最低價行程　", h("span", { class: "nw" }, trip(r.low_dep, r.spec.days)), h("span", { class: "nw" }, `（${r.spec.days}\u00a0天）`)] : ["最低價出發日　", h("span", { class: "nw" }, mdw(r.low_dep))]))),
     h("div", { class: "bks" }, kv("較全年平均", dropEl(off, 1), off >= 0 ? "pos" : ""), kv("全年平均", money(avg)), kv("全年最高", money(Math.max(...r.prices.filter((x) => x != null)))), kv("低價門檻", money(p20), "", "最低 20% 出發日")));
   // a scale bar (low / market / high) used to sit here; it repeated the comparison with the yearly average above
   return box;
