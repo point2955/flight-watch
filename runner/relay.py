@@ -87,16 +87,19 @@ class RelayClient:
             self.direct._reset_cookies()
 
 
-def install(page: dict | None) -> bool:
+def install(page: dict | None, scan_module=None) -> bool:
     """Route fli's page fetches through the relay when the plan carries a page token."""
     if not page or not page.get("t") or not BASE:
         return False
     import fli.search.client as fc
     client = RelayClient(page["t"], page["x"], direct=fc.get_client())
     import fli.search.flights as ff
-    from runner import scan
     getter = lambda: client  # noqa: E731
-    fc.get_client = ff.get_client = scan.get_client = getter
+    fc.get_client = ff.get_client = getter
+    # the scanner runs as `python -m runner.scan`, i.e. as __main__: patch the module that is actually running
+    if scan_module is None:
+        from runner import scan as scan_module
+    scan_module.get_client = getter
     global ACTIVE
     ACTIVE = client
     return True
