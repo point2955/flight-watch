@@ -40,6 +40,7 @@ class RelayClient:
         self.t, self.x, self.direct = token, int(expires), direct
         self.relay_refused = 0                  # consecutive refusals on the relay
         self.stats = {"relay": 0, "direct": 0, "relay_refused": 0, "direct_refused": 0}
+        self.errors: list[str] = []
 
     def get(self, url: str, **kw) -> _Resp:
         first, second = ("direct", "relay") if self.relay_refused >= 20 else ("relay", "direct")
@@ -49,7 +50,9 @@ class RelayClient:
                 continue
             try:
                 resp = self._relay(url) if path == "relay" else self.direct.get(url, **kw)
-            except Exception:                   # noqa: BLE001 — try the other path
+            except Exception as e:              # noqa: BLE001 — try the other path
+                if len(self.errors) < 5:
+                    self.errors.append(f"{path}: {type(e).__name__}: {str(e)[:200]}")
                 resp = None
                 continue
             ok = _usable(resp)

@@ -102,6 +102,16 @@ def insights(payload) -> dict | None:
         return None
 
 
+ERRORS: list[str] = []
+
+
+def note_error(e: Exception):
+    """Keep the first few unexpected fetch errors for the shard log (they are otherwise only counted as fails)."""
+    if len(ERRORS) < 5:
+        import traceback
+        ERRORS.append("".join(traceback.format_exception_only(type(e), e)).strip()[:300])
+
+
 def throttled(payload) -> bool:
     """Google's error envelope in ds:1 with code 8 (RESOURCE_EXHAUSTED): the request was refused for volume."""
     try:
@@ -205,7 +215,8 @@ def fetch_one(q: dict, dep: str, detail: bool = False) -> dict:
         flights = [x for x in apply_client_side_filters(raw, f) if x.price]
     except KeyError as e:          # unknown airport code: a plan error, not a network one
         return {"s": "none", "err": f"bad code {e}"}
-    except Exception:              # noqa: BLE001
+    except Exception as e:         # noqa: BLE001
+        note_error(e)
         return {"s": "fail"}
     if not flights:
         return {"s": "none"}
@@ -330,7 +341,9 @@ def main(argv):
         prices = [v["p"] for v in r.values() if v["s"] == "ok"]
         print(f"{key}: {c} min={min(prices) if prices else None}")
     if relay.ACTIVE:
-        print("paths:", relay.ACTIVE.stats)
+        print("paths:", relay.ACTIVE.stats, "relay errors:", relay.ACTIVE.errors[:3])
+    for e in ERRORS:
+        print("fetch error:", e)
     print(f"secs={round(time.time() - t0)}")
 
 
