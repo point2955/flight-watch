@@ -25,6 +25,7 @@ GAP = 0.3            # seconds between requests
 BREAK_AFTER = 5      # consecutive failures before pausing
 PAUSES = [60, 120, 180, 240, 300, 300]  # escalating waits; after the last one this shard stops
 RETRY_ROUNDS = 2
+DEAD_ROUTE = 12   # empty pages in a row on a route with no price yet in this run: stop trying it
 SALE_HORIZON = 300   # days ahead; a failure past this is "not on sale yet", not a network problem
 STOPS = {0: MaxStops.NON_STOP, 1: MaxStops.ONE_STOP_OR_FEWER, 2: MaxStops.ANY}
 WINDOWS = {"morning": (6, 12), "afternoon": (12, 18)}
@@ -187,6 +188,8 @@ def fetch_one(q: dict, dep: str, detail: bool = False) -> dict:
                 break
         if payload is None:
             return {"s": "fail"}
+        if not raw:                # still no rows: unknown (throttled pages look the same), never "no flights"
+            return {"s": "fail", "e": 1}
         flights = [x for x in apply_client_side_filters(raw, f) if x.price]
     except KeyError as e:          # unknown airport code: a plan error, not a network one
         return {"s": "none", "err": f"bad code {e}"}
@@ -246,17 +249,29 @@ def scan(queries: list[dict]) -> dict:
     results = {q["key"]: {} for q in queries}
     todo = [(q, d) for q in queries for d in q["dates"]]
     pauses = 0
-    for rnd in range(RETRY_ROUNDS + 1):
+    seen = {q["key"]: [0, 0] for q in queries}     # per route: [priced, empty pages] — a route Google never prices
+    for rnd in range(RETRY_ROUNDS + 1):             # (e.g. no service) is not retried date after date
         failed, streak = [], 0
         for i, (q, d) in enumerate(todo):
             if pauses >= len(PAUSES):
                 failed += todo[i:]
                 break
+            k = seen[q["key"]]
+            if k[0] == 0 and k[1] >= DEAD_ROUTE:
+                results[q["key"]][d] = {"s": "fail", "e": 1}
+                continue
             r = fetch_one(q, d, q.get("detail", False))
+            if r["s"] == "ok":
+                k[0] += 1
+            elif r.get("e"):
+                k[1] += 1
             if r["s"] == "fail" and beyond_sale(q, d):
                 r = {"s": "none", "far": 1}     # not on sale yet: no retry, and not a sign of throttling
             results[q["key"]][d] = r
-            if r["s"] == "fail":
+            if r["s"] == "fail" and r.get("e"):   # empty page: retried next round; a short breather, no long pause
+                failed.append((q, d))
+                time.sleep(2)
+            elif r["s"] == "fail":
                 failed.append((q, d))
                 streak += 1
                 if streak >= BREAK_AFTER:
