@@ -329,6 +329,8 @@ def main(argv):
         c = {s: sum(1 for v in r.values() if v["s"] == s) for s in ("ok", "none", "fail")}
         prices = [v["p"] for v in r.values() if v["s"] == "ok"]
         print(f"{key}: {c} min={min(prices) if prices else None}")
+    if relay.ACTIVE:
+        print("paths:", relay.ACTIVE.stats)
     print(f"secs={round(time.time() - t0)}")
 
 

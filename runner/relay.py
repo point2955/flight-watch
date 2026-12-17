@@ -7,6 +7,7 @@ secrets. It returns just the ds:1 script block, which fli's own parser reads as 
 from __future__ import annotations
 
 import os
+import re
 import time
 import urllib.parse
 import urllib.request
@@ -23,11 +24,45 @@ class _Resp:
             raise RuntimeError(f"relay HTTP {self.status_code}")
 
 
-class RelayClient:
-    def __init__(self, token: str, expires: int):
-        self.t, self.x = token, int(expires)
+# ds:1 holding Google's error envelope: code 8 RESOURCE_EXHAUSTED / 13 INTERNAL (throttling)
+_REFUSED = re.compile(r"data:\[\[null,null,0,\"[^\"]*\"\],\[\[(?:8|13),")
 
-    def get(self, url: str, **_kw) -> _Resp:
+
+def _usable(resp) -> bool:
+    return resp.status_code == 200 and "key: 'ds:1'" in resp.text and not _REFUSED.search(resp.text[:600])
+
+
+class RelayClient:
+    """Cloudflare first, GitHub's own connection as the backup (and the other way round once Cloudflare
+    keeps getting refused): each page goes out through whichever path Google is answering."""
+
+    def __init__(self, token: str, expires: int, direct=None):
+        self.t, self.x, self.direct = token, int(expires), direct
+        self.relay_refused = 0                  # consecutive refusals on the relay
+        self.stats = {"relay": 0, "direct": 0, "relay_refused": 0, "direct_refused": 0}
+
+    def get(self, url: str, **kw) -> _Resp:
+        first, second = ("direct", "relay") if self.relay_refused >= 20 else ("relay", "direct")
+        resp = None
+        for path in (first, second):
+            if path == "direct" and self.direct is None:
+                continue
+            try:
+                resp = self._relay(url) if path == "relay" else self.direct.get(url, **kw)
+            except Exception:                   # noqa: BLE001 — try the other path
+                resp = None
+                continue
+            ok = _usable(resp)
+            self.stats[path if ok else path + "_refused"] += 1
+            if path == "relay":
+                self.relay_refused = 0 if ok else self.relay_refused + 1
+            if ok:
+                return resp
+        if resp is None:
+            raise RuntimeError("no path reached Google Flights")
+        return resp
+
+    def _relay(self, url: str) -> _Resp:
         q = urllib.parse.urlencode({"u": url, "t": self.t, "x": self.x})
         err = None
         for attempt in range(3):               # the relay itself (network, Cloudflare hiccup), not Google
@@ -45,17 +80,23 @@ class RelayClient:
         raise RuntimeError(f"relay unreachable: {err}")
 
     def _reset_cookies(self):                  # the relay sends a fresh cookie set on every request
-        pass
+        if self.direct is not None and hasattr(self.direct, "_reset_cookies"):
+            self.direct._reset_cookies()
 
 
 def install(page: dict | None) -> bool:
     """Route fli's page fetches through the relay when the plan carries a page token."""
     if not page or not page.get("t") or not BASE:
         return False
-    client = RelayClient(page["t"], page["x"])
     import fli.search.client as fc
+    client = RelayClient(page["t"], page["x"], direct=fc.get_client())
     import fli.search.flights as ff
     from runner import scan
     getter = lambda: client  # noqa: E731
     fc.get_client = ff.get_client = scan.get_client = getter
+    global ACTIVE
+    ACTIVE = client
     return True
+
+
+ACTIVE: RelayClient | None = None

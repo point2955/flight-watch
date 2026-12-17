@@ -577,3 +577,4 @@
 - 風險與取捨：plan.json 是公開 repo 的 artifact，憑證理論上可被讀取，但效期 4 小時且只能抓 Google Flights 搜尋頁，無法存取資料庫或其他網址。若 Cloudflare 也被限流，改回直連只需拿掉 plan 的 page 欄位。
 - 放棄：用 Ken 公司電腦當查價主機（資安政策、公司網路監控、私人專案與公司設備混用）；付費查價 API（成本高）。
 - 移除臨時診斷工具（tools/diag_price.py、diag.yml、/api/probe）。
+- 補充（Ken 提議）：GitHub 與 Cloudflare 互補。每一頁先走 Cloudflare 轉送，被拒（限流封包或錯誤）就改走 GitHub 直連；Cloudflare 連續被拒 20 次時改以直連為主、轉送為備。每個分片結束時記錄兩條路各成功／被拒幾次。
