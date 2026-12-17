@@ -474,6 +474,7 @@ async function runner(request, env, url) {
           typ_lo = COALESCE(excluded.typ_lo, latest.typ_lo), typ_hi = COALESCE(excluded.typ_hi, latest.typ_hi),
           info = CASE WHEN excluded.state <> 'ok' THEN latest.info
             WHEN json_extract(excluded.info, '$.r') IS NULL AND json_extract(latest.info, '$.r') IS NOT NULL
+              AND excluded.price = latest.price AND latest.state = 'ok'
               AND json_extract(latest.info, '$.l[0].f') = json_extract(excluded.info, '$.l[0].f') AND json_extract(latest.info, '$.l[0].c') = json_extract(excluded.info, '$.l[0].c')
             THEN json_set(excluded.info, '$.r', json_extract(latest.info, '$.r')) ELSE excluded.info END,
           price = CASE WHEN excluded.state = 'ok' THEN excluded.price ELSE latest.price END,

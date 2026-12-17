@@ -109,8 +109,20 @@ def returns_for(f, outbound):
                              max_duration=f.max_duration)
     rf.flight_segments[0].selected_flight = outbound
     rf.flight_segments[1].time_restrictions = None      # the departure window is for the outbound only
-    got = SearchFlights()._fetch_flights(rf, currency="TWD", language=None, country=None, capture_session=False) or []
-    return [x for x in got if x and x.legs and x.price]
+    err = None
+    for attempt in range(3):           # same flaky-empty-page behaviour as the outbound page
+        if attempt:
+            time.sleep(1.5)
+        try:
+            got = SearchFlights()._fetch_flights(rf, currency="TWD", language=None, country=None, capture_session=False) or []
+        except Exception as e:     # noqa: BLE001
+            err, got = e, []
+        got = [x for x in got if x and x.legs and x.price]
+        if got:
+            return got
+    if err:
+        raise err
+    return []
 
 
 def priced_round_trip(f, flights, strict: bool, want_ret: bool = True):
@@ -158,10 +170,24 @@ def fetch_one(q: dict, dep: str, detail: bool = False) -> dict:
     try:
         f, dates = build(q, dep)
         url = page_url(build_tfs(f, travel_dates=dates), q.get("currency", "TWD"), None, None)
-        payload = fetch_payload(get_client(), url)
+        # Google sometimes answers with a page that has no flight rows at all (seen in tests: same request, rows on
+        # the next try). An empty page is only trusted as "no flights" after it repeats.
+        payload, raw = None, []
+        for attempt in range(3):
+            if attempt:
+                time.sleep(1.5)
+            payload = fetch_payload(get_client(), url)
+            if payload is None:
+                continue
+            try:
+                raw = _flights_in(payload) or []
+            except Exception:      # noqa: BLE001 — unparseable page: try again
+                raw = []
+            if raw:
+                break
         if payload is None:
             return {"s": "fail"}
-        flights = [x for x in apply_client_side_filters(_flights_in(payload), f) if x.price]
+        flights = [x for x in apply_client_side_filters(raw, f) if x.price]
     except KeyError as e:          # unknown airport code: a plan error, not a network one
         return {"s": "none", "err": f"bad code {e}"}
     except Exception:              # noqa: BLE001
