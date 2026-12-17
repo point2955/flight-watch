@@ -5,14 +5,16 @@ from fli.search._tfs import apply_client_side_filters, build_tfs, fetch_payload,
 from fli.search.client import get_client
 from fli.search.dates import _flights_in
 
-for q, d in [({"o": "TPE", "d": "NRT", "days": 10, "time": "any", "stops": 0, "cabin": "ECONOMY", "adults": 1}, "2027-03-16"),
+import time
+for q, d in 3 * [({"o": "TPE", "d": "NRT", "days": 10, "time": "any", "stops": 0, "cabin": "ECONOMY", "adults": 1}, "2027-03-16"),
              ({"o": "TPE", "d": "CTS", "days": 7, "time": "any", "stops": 1, "cabin": "ECONOMY", "adults": 1}, "2027-03-25")]:
     f, dates = S.build(q, d)
     url = page_url(build_tfs(f, travel_dates=dates), "TWD", None, None)
     payload = fetch_payload(get_client(), url)
     raw = _flights_in(payload) if payload is not None else None
     fl = [x for x in apply_client_side_filters(raw or [], f) if x.price]
-    print("ROW", q["d"], d, "payload", payload is not None, "raw", len(raw or []), "kept", len(fl), sorted(round(x.price) for x in fl)[:5])
+    time.sleep(2)
+    print("ROW", q["d"], d, "payload", payload is not None, "plen", len(json.dumps(payload)) if payload is not None else 0, "raw", len(raw or []), "kept", len(fl), sorted(round(x.price) for x in fl)[:5])
     if fl:
         ob = min(fl, key=lambda x: x.price)
         print("OB", [l.airline.name + str(l.flight_number) for l in ob.legs])
