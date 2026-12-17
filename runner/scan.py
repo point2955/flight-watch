@@ -102,6 +102,15 @@ def insights(payload) -> dict | None:
         return None
 
 
+def throttled(payload) -> bool:
+    """Google's error envelope in ds:1 with code 8 (RESOURCE_EXHAUSTED): the request was refused for volume."""
+    try:
+        return isinstance(payload, list) and len(payload) > 1 and payload[0] and payload[0][2] == 0 \
+            and isinstance(payload[1], list) and payload[1] and payload[1][0][0] in (8, 13)
+    except (IndexError, TypeError, KeyError):
+        return False
+
+
 def returns_for(f, outbound):
     """Return options for one outbound, each priced as the full round trip; the caller's airline / duration filters
     are applied to the return leg itself (fli only filters the leg still being chosen)."""
@@ -111,7 +120,7 @@ def returns_for(f, outbound):
     rf.flight_segments[0].selected_flight = outbound
     rf.flight_segments[1].time_restrictions = None      # the departure window is for the outbound only
     err = None
-    for attempt in range(3):           # same flaky-empty-page behaviour as the outbound page
+    for attempt in range(2):           # one more try on an empty page, as for the outbound page
         if attempt:
             time.sleep(1.5)
         try:
@@ -171,24 +180,27 @@ def fetch_one(q: dict, dep: str, detail: bool = False) -> dict:
     try:
         f, dates = build(q, dep)
         url = page_url(build_tfs(f, travel_dates=dates), q.get("currency", "TWD"), None, None)
-        # Google sometimes answers with a page that has no flight rows at all (seen in tests: same request, rows on
-        # the next try). An empty page is only trusted as "no flights" after it repeats.
+        # An empty board comes in two kinds. ds:1 = [[..], [[8, ...]]] is Google's RESOURCE_EXHAUSTED (code 8):
+        # we are being throttled — never retry it here, the shard loop backs off. Any other page without rows
+        # gets one more try (Google occasionally serves one); still empty = unknown, never "no flights".
         payload, raw = None, []
-        for attempt in range(3):
+        for attempt in range(2):
             if attempt:
                 time.sleep(1.5)
             payload = fetch_payload(get_client(), url)
             if payload is None:
-                continue
+                break
+            if throttled(payload):
+                return {"s": "fail", "t": 1}
             try:
                 raw = _flights_in(payload) or []
-            except Exception:      # noqa: BLE001 — unparseable page: try again
+            except Exception:      # noqa: BLE001
                 raw = []
             if raw:
                 break
         if payload is None:
             return {"s": "fail"}
-        if not raw:                # still no rows: unknown (throttled pages look the same), never "no flights"
+        if not raw:
             return {"s": "fail", "e": 1}
         flights = [x for x in apply_client_side_filters(raw, f) if x.price]
     except KeyError as e:          # unknown airport code: a plan error, not a network one
@@ -268,7 +280,7 @@ def scan(queries: list[dict]) -> dict:
             if r["s"] == "fail" and beyond_sale(q, d):
                 r = {"s": "none", "far": 1}     # not on sale yet: no retry, and not a sign of throttling
             results[q["key"]][d] = r
-            if r["s"] == "fail" and r.get("e"):   # empty page: retried next round; a short breather, no long pause
+            if r["s"] == "fail" and r.get("e"):   # empty page (not throttling): retried next round, short breather
                 failed.append((q, d))
                 time.sleep(2)
             elif r["s"] == "fail":
