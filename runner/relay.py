@@ -34,35 +34,31 @@ def _usable(resp) -> bool:
 
 
 class RelayClient:
-    """Cloudflare first, GitHub's own connection as the backup (and the other way round once Cloudflare
-    keeps getting refused): each page goes out through whichever path Google is answering."""
+    """Two ways to Google: Cloudflare's relay and GitHub's own connection. Each page goes first through whichever
+    has been answering better lately (moving success rate), and through the other one if refused — so the scan
+    keeps going when Google throttles one of them, and never pays for a path that is mostly being refused."""
 
     def __init__(self, token: str, expires: int, direct=None):
         self.t, self.x, self.direct = token, int(expires), direct
-        self.relay_refused = 0                  # consecutive refusals on the relay
+        self.rate = {"relay": 0.6, "direct": 0.5 if direct is not None else 0.0}
         self.stats = {"relay": 0, "direct": 0, "relay_refused": 0, "direct_refused": 0}
         self.errors: list[str] = []
 
     def get(self, url: str, **kw) -> _Resp:
-        first, second = ("direct", "relay") if self.relay_refused >= 20 else ("relay", "direct")
+        order = sorted(self.rate, key=lambda p: -self.rate[p])
         resp = None
-        for path in (first, second):
+        for path in order:
             if path == "direct" and self.direct is None:
                 continue
             try:
                 resp = self._relay(url) if path == "relay" else self.direct.get(url, **kw)
-                if path == "relay" and not _usable(resp):     # Cloudflare's next request often goes out another way
-                    time.sleep(1)
-                    resp = self._relay(url)
+                ok = _usable(resp)
             except Exception as e:              # noqa: BLE001 — try the other path
                 if len(self.errors) < 5:
                     self.errors.append(f"{path}: {type(e).__name__}: {str(e)[:200]}")
-                resp = None
-                continue
-            ok = _usable(resp)
+                resp, ok = None, False
+            self.rate[path] = 0.85 * self.rate[path] + 0.15 * (1.0 if ok else 0.0)
             self.stats[path if ok else path + "_refused"] += 1
-            if path == "relay":
-                self.relay_refused = 0 if ok else self.relay_refused + 1
             if ok:
                 return resp
         if resp is None:
