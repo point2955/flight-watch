@@ -570,3 +570,10 @@
 - 調查：Google 回傳的 ds:1 為錯誤封包 `[[…],[[8,…]]]`（gRPC code 8 RESOURCE_EXHAUSTED），頁面本身 1.9MB 正常載入但不含任何航班，屬於流量限制，與語系、Cookie 無關；fli 上游目前無對應修正。12/17 中午完整查價成功率約 15%（742／4,924）。
 - 修正：辨識 code 8／13 限流封包，不再立即重試（先前的 3 次重試反而加重限流）；計入連續失敗，觸發既有的分段暫停並在持續限流時停止該分片。其他空白頁只再試 1 次。
 - 待決：長期查價環境（GitHub Actions 的共用 IP 可能持續被限流）。
+
+## ADR-069 查價改經 Cloudflare 轉送（V 2.4.0）
+- 測試：同一查詢由 GitHub 執行環境送出時 Google 回限流封包（code 8），由 Cloudflare Worker 送出時兩次都回完整航班資料（ds:1 內含航班列）。
+- 做法：Worker 新增 `/page`，只轉送 `https://www.google.com/travel/flights?tfs=` 開頭的搜尋頁，回傳只取 ds:1 那一段（約數 KB，而非 2MB 整頁），fli 的原解析器照常使用。掃描工作仍不持有任何密鑰：plan 工作以簽章向 `/runner/pagetoken` 取得 4 小時有效的轉送憑證放進 plan.json，scan 工作只能用它轉送 Google Flights 搜尋頁。促銷實查同樣經轉送。
+- 風險與取捨：plan.json 是公開 repo 的 artifact，憑證理論上可被讀取，但效期 4 小時且只能抓 Google Flights 搜尋頁，無法存取資料庫或其他網址。若 Cloudflare 也被限流，改回直連只需拿掉 plan 的 page 欄位。
+- 放棄：用 Ken 公司電腦當查價主機（資安政策、公司網路監控、私人專案與公司設備混用）；付費查價 API（成本高）。
+- 移除臨時診斷工具（tools/diag_price.py、diag.yml、/api/probe）。

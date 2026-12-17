@@ -63,7 +63,12 @@ def main(argv):
         queries.append({**k["spec"], "key": k["key"], "dates": dates, "ret": ret})
         sp = k["spec"]   # split = two one-ways; airline/duration filters need the return fetched to verify the price
         total += len(dates) * (2 if sp.get("split") or (int(sp.get("days") or 0) and (sp.get("al") or sp.get("ax") or sp.get("maxh"))) else 1)
-    json.dump({"run": {"day": day, "slot": slot}, "queries": queries}, open(argv[2], "w"))
+    try:                       # run token for the scan jobs' page relay (see runner/relay.py)
+        page = api.call("POST", "/runner/pagetoken", {})
+    except Exception as e:     # noqa: BLE001 — without it the scan fetches Google directly
+        print("page token unavailable:", e)
+        page = None
+    json.dump({"run": {"day": day, "slot": slot}, "queries": queries, "page": page}, open(argv[2], "w"))
     shards = min(MAX_SHARDS, max(1, math.ceil(total / (PER_SHARD_NEW if only_new else PER_SHARD))))
     work = 1 if queries else 0
     print(f"all_dates={all_dates} slot={slot} keys={len(queries)} requests={total} shards={shards}")

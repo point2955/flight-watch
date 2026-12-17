@@ -320,6 +320,8 @@ def main(argv):
             if mine:
                 out.append({**q, "dates": mine})
         queries = out
+    from runner import relay
+    print("page relay:", "on" if relay.install(plan.get("page")) else "off (direct)")
     t0 = time.time()
     results = scan(queries)
     json.dump({"run": plan.get("run"), "results": results}, open(argv[2], "w"))

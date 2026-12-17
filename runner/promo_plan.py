@@ -71,7 +71,11 @@ def main(out):
             queries.append({**base, "key": k + "-al", "al": [al], "dates": dates})
             queries.append({**base, "key": k + "-all", "dates": [dates[len(dates) // 2]]})
             checks.append({"promo": i, "al": al, "o": o, "d": d, "days": days, "key": k, "watched": any(same(d, w) for w in watched)})
-    json.dump({"day": today.isoformat(), "promos": promos, "checks": checks, "queries": queries}, open(out, "w"), ensure_ascii=False)
+    try:                       # run token for the check job's page relay (see runner/relay.py)
+        page = api.call("POST", "/runner/pagetoken", {})
+    except Exception:          # noqa: BLE001
+        page = None
+    json.dump({"day": today.isoformat(), "promos": promos, "checks": checks, "queries": queries, "page": page}, open(out, "w"), ensure_ascii=False)
     print(f"promotions={len(promos)} checks={len(checks)} requests={sum(len(q['dates']) for q in queries)}")
 
 

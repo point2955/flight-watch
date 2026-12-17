@@ -234,18 +234,6 @@ async function api(request, env, url) {
     return json(r ? JSON.parse(r.v) : { day: null, items: [] });
   }
   // notification history: every drop alert of the last 30 days on routes this user can see
-  // temporary (V 2.3.6 test): can Cloudflare's network read Google Flights search pages? Owner only; returns page shape, no data
-  if (p === "/api/probe" && user?.email === "point2955@gmail.com") {
-    const tfs = url.searchParams.get("tfs") || "", out = [];
-    for (const [hl, gl] of [["en", "US"], ["zh-TW", "TW"]]) {
-      const r = await fetch(`https://www.google.com/travel/flights?tfs=${encodeURIComponent(tfs)}&hl=${hl}&gl=${gl}&curr=TWD`, { headers: {
-        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-        "accept-language": hl, cookie: "SOCS=CAISNQgQEitib3FfaWRlbnRpdHlmcm9udGVuZHVpc2VydmVyXzIwMjQwMzE3LjA5X3AwGgJlbiADGgYIgLC_rwY" } });
-      const t = await r.text(), i = t.indexOf("key: 'ds:1'");
-      out.push({ hl, status: r.status, final: r.url.slice(0, 60), len: t.length, ds1: i > 0 ? t.slice(i, i + 220) : "", tpe: (t.match(/"TPE"/g) || []).length });
-    }
-    return json({ out });
-  }
   if (p === "/api/alerts") {
     if (!user) return fail(401, "請先登入");
     const since = new Date(Date.now() - 30 * 864e5).toISOString();
@@ -442,6 +430,24 @@ async function api(request, env, url) {
   return fail(404, "not found");
 }
 
+// Search-page relay for the scanner. Google throttles the shared GitHub runner addresses (ADR-069) but answers
+// Cloudflare's network, so scan jobs fetch Google Flights search pages through here. Only Google Flights search
+// URLs, only with a run token from /runner/pagetoken; only the ds:1 data block is returned (a few KB, not 2 MB).
+const GF_PAGE = "https://www.google.com/travel/flights?tfs=";
+const SOCS = "CAISNQgQEitib3FfaWRlbnRpdHlmcm9udGVuZHVpc2VydmVyXzIwMjQwMzE3LjA5X3AwGgJlbiADGgYIgLC_rwY";
+async function page(url, env) {
+  const u = url.searchParams.get("u") || "", t = url.searchParams.get("t") || "", x = Number(url.searchParams.get("x"));
+  if (!env.RUNNER_SECRET || !(x > Date.now() / 1000) || !safeEq(await hmac(env.RUNNER_SECRET, `page:${x}`), t)) return fail(401, "bad token");
+  if (!u.startsWith(GF_PAGE) || u.length > 2000) return fail(400, "not a search page");
+  const hl = new URL(u).searchParams.get("hl") || "en";
+  const r = await fetch(u, { redirect: "follow", headers: {
+    "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "accept": "text/html,application/xhtml+xml", "accept-language": hl, cookie: `SOCS=${SOCS}` } });
+  const html = await r.text(), at = html.indexOf("AF_initDataCallback({key: 'ds:1'"), end = at < 0 ? -1 : html.indexOf("});", at);
+  const body = end > 0 ? html.slice(at, end + 3) : "";
+  return new Response(body, { status: r.status, headers: { "content-type": "text/plain; charset=utf-8", "x-final-url": r.url.slice(0, 300), "cache-control": "no-store" } });
+}
+
 async function runner(request, env, url) {
   const db = env.DB, p = url.pathname, raw = await request.text();
   const ts = request.headers.get("x-ts") || "", sig = request.headers.get("x-sig") || "";
@@ -449,6 +455,11 @@ async function runner(request, env, url) {
   if (!safeEq(await hmac(env.RUNNER_SECRET, `${ts}\n${request.method}\n${p}${url.search}\n${await sha256(raw)}`), sig)) return fail(401, "bad signature");
   const b = raw ? JSON.parse(raw) : {};
 
+  // a short-lived token that lets this run's scan jobs (which hold no secrets) fetch search pages through /page
+  if (p === "/runner/pagetoken") {
+    const x = Math.floor(Date.now() / 1000) + 4 * 3600;
+    return json({ t: await hmac(env.RUNNER_SECRET, `page:${x}`), x });
+  }
   if (p === "/runner/promos") {   // promotions that were priced and found below Google's typical range
     const items = (b.items || []).slice(0, 20).filter((x) => /^https:\/\//.test(x.url || ""));
     await db.prepare("INSERT INTO settings (k, v) VALUES ('promos_checked', ?1) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(JSON.stringify({ day: b.day, items })).run();
@@ -567,6 +578,7 @@ export default {
     env = { ...env, ctx };
     const url = new URL(request.url);
     try {
+      if (url.pathname === "/page") return await page(url, env);
       if (url.pathname.startsWith("/runner/")) return await runner(request, env, url);
       if (url.pathname.startsWith("/api/")) return await api(request, env, url);
       return env.ASSETS.fetch(request);
