@@ -234,6 +234,18 @@ async function api(request, env, url) {
     return json(r ? JSON.parse(r.v) : { day: null, items: [] });
   }
   // notification history: every drop alert of the last 30 days on routes this user can see
+  // temporary (V 2.3.6 test): can Cloudflare's network read Google Flights search pages? Owner only; returns page shape, no data
+  if (p === "/api/probe" && user?.email === "point2955@gmail.com") {
+    const tfs = url.searchParams.get("tfs") || "", out = [];
+    for (const [hl, gl] of [["en", "US"], ["zh-TW", "TW"]]) {
+      const r = await fetch(`https://www.google.com/travel/flights?tfs=${encodeURIComponent(tfs)}&hl=${hl}&gl=${gl}&curr=TWD`, { headers: {
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        "accept-language": hl, cookie: "SOCS=CAISNQgQEitib3FfaWRlbnRpdHlmcm9udGVuZHVpc2VydmVyXzIwMjQwMzE3LjA5X3AwGgJlbiADGgYIgLC_rwY" } });
+      const t = await r.text(), i = t.indexOf("key: 'ds:1'");
+      out.push({ hl, status: r.status, final: r.url.slice(0, 60), len: t.length, ds1: i > 0 ? t.slice(i, i + 220) : "", tpe: (t.match(/"TPE"/g) || []).length });
+    }
+    return json({ out });
+  }
   if (p === "/api/alerts") {
     if (!user) return fail(401, "請先登入");
     const since = new Date(Date.now() - 30 * 864e5).toISOString();
