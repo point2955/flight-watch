@@ -31,7 +31,7 @@ def judge_key(today, slot, q, res, subs, st):
     counts = {s: sum(1 for v in states.values() if v == s) for s in ("ok", "none", "fail")}
     grid_full = grid_dates(today, allowed_dates(today))
     valid = run_is_valid([d for d in grid_full if d in planned] or sorted(planned), states)   # a watch-only run has no skeleton dates
-    if valid and counts["ok"] == 0 and q.get("days") and not q.get("split"):
+    if valid and counts["ok"] == 0 and counts["none"] >= 30 and q.get("days") and not q.get("split"):
         return [], [], [], True, counts          # no round-trip fares exist: price as two one-ways from now on
     merged = dict(st["latest"])
     merged.update({D(d): v["p"] for d, v in res.items() if v["s"] == "ok"})
