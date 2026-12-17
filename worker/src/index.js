@@ -456,7 +456,7 @@ async function runner(request, env, url) {
   if (!safeEq(await hmac(env.RUNNER_SECRET, `${ts}\n${request.method}\n${p}${url.search}\n${await sha256(raw)}`), sig)) return fail(401, "bad signature");
   const b = raw ? JSON.parse(raw) : {};
 
-  // a short-lived token that lets this run's scan jobs (which hold no secrets) fetch search pages through /page
+  // a short-lived token that lets this run's scan jobs (which hold no secrets) fetch search pages through /runner/page
   if (p === "/runner/pagetoken") {
     const x = Math.floor(Date.now() / 1000) + 4 * 3600;
     return json({ t: await hmac(env.RUNNER_SECRET, `page:${x}`), x });
@@ -579,7 +579,7 @@ export default {
     env = { ...env, ctx };
     const url = new URL(request.url);
     try {
-      if (url.pathname === "/page") return await page(url, env, request);
+      if (url.pathname === "/runner/page") return await page(url, env, request);
       if (url.pathname.startsWith("/runner/")) return await runner(request, env, url);
       if (url.pathname.startsWith("/api/")) return await api(request, env, url);
       return env.ASSETS.fetch(request);

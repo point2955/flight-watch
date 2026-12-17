@@ -67,7 +67,7 @@ class RelayClient:
         err = None
         for attempt in range(3):               # the relay itself (network, Cloudflare hiccup), not Google
             try:
-                req = urllib.request.Request(f"{BASE}/page?{q}", headers={"user-agent": "flight-watch-scan"})
+                req = urllib.request.Request(f"{BASE}/runner/page?{q}", headers={"user-agent": "flight-watch-scan"})
                 with urllib.request.urlopen(req, timeout=40) as r:
                     return _Resp(r.status, r.read().decode("utf-8", "replace"), r.headers.get("x-final-url") or url)
             except urllib.error.HTTPError as e:
