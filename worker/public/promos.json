@@ -1,6 +1,22 @@
 {
-  "updated": "2026-12-16",
+  "updated": "2026-12-17",
   "items": [
+    {
+      "airline": "台灣虎航",
+      "title": "年末快閃：沖繩石垣999、福岡1799起",
+      "sale": "12/17 10:00 – 12/18 23:59",
+      "travel": "2026/12/17 – 2027/04/30",
+      "end": "2026-12-18",
+      "url": "https://www.ettoday.net/news/20261217/3290152.htm",
+      "src": "news",
+      "dests": [
+        "OKA",
+        "ISG",
+        "FUK",
+        "NGO",
+        "CTS"
+      ]
+    },
     {
       "airline": "長榮航空",
       "title": "歲末精選航線81折起",
@@ -150,7 +166,7 @@
       "sale": "12/03 – 12/31（折扣碼限量）",
       "travel": "2026/12/03 – 2027/06/30",
       "end": "2026-12-31",
-      "url": "https://news.cathaypacific.com/%E5%9C%8B%E6%B3%B0%E8%88%AA%E7%A9%BA%E6%8E%A8%E5%87%BA%E9%9B%9912%E6%9C%83%E5%93%A1%E7%8D%A8%E5%AE%B6%E5%84%AA%E6%83%A0-%E6%9A%A2%E9%81%8A%E9%A6%99%E6%B8%AF-%E6%9D%B1%E5%8C%97%E4%BA%9E%E6%9C%80%E9%AB%98%E4%BA%ABtwd600%E6%8A%98%E6%89%A3",
+      "url": "https://flights.cathaypacific.com/zh_TW/offers/double-12-offer.html",
       "src": "official",
       "dests": [
         "HKG",
@@ -182,6 +198,33 @@
         "CEB",
         "MNL",
         "CRK"
+      ]
+    },
+    {
+      "airline": "中華航空",
+      "title": "親子同行：兒童票成人票面價5折",
+      "sale": "即日起 – 2027/04/30（官網專區）",
+      "end": "2027-04-30",
+      "url": "https://flights.china-airlines.com/zh-tw/travel-together",
+      "src": "official",
+      "dests": [
+        "NRT",
+        "KIX",
+        "NGO",
+        "FUK",
+        "CTS",
+        "OKA",
+        "KMJ",
+        "ICN",
+        "PUS",
+        "HKG",
+        "BKK",
+        "SIN",
+        "SGN",
+        "HAN",
+        "MNL",
+        "CEB",
+        "DPS"
       ]
     },
     {
