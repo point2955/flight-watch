@@ -61,7 +61,8 @@ def main(argv):
         cheap = [d.isoformat() for d, _ in sorted(st["latest"].items(), key=lambda x: (x[1], x[0]))[:RETURN_DETAIL]]
         ret = [d for d in cheap if d in set(dates)]
         queries.append({**k["spec"], "key": k["key"], "dates": dates, "ret": ret})
-        total += len(dates) * (2 if k["spec"].get("split") else 1)
+        sp = k["spec"]   # split = two one-ways; airline/duration filters need the return fetched to verify the price
+        total += len(dates) * (2 if sp.get("split") or (int(sp.get("days") or 0) and (sp.get("al") or sp.get("ax") or sp.get("maxh"))) else 1)
     json.dump({"run": {"day": day, "slot": slot}, "queries": queries}, open(argv[2], "w"))
     shards = min(MAX_SHARDS, max(1, math.ceil(total / (PER_SHARD_NEW if only_new else PER_SHARD))))
     work = 1 if queries else 0

@@ -101,21 +101,47 @@ def insights(payload) -> dict | None:
         return None
 
 
-def return_legs(f, best):
-    """The cheapest return for the outbound we priced: one extra request, the same way Google shows the second leg."""
+def returns_for(f, outbound):
+    """Return options for one outbound, each priced as the full round trip; the caller's airline / duration filters
+    are applied to the return leg itself (fli only filters the leg still being chosen)."""
     rf = FlightSearchFilters(trip_type=f.trip_type, passenger_info=f.passenger_info, stops=f.stops, seat_type=f.seat_type,
                              flight_segments=deepcopy(f.flight_segments), airlines=f.airlines, airlines_exclude=f.airlines_exclude,
                              max_duration=f.max_duration)
-    rf.flight_segments[0].selected_flight = best
-    # Google lists returns by "best" (price and convenience), so the first one is often not the one behind the
-    # round-trip price we store: take several and pick the one whose total matches, else the cheapest
-    got = SearchFlights().search(rf, top_n=15, currency="TWD") or []
-    got = [x[-1] if isinstance(x, tuple) else x for x in got]
-    got = [x for x in got if x and x.legs and x.price]
-    if not got:
-        return None
-    same = [x for x in got if abs(round(x.price) - round(best.price or 0)) <= 2]
-    return min(same or got, key=lambda x: x.price)
+    rf.flight_segments[0].selected_flight = outbound
+    rf.flight_segments[1].time_restrictions = None      # the departure window is for the outbound only
+    got = SearchFlights()._fetch_flights(rf, currency="TWD", language=None, country=None, capture_session=False) or []
+    return [x for x in got if x and x.legs and x.price]
+
+
+def priced_round_trip(f, flights, strict: bool, want_ret: bool = True):
+    """(price, outbound, return) for the cheapest valid round trip.
+
+    Google prices each outbound row as outbound + its cheapest return of ANY airline (separate tickets included).
+    strict (airline / duration filters set): the return must pass the filters too, so returns are fetched for the
+    cheapest outbounds until none could still beat the best valid total.
+    Not strict: the row price stands; the return shown is the one whose total matches it.
+    """
+    order = sorted(flights, key=lambda x: x.price)
+    if not strict:
+        ob = order[0]
+        if not want_ret:               # return details are fetched only for the dates the site shows them on
+            return round(ob.price), ob, None
+        try:
+            rets = returns_for(f, ob)
+        except Exception:   # noqa: BLE001 — the return leg is detail; the price is Google's own row price
+            rets = []
+        same = [x for x in rets if abs(round(x.price) - round(ob.price)) <= 2]
+        return round(ob.price), ob, (min(same, key=lambda x: x.price) if same else None)
+    best = None
+    for ob in order[:4]:
+        if best and ob.price >= best[0]:
+            break                      # a row price is a floor for every return under that outbound
+        rets = returns_for(f, ob)      # errors propagate: a filtered price we could not verify is not stored
+        if rets:
+            r = min(rets, key=lambda x: x.price)
+            if not best or r.price < best[0]:
+                best = (round(r.price), ob, r)
+    return best
 
 
 def fetch_one(q: dict, dep: str, detail: bool = False) -> dict:
@@ -142,8 +168,21 @@ def fetch_one(q: dict, dep: str, detail: bool = False) -> dict:
         return {"s": "fail"}
     if not flights:
         return {"s": "none"}
-    best = min(flights, key=lambda x: x.price)
-    out = {"s": "ok", "p": round(best.price)}
+    days = int(q.get("days") or 0)
+    ret = None
+    if days:
+        strict = bool(q.get("al") or q.get("ax") or q.get("maxh"))
+        try:
+            got = priced_round_trip(f, flights, strict, dep in (q.get("ret") or ()) and not q.get("split"))
+        except Exception:          # noqa: BLE001
+            return {"s": "fail"}
+        if not got:
+            return {"s": "none"}
+        price, best, ret = got
+    else:
+        best = min(flights, key=lambda x: x.price)
+        price = round(best.price)
+    out = {"s": "ok", "p": price}
     g = None if filtered_client_side(q) else insights(payload)
     if g:
         out["g"] = g
@@ -161,13 +200,8 @@ def fetch_one(q: dict, dep: str, detail: bool = False) -> dict:
                     "ac": (lg.aircraft or "")[:30], "lr": (lg.legroom or "")[:20],
                     "tv": getattr(am, "in_seat_video", None), "pw": getattr(am, "power", None), "usb": getattr(am, "usb_power", None), "wf": getattr(am, "wifi", None)}
         out["a"]["l"] = [_leg(lg) for lg in legs[:3]]
-        if dep in (q.get("ret") or ()) and int(q.get("days") or 0) and not q.get("split"):
-            try:
-                rt = return_legs(f, best)
-                if rt:
-                    out["a"]["r"] = [_leg(lg) for lg in rt.legs[:3]]
-            except Exception:      # noqa: BLE001 — the return leg is extra detail, never a reason to fail the fare
-                pass
+        if ret is not None:
+            out["a"]["r"] = [_leg(lg) for lg in ret.legs[:3]]
     except Exception:              # noqa: BLE001
         pass
     if detail:
