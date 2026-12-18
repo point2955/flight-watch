@@ -385,7 +385,7 @@ const BAGS = {
 const AL_CODE = { "China Airlines": "CI", "EVA Air": "BR", "STARLUX Airlines": "JX", "STARLUX": "JX", "Tigerair Taiwan": "IT", "Cathay Pacific": "CX", "Peach": "MM", "Peach Aviation": "MM", "Jetstar Japan": "GK", "ZIPAIR": "ZG", "ZIPAIR Tokyo": "ZG",
   "Japan Airlines": "JL", "ANA": "NH", "All Nippon Airways": "NH", "Korean Air": "KE", "Asiana": "OZ", "Asiana Airlines": "OZ", "Scoot": "TR", "AirAsia": "AK", "AirAsia X": "D7", "Cebu Pacific": "5J", "HK Express": "UO",
   "Hong Kong Airlines": "HX", "Jeju Air": "7C", "T'way Air": "TW", "Jin Air": "LJ", "Air Busan": "BX", "Thai Airways": "TG", "Thai Airways International": "TG", "VietJet Air": "VJ", "Vietjet": "VJ", "Vietnam Airlines": "VN", "Singapore Airlines": "SQ", "Malaysia Airlines": "MH", "Philippine Airlines": "PR" };
-const LCC = new Set(["IT", "MM", "GK", "ZG", "TR", "AK", "D7", "5J", "UO", "7C", "TW", "LJ", "BX", "VJ"]);
+const LCC = new Set(["IT", "MM", "GK", "ZG", "IJ", "TR", "3K", "JQ", "AK", "D7", "FD", "XJ", "Z2", "QZ", "5J", "DD", "SL", "UO", "HB", "7C", "TW", "LJ", "BX", "ZE", "RS", "VJ", "VZ", "9C"]);
 const alCode = (a) => a?.l?.[0]?.c || AL_CODE[a?.n] || null;
 const bagText = (a) => { const c = alCode(a); if (!c) return null; const b = BAGS[c];
   if (!b) return LCC.has(c) ? "最低票價通常不含託運" : "經濟艙通常含 1–2 件 23 kg";
@@ -1042,15 +1042,15 @@ if (r === "沖繩") return [INSET[0][0] - 10, INSET[0][1] - 10, INSET[1][0] - IN
   const alBox = h("div", { class: "chips", style: "margin-top:8px" });
   // airlines: all / full-service only / custom (fly with or avoid the ones picked)
   const alName = Object.fromEntries(mt.airlines), groups = mt.airline_groups || [["全部", mt.airlines.map(([c]) => [c])]];
-  const lcc = groups.flatMap(([, l]) => l.filter((x) => x[1]).map(([c]) => c)), same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
-  const m0 = c.airline_mode || "any", top0 = m0 === "any" ? "any" : m0 === "exclude" && same(als, lcc) ? "fsc" : "custom";
-  const alMode = seg([["any", "全部航空"], ["fsc", "傳統航空"], ["custom", "自訂"]], top0, false, () => drawAl());
+  const lcc = groups.flatMap(([, l]) => l.filter((x) => x[1]).map(([c]) => c));
+  const m0 = c.airline_mode || "any", top0 = m0 === "any" ? "any" : m0 === "exclude" && als.length >= 10 && als.every((x) => lcc.includes(x)) ? "fsc" : "custom";   // older saves excluded a shorter LCC list
+  const alMode = seg([["any", "全部航空"], ["fsc", "全服務航空"], ["custom", "自訂"]], top0, false, () => drawAl());
   const alSub = seg([["only", "只搭乘"], ["exclude", "不搭乘"]], m0 === "exclude" && top0 === "custom" ? "exclude" : "only", false, () => drawAl());
   alSub.classList.add("sm");
   const alGet = () => { const t = alMode.get(); return t === "any" ? ["any", []] : t === "fsc" ? ["exclude", lcc] : [alSub.get(), als]; };
   function drawAl() {
     const t = alMode.get();
-    if (t !== "custom") return alBox.replaceChildren(h("div", { class: "alsum" }, t === "fsc" ? `已排除虎航、樂桃、酷航等 ${lcc.length} 家廉價航空` : "所有航空公司皆納入比價"));
+    if (t !== "custom") return alBox.replaceChildren(h("div", { class: "alsum" }, t === "fsc" ? `已排除虎航、樂桃、酷航、亞洲航空等 ${lcc.length} 家廉價航空` : "所有航空公司皆納入比價"));
     alBox.replaceChildren(alSub, ...groups.map(([g, list]) => h("div", { class: "alg" }, h("div", { class: "alg-h" }, g), h("div", { class: "alg-l" }, list.filter(([code]) => alName[code]).map(([code, low]) =>
       h("button", { type: "button", class: "alc" + (als.includes(code) ? " on" : ""), onclick: () => { als = als.includes(code) ? als.filter((x) => x !== code) : [...als, code]; drawAl(); } }, alName[code], h("em", {}, low ? `${code}・廉航` : code)))))),
       h("div", { class: "alsum" }, als.length ? `${alSub.get() === "only" ? "只搭乘" : "不搭乘"} ${als.length} 家` : "尚未選擇航空公司"));
