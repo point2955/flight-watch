@@ -27,7 +27,8 @@ function normalise(b) {
   if (!codes.length) bad("請填寫至少一個目的地");
   if (codes.length > LIMITS.dests) bad(`目的地最多 ${LIMITS.dests} 個機場`);
   const origins = [...new Set((Array.isArray(c.origins) ? c.origins : String(c.origins ?? "TPE").split(/[\s,，、;]+/)).map((s) => String(s).trim().toUpperCase()).filter(Boolean))];
-  if (!origins.length || origins.some((o) => !/^[A-Z]{3}$/.test(o))) bad("出發機場請填 3 碼代碼，例如 TPE");
+  if (!origins.length) bad("請選擇出發地");
+  if (origins.some((o) => !/^[A-Z]{3}$/.test(o))) bad("出發機場請填 3 碼代碼，例如 TPE");
   if (origins.length > LIMITS.origins) bad(`出發機場最多 ${LIMITS.origins} 個`);
   const unknownO = origins.filter((o) => countryOf(o) === o);
   if (unknownO.length) bad(`不支援的出發機場：${unknownO.join("、")}`);

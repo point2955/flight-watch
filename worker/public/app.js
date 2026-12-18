@@ -993,7 +993,7 @@ async function openPanel({ id } = {}) {
       get: () => sel, set: (l) => { sel = [...l]; drawPicked(); drawCities(); onChange?.(); } };
   }
   const D = makePicker({ init: c.dests || [], empty: "尚未選擇目的地", placeholder: "搜尋城市或機場", onChange: () => count() });
-  const O = makePicker({ init: (c.origins || ["TPE"]).map((x) => cityOfCode[x] || x), empty: "尚未選擇出發地", placeholder: "搜尋城市或機場", maxPick: mt.limits.origins || 4, priced: false, noun: "出發地", onChange: () => count() });
+  const O = makePicker({ init: (c.origins || []).map((x) => cityOfCode[x] || x), empty: "尚未選擇出發地", placeholder: "搜尋城市或機場", maxPick: mt.limits.origins || 4, priced: false, noun: "出發地", onChange: () => count() });
   const origins = { get: () => O.get().map((x) => codeOf[x] || x) };
   const merge = toggleSw("同區域合併比價", "同城市各機場（如東京成田＋羽田）與不同天數合為一張卡比價", c.merge !== false, () => {});
   const jaw = toggleSw("去回程可不同機場", "選多個出發機場時，去程與回程可不同機場（例：桃園出發、松山返回）", !!c.open_jaw, () => count());
@@ -1091,7 +1091,7 @@ async function openPanel({ id } = {}) {
       if (o === d || (n === 0 && r !== o) || (r !== o && !b.open_jaw)) continue;
       list.push(n ? `${nm(o)} → ${nm(d)} → ${nm(r)}・${n} 天` : `${nm(o)} → ${nm(d)}・單程`); }
     const k = list.length, over = k > mt.limits.keys;
-    counter.textContent = k ? `將建立 ${k} 條航線` : "尚未選擇目的地"; counter.style.color = over ? "#b71c1c" : "";
+    counter.textContent = k ? `將建立 ${k} 條航線` : !b.origins.length ? "尚未選擇出發地" : "尚未選擇目的地"; counter.style.color = over ? "#b71c1c" : "";
     rprev.replaceChildren(...(k > 1 ? [h("div", { class: "rprev-h" }, `將建立 ${k} 條航線${over ? `（上限 ${mt.limits.keys}）` : ""}`), h("div", { class: "rprev-l" }, list.slice(0, 8).map((t) => h("span", {}, t)), k > 8 ? h("span", { class: "muted" }, `…另 ${k - 8} 條`) : null)] : []));
   }
   const fail = (e) => { errBox.replaceChildren(h("div", { class: "note", style: "background:var(--err-bg);color:var(--err-text)" }, e.message)); errBox.scrollIntoView({ block: "nearest" }); };
