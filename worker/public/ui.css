@@ -1352,13 +1352,5 @@ body.float-open{overflow:hidden}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important}}
 .nw{white-space:nowrap}
 .dcard>.head .name{min-width:0}.dcard>.head .name small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* departure: country on the left (same column as the destination country picker), airports as toggles */
-.drow,.ofield{display:grid;grid-template-columns:1.5fr 1fr;gap:8px}
-.ofield{grid-template-columns:1fr}
-.ofield .osel{width:40%;min-width:160px}
-.ochips{display:flex;flex-wrap:wrap;gap:6px}
-.ochip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:1px solid var(--border);border-radius:var(--r-ctl);background:#fff;font:inherit;font-size:13px;font-weight:600;color:var(--text-2);cursor:pointer;transition:background .15s,border-color .15s}
-.ochip small{font-size:11px;font-weight:500;color:var(--text-muted);font-family:var(--mono,ui-monospace,monospace)}
-@media (hover:hover){.ochip:hover{border-color:var(--primary)}}
-.ochip.on{background:var(--primary);border-color:var(--primary);color:#fff}.ochip.on small{color:rgba(255,255,255,.72)}
-@media (max-width:720px){.ofield .osel{width:100%}.ochip{height:36px;padding:0 10px}}
+.drow{display:grid;grid-template-columns:1.5fr 1fr;gap:8px}
+
