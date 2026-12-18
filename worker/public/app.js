@@ -992,8 +992,8 @@ async function openPanel({ id } = {}) {
     return { picked, cityBox, row: h("div", { class: "drow" }, h("div", { style: "position:relative" }, dests, menu), country),
       get: () => sel, set: (l) => { sel = [...l]; drawPicked(); drawCities(); onChange?.(); } };
   }
-  const D = makePicker({ init: c.dests || [], empty: "尚未選擇目的地", placeholder: "搜尋目的地城市或地區", onChange: () => count() });
-  const O = makePicker({ init: (c.origins || ["TPE"]).map((x) => cityOfCode[x] || x), empty: "尚未選擇出發地", placeholder: "搜尋出發城市或機場", maxPick: mt.limits.origins || 4, priced: false, noun: "出發地", onChange: () => count() });
+  const D = makePicker({ init: c.dests || [], empty: "尚未選擇目的地", placeholder: "搜尋城市、國家或機場代碼", onChange: () => count() });
+  const O = makePicker({ init: (c.origins || ["TPE"]).map((x) => cityOfCode[x] || x), empty: "尚未選擇出發地", placeholder: "搜尋城市、國家或機場代碼", maxPick: mt.limits.origins || 4, priced: false, noun: "出發地", onChange: () => count() });
   const origins = { get: () => O.get().map((x) => codeOf[x] || x) };
   const merge = toggleSw("同區域合併比價", "同城市各機場（如東京成田＋羽田）與不同天數合為一張卡比價", c.merge !== false, () => {});
   const jaw = toggleSw("去回程可不同機場", "選多個出發機場時，去程與回程可不同機場（例：桃園出發、松山返回）", !!c.open_jaw, () => count());
