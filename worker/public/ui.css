@@ -1354,3 +1354,4 @@ body.float-open{overflow:hidden}
 .dcard>.head .name{min-width:0}.dcard>.head .name small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .drow{display:grid;grid-template-columns:1.5fr 1fr;gap:8px}
 
+.plab{font-size:12px;color:var(--text-muted);align-self:center;margin-right:2px}

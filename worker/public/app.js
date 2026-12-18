@@ -880,8 +880,8 @@ async function openPanel({ id } = {}) {
     function pick(city) { if (!sel.includes(city)) { if (sel.length >= maxPick) return toast(`最多選 ${maxPick} 個`, true); sel.push(city); } dests.value = ""; drawMenu(); drawPicked(); drawCities(); onChange?.(); dests.focus(); }
     const dests = inp("", { placeholder, autocomplete: "off", oninput: () => drawMenu(), onblur: () => menu.classList.remove("on"), onfocus: () => drawMenu(),
       onkeydown: (e) => { if (e.key === "Enter") { e.preventDefault(); const l = suggest(dests.value), v = dests.value.trim(); if (l.length) pick(l[0].city); else if (/^[A-Za-z]{3}$/.test(v)) pick(v.toUpperCase()); } else if (e.key === "Escape") { dests.value = ""; drawMenu(); e.stopPropagation(); } } });
-    const country = h("select", { class: "in", onchange: () => drawCities() }, h("option", { value: "" }, "依國家瀏覽"), Object.keys(mt.places).map((n) => h("option", { value: n }, n)));
-    function drawPicked() { picked.replaceChildren(...sel.map((d) => h("span", { class: "chip pri", title: "點一下移除", onclick: () => { sel = sel.filter((x) => x !== d); drawPicked(); drawCities(); onChange?.(); } }, `${d}${codeOf[d] ? " " + codeOf[d] : ""} ✕`))); picked.style.display = sel.length ? "" : "none"; }
+    const country = h("select", { class: "in", onchange: () => drawCities() }, h("option", { value: "" }, "選擇國家"), Object.keys(mt.places).map((n) => h("option", { value: n }, n)));
+    function drawPicked() { picked.replaceChildren(h("span", { class: "plab" }, "已選"), ...sel.map((d) => h("span", { class: "chip pri", title: "點一下移除", onclick: () => { sel = sel.filter((x) => x !== d); drawPicked(); drawCities(); onChange?.(); } }, `${d}${codeOf[d] ? " " + codeOf[d] : ""} ✕`))); picked.style.display = sel.length ? "" : "none"; }
     const pickCity = (city) => { if (!sel.includes(city) && sel.length >= maxPick) return toast(`最多選 ${maxPick} 個`, true); sel = sel.includes(city) ? sel.filter((x) => x !== city) : [...sel, city]; drawPicked(); drawCities(); onChange?.(); };
     // which map shows which destination country
     const MAPOF = { 台灣: "ea", 日本: "jp", 韓國: "kr", 中國: "ea", 香港: "ea", 澳門: "ea", 蒙古: "ea", 泰國: "sea", 越南: "sea", 新加坡: "sea", 馬來西亞: "sea", 印尼: "sea", 菲律賓: "sea", 柬埔寨: "sea", 寮國: "sea", 緬甸: "sea",
@@ -992,8 +992,8 @@ async function openPanel({ id } = {}) {
     return { picked, cityBox, row: h("div", { class: "drow" }, h("div", { style: "position:relative" }, dests, menu), country),
       get: () => sel, set: (l) => { sel = [...l]; drawPicked(); drawCities(); onChange?.(); } };
   }
-  const D = makePicker({ init: c.dests || [], empty: "尚未選擇目的地", placeholder: "搜尋城市、國家或機場代碼", onChange: () => count() });
-  const O = makePicker({ init: (c.origins || ["TPE"]).map((x) => cityOfCode[x] || x), empty: "尚未選擇出發地", placeholder: "搜尋城市、國家或機場代碼", maxPick: mt.limits.origins || 4, priced: false, noun: "出發地", onChange: () => count() });
+  const D = makePicker({ init: c.dests || [], empty: "尚未選擇目的地", placeholder: "搜尋城市或機場", onChange: () => count() });
+  const O = makePicker({ init: (c.origins || ["TPE"]).map((x) => cityOfCode[x] || x), empty: "尚未選擇出發地", placeholder: "搜尋城市或機場", maxPick: mt.limits.origins || 4, priced: false, noun: "出發地", onChange: () => count() });
   const origins = { get: () => O.get().map((x) => codeOf[x] || x) };
   const merge = toggleSw("同區域合併比價", "同城市各機場（如東京成田＋羽田）與不同天數合為一張卡比價", c.merge !== false, () => {});
   const jaw = toggleSw("去回程可不同機場", "選多個出發機場時，去程與回程可不同機場（例：桃園出發、松山返回）", !!c.open_jaw, () => count());
