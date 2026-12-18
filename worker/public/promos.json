@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-17",
+  "updated": "2026-12-18",
   "items": [
     {
       "airline": "台灣虎航",
@@ -15,59 +15,6 @@
         "FUK",
         "NGO",
         "CTS"
-      ]
-    },
-    {
-      "airline": "長榮航空",
-      "title": "歲末精選航線81折起",
-      "sale": "12/12 – 12/18",
-      "travel": "2026/12/12 – 2027/06/30（依航線）",
-      "end": "2026-12-18",
-      "url": "https://www.evaair.com/zh-tw/plan-and-book/special-offers/promotions/flight/2026XMAS.html",
-      "src": "official",
-      "dests": [
-        "HKG",
-        "MFM",
-        "BKK",
-        "CNX",
-        "SIN",
-        "KUL",
-        "MNL",
-        "CRK",
-        "CEB",
-        "CGK",
-        "DPS",
-        "SGN",
-        "DAD",
-        "HAN",
-        "ICN",
-        "PUS",
-        "NRT",
-        "KIX",
-        "UKB",
-        "FUK",
-        "OKA",
-        "CTS",
-        "SDJ",
-        "AOJ",
-        "PVG",
-        "PEK",
-        "CAN",
-        "TFU",
-        "SZX",
-        "DEL",
-        "BNE",
-        "LAX",
-        "SFO",
-        "SEA",
-        "JFK",
-        "YVR",
-        "AMS",
-        "LHR",
-        "VIE",
-        "CDG",
-        "MXP",
-        "MUC"
       ]
     },
     {
@@ -161,6 +108,88 @@
       ]
     },
     {
+      "airline": "星悅航空",
+      "title": "桃園飛北九州1月指定航班單程折200元",
+      "sale": "12/14 – 12/20（優惠碼 DECP200）",
+      "travel": "2027/01/02 – 2027/01/24（指定航班）",
+      "end": "2026-12-20",
+      "url": "https://roundtripjp.com/2026/12/14/fsa-sale-guide-90/",
+      "src": "news",
+      "dests": [
+        "KKJ"
+      ]
+    },
+    {
+      "airline": "泰國航空",
+      "title": "台北高雄出發曼谷、歐澳精選航點優惠",
+      "sale": "即日起 – 12/21",
+      "travel": "即日起 – 2027/06/30",
+      "end": "2026-12-21",
+      "url": "https://www.thaiairways.com/zh-tw/content/offers-Promotions/special-offers/getaway-for-less/",
+      "src": "official",
+      "dests": [
+        "BKK",
+        "AMS",
+        "IST",
+        "DEL",
+        "SYD",
+        "MEL"
+      ]
+    },
+    {
+      "airline": "長榮航空",
+      "title": "歲末精選航線81折起",
+      "sale": "12/12 – 12/25",
+      "travel": "2026/12/12 – 2027/06/30（依航線）",
+      "end": "2026-12-25",
+      "url": "https://flights.evaair.com/zh-tw/online-travel-fair",
+      "src": "official",
+      "dests": [
+        "HKG",
+        "MFM",
+        "BKK",
+        "CNX",
+        "SIN",
+        "KUL",
+        "MNL",
+        "CRK",
+        "CEB",
+        "CGK",
+        "DPS",
+        "SGN",
+        "DAD",
+        "HAN",
+        "ICN",
+        "PUS",
+        "NRT",
+        "KIX",
+        "UKB",
+        "FUK",
+        "OKA",
+        "CTS",
+        "SDJ",
+        "AOJ",
+        "PVG",
+        "PEK",
+        "CAN",
+        "TFU",
+        "SZX",
+        "DEL",
+        "BNE",
+        "LAX",
+        "SFO",
+        "SEA",
+        "JFK",
+        "YVR",
+        "AMS",
+        "LHR",
+        "VIE",
+        "CDG",
+        "MXP",
+        "MUC"
+      ]
+    },
+    {
       "airline": "國泰航空",
       "title": "雙12會員碼：香港折500、日本折600",
       "sale": "12/03 – 12/31（折扣碼限量）",
@@ -198,6 +227,22 @@
         "CEB",
         "MNL",
         "CRK"
+      ]
+    },
+    {
+      "airline": "德威航空",
+      "title": "台灣飛首爾濟州釜山大邱89折起",
+      "sale": "12/01 – 12/31",
+      "travel": "即日起 – 2027/10/30",
+      "end": "2026-12-31",
+      "url": "https://www.colatour.com.tw/webDM/airline/tw/tkt_tw.html",
+      "src": "news",
+      "dests": [
+        "ICN",
+        "GMP",
+        "CJU",
+        "PUS",
+        "TAE"
       ]
     },
     {
