@@ -64,10 +64,16 @@ function slide(el, onChange) {
   requestAnimationFrame(move); new ResizeObserver(move).observe(el); return el;
 }
 /** On/off switch with its state written next to it. */
+// a labelled on/off switch; the explanation sits behind a circled "!" (hover on desktop, tap on phones; a tap elsewhere closes it)
+document.addEventListener("click", () => document.querySelectorAll(".itip.open").forEach((t) => t.classList.remove("open")));
 const toggleSw = (title, sub, on, onChange) => {
-  const st = h("span", { class: "sw-st" }), el = h("button", { type: "button", class: "swr", role: "switch" }, h("span", { class: "sw-t" }, h("b", {}, title), sub ? h("small", {}, sub) : null), h("span", { class: "sw-k" }, h("i"), st));
+  const st = h("span", { class: "sw-st" });
+  const tip = sub ? h("span", { class: "itip", role: "button", tabindex: 0, "aria-label": `${title}說明`, onclick: (e) => { e.stopPropagation(); tip.classList.toggle("open"); },
+    onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); tip.classList.toggle("open"); } } }, "!", h("span", { class: "itip-b", role: "tooltip" }, sub)) : null;
+  const el = h("div", { class: "swr", role: "switch", tabindex: 0 }, h("span", { class: "sw-t" }, h("b", {}, title, tip)), h("span", { class: "sw-k" }, h("i"), st));
   const set = (v) => { on = v; el.classList.toggle("on", on); el.setAttribute("aria-checked", on); st.textContent = on ? "啟用" : "停用"; };
-  el.onclick = () => { set(!on); onChange?.(); }; el.get = () => on; set(!!on); return el;
+  el.onclick = () => { set(!on); onChange?.(); }; el.onkeydown = (e) => { if (e.target === el && (e.key === " " || e.key === "Enter")) { e.preventDefault(); el.click(); } };
+  el.get = () => on; set(!!on); return el;
 };
 const seg = (opts, value, multi, onChange) => {
   const vals = multi ? value.map(String) : [String(value)];
@@ -995,8 +1001,8 @@ async function openPanel({ id } = {}) {
   const D = makePicker({ init: c.dests || [], empty: "尚未選擇目的地", placeholder: "搜尋城市或機場", onChange: () => count() });
   const O = makePicker({ init: (c.origins || []).map((x) => cityOfCode[x] || x), empty: "尚未選擇出發地", placeholder: "搜尋城市或機場", maxPick: mt.limits.origins || 4, priced: false, noun: "出發地", onChange: () => count() });
   const origins = { get: () => O.get().map((x) => codeOf[x] || x) };
-  const merge = toggleSw("同區域合併比價", "同城市各機場（如東京成田＋羽田）與不同天數合為一張卡比價", c.merge !== false, () => {});
-  const jaw = toggleSw("去回程可不同機場", "選多個出發機場時，去程與回程可不同機場（例：桃園出發、松山返回）", !!c.open_jaw, () => count());
+  const merge = toggleSw("同城合併比價", "同一城市的不同機場（如東京成田與羽田），以及不同的旅遊天數，合為一張卡片，顯示其中最便宜的組合；詳細頁可再依天數篩選。關閉時，每條航線各自一張卡片。", c.merge !== false, () => {});
+  const jaw = toggleSw("允許異地返程", "出發地選了兩個以上的機場時，去程與回程可以是不同機場（例如桃園出發、松山返回），所有組合一併比價。只選一個出發機場時不影響。", !!c.open_jaw, () => count());
   // trip length: a grid of day counts. One click = that length; a second click = the range between the two.
   const d0 = (c.days || [7]).slice().sort((x, y) => x - y), DMAX = Math.max(30, d0.at(-1)), SPAN = mt.limits.days - 1;
   let lo = d0[0], hi = d0[0] === 0 ? 0 : Math.min(d0.at(-1), d0[0] + SPAN), dsel = [], fresh = true;
@@ -1107,7 +1113,7 @@ async function openPanel({ id } = {}) {
     h("div", { class: "pb" },
       h("div", { class: "fld" }, h("label", {}, "出發地"), O.picked, O.row, O.cityBox, jaw),
       h("div", { class: "fld" }, h("label", {}, "目的地"), D.picked, D.row, D.cityBox,
-        h("div", { class: "tags" }, h("span", { class: "muted", style: "font-size:12px;align-self:center" }, "常用組合"), Object.entries(mt.templates).map(([t, l]) => h("span", { class: "chip", onclick: () => D.set(l) }, t))), merge),
+        merge),
       h("div", { class: "fld" }, h("label", { style: "display:flex;align-items:baseline;justify-content:space-between" }, "旅遊天數", dLab), dBox),
       h("div", { class: "fld" }, h("label", {}, "航空公司"), alMode, alBox),
       h("div", { class: "fld" }, h("label", {}, "通知對象", h("span", { class: "muted", style: "font-weight:500;font-size:12px;margin-left:6px" }, "選填")), mailBox),
