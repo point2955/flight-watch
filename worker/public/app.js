@@ -990,15 +990,15 @@ if (r === "沖繩") return [INSET[0][0] - 10, INSET[0][1] - 10, INSET[1][0] - IN
   const OCO = Object.entries(mt.places).filter(([, l]) => l.length), coOf = (code) => OCO.find(([, l]) => l.some(([, k]) => k === code))?.[0];
   const oShort = (city) => city.replace(/（.*）/, "").replace(/^台北(?=桃園|松山)/, "");
   const curO = (c.origins || ["TPE"]).filter(coOf), oCountry = h("select", { class: "in osel", "aria-label": "出發國家" }, OCO.map(([n]) => h("option", { value: n }, n)));
-  const oBox = h("div", { class: "obox" });
-  let oSeg = null;
-  const drawO = (country, picked) => { const list = Object.fromEntries(OCO)[country] || [];
-    oSeg = seg(list.map(([city, code]) => [code, h("span", { class: "o2" }, oShort(city), h("small", {}, code))]), picked.length ? picked : [list[0][1]], true, () => count());
-    oBox.replaceChildren(oSeg); };
+  const oBox = h("div", { class: "ochips" });
+  const drawO = (country, picked) => { const list = Object.fromEntries(OCO)[country] || [], on = picked.length ? picked : [list[0][1]];
+    oBox.replaceChildren(...list.map(([city, code]) => h("button", { type: "button", class: "ochip" + (on.includes(code) ? " on" : ""), "data-v": code, "aria-pressed": on.includes(code),
+      onclick: (e) => { const b = e.currentTarget; if (b.classList.contains("on") && oBox.querySelectorAll(".on").length === 1) return; b.classList.toggle("on"); b.setAttribute("aria-pressed", b.classList.contains("on")); count(); } },
+      oShort(city), h("small", {}, code)))); };
   oCountry.value = coOf(curO[0]) || "台灣"; drawO(oCountry.value, curO.length ? curO : ["TPE"]);
   oCountry.onchange = () => { drawO(oCountry.value, []); count(); };
   const origins = h("div", { class: "ofield" }, oCountry, oBox);
-  origins.get = () => oSeg.get();
+  origins.get = () => [...oBox.querySelectorAll(".ochip.on")].map((b) => b.dataset.v);
   const merge = toggleSw("同區域合併比價", "同城市各機場（如東京成田＋羽田）與不同天數合為一張卡比價", c.merge !== false, () => {});
   const jaw = toggleSw("去回程可不同機場", "同一國家內的機場互為去回程，一併比價（例：桃園出發、松山返回）", !!c.open_jaw, () => count());
   // trip length: a grid of day counts. One click = that length; a second click = the range between the two.
@@ -1109,9 +1109,9 @@ if (r === "沖繩") return [INSET[0][0] - 10, INSET[0][1] - 10, INSET[1][0] - IN
     
     h("div", { class: "ph" }, h("b", {}, edit ? "編輯航線" : "新增航線"), h("button", { class: "btn ico", onclick: closePanel, "aria-label": "關閉" }, "✕")),
     h("div", { class: "pb" },
-      h("div", { class: "fld" }, h("label", {}, "目的地"), picked, h("div", { style: "display:grid;grid-template-columns:1.5fr 1fr;gap:8px" }, h("div", { style: "position:relative" }, dests, menu), country), cityBox,
-        h("div", { class: "tags" }, h("span", { class: "muted", style: "font-size:12px;align-self:center" }, "常用組合"), Object.entries(mt.templates).map(([t, l]) => h("span", { class: "chip", onclick: () => { sel = [...l]; drawPicked(); drawCities(); count(); } }, t))),),
-      h("div", { class: "fld" }, h("label", {}, "出發地"), origins, jaw, merge),
+      h("div", { class: "fld" }, h("label", {}, "出發地"), origins, jaw),
+      h("div", { class: "fld" }, h("label", {}, "目的地"), picked, h("div", { class: "drow" }, h("div", { style: "position:relative" }, dests, menu), country), cityBox,
+        h("div", { class: "tags" }, h("span", { class: "muted", style: "font-size:12px;align-self:center" }, "常用組合"), Object.entries(mt.templates).map(([t, l]) => h("span", { class: "chip", onclick: () => { sel = [...l]; drawPicked(); drawCities(); count(); } }, t))), merge),
       h("div", { class: "fld" }, h("label", { style: "display:flex;align-items:baseline;justify-content:space-between" }, "旅遊天數", dLab), dBox),
       h("div", { class: "fld" }, h("label", {}, "航空公司"), alMode, alBox),
       h("div", { class: "fld" }, h("label", {}, "通知對象", h("span", { class: "muted", style: "font-weight:500;font-size:12px;margin-left:6px" }, "選填")), mailBox),
