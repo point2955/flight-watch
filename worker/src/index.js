@@ -1,4 +1,4 @@
-import { AIRLINES, ALIASES, PLACES, TEMPLATES, resolveDests, placeOf, AIRLINE_GROUPS } from "./airports.js";
+import { AIRLINES, ALIASES, PLACES, TEMPLATES, resolveDests, placeOf, cityOf, countryOf, AIRLINE_GROUPS } from "./airports.js";
 import { DEFAULT_MAIL, FIELDS, SAMPLE_ITEMS, renderMail, sendMail, subjectOf } from "./mail.js";
 import { allow, esc, fail, hmac, json, nowIso, randHex, safeEq, sha256, taipeiDay } from "./util.js";
 import { pushTo, vapidReady } from "./push.js";
@@ -29,6 +29,8 @@ function normalise(b) {
   const origins = [...new Set((Array.isArray(c.origins) ? c.origins : String(c.origins ?? "TPE").split(/[\s,，、;]+/)).map((s) => String(s).trim().toUpperCase()).filter(Boolean))];
   if (!origins.length || origins.some((o) => !/^[A-Z]{3}$/.test(o))) bad("出發機場請填 3 碼代碼，例如 TPE");
   if (origins.length > LIMITS.origins) bad(`出發機場最多 ${LIMITS.origins} 個`);
+  const unknownO = origins.filter((o) => countryOf(o) === o);
+  if (unknownO.length) bad(`不支援的出發機場：${unknownO.join("、")}`);
   let days = [];
   for (const part of (Array.isArray(c.days) ? c.days : String(c.days ?? "7").split(/[\s,，、;]+/))) {
     const m = String(part).match(/^(\d+)\s*[-–~]\s*(\d+)$/);
@@ -241,7 +243,7 @@ async function api(request, env, url) {
       WHERE m.owner IN (SELECT value FROM json_each(?1)) AND a.sent_at >= ?2 ORDER BY a.sent_at DESC LIMIT 600`).bind(JSON.stringify(owners), since).all()).results;
     const g = new Map();
     for (const r of rs) { const id = `${r.module_id}|${r.key}|${r.sent_at}`; let x = g.get(id);
-      if (!x) { const sp = r.spec ? JSON.parse(r.spec) : {}; g.set(id, x = { module: r.module_id, key: r.key, at: r.sent_at, from: placeOf(sp.o), to: placeOf(sp.d), days: sp.days || 0, price: r.price, deps: [], err: false }); }
+      if (!x) { const sp = r.spec ? JSON.parse(r.spec) : {}; g.set(id, x = { module: r.module_id, key: r.key, at: r.sent_at, from: cityOf(sp.o), to: placeOf(sp.d), days: sp.days || 0, price: r.price, deps: [], err: false }); }
       x.price = Math.min(x.price, r.price); x.deps.push(r.dep); if (String(r.rules).includes("E")) x.err = true; }
     const items = [...g.values()].map((x) => ({ ...x, deps: [...new Set(x.deps)].sort() })).slice(0, 100);
     return json({ items });
@@ -534,7 +536,7 @@ async function runner(request, env, url) {
       const err = (top.rules || []).includes("E");
       pushed = await pushTo(env, people, { title: err ? "SKUMA FLIGHTS・疑似錯價" : "SKUMA FLIGHTS・降價通知",
         // which route, which day, how long: enough to know at a glance; tapping opens that route's detail
-        body: `${placeOf(top.spec.o)} → ${place}${top.spec.days ? `・${top.spec.days} 天` : "・單程"}\nNT$${Number(top.price).toLocaleString("en-US")}　${String(top.dep || "").slice(5).replace("-", "/")} 出發${items.length > 1 ? `（另有 ${items.length - 1} 筆）` : ""}`,
+        body: `${cityOf(top.spec.o)} → ${place}${top.spec.days ? `・${top.spec.days} 天` : "・單程"}\nNT$${Number(top.price).toLocaleString("en-US")}　${String(top.dep || "").slice(5).replace("-", "/")} 出發${items.length > 1 ? `（另有 ${items.length - 1} 筆）` : ""}`,
         url: `/?open=${encodeURIComponent(mod.id)}&k=${encodeURIComponent(top.key)}`, tag: `fare-${mod.id}` });
     }
     if (!pick(em.to).length || !items.length) {

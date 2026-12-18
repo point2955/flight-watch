@@ -1352,3 +1352,7 @@ body.float-open{overflow:hidden}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important}}
 .nw{white-space:nowrap}
 .dcard>.head .name{min-width:0}.dcard>.head .name small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* departure: country then airports */
+.ofield{display:flex;flex-direction:column;gap:8px}
+.ofield .osel{max-width:220px}
+.obox .seg{flex-wrap:wrap;height:auto}.obox .seg>button{flex:0 0 auto;height:30px}

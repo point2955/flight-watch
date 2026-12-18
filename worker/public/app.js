@@ -947,7 +947,7 @@ if (r === "沖繩") return [INSET[0][0] - 10, INSET[0][1] - 10, INSET[1][0] - IN
           h("button", { class: "btn", onclick: () => focus(null) }, "返回全圖"))); };
     const info = (code) => { const a = AIRPORTS[code], city = byCode[code], p = price(code), on = isOn(code), [pref, ap] = a.note.split("・");
       side.replaceChildren(h("div", { class: "mhead", style: `--c:${COL[a.r]}` }, h("div", { class: "mreg" }, a.r, "地區"), h("div", { class: "mcity" }, short(code), h("em", {}, code)), h("div", { class: "mnote" }, pref, h("span", {}, ap))),
-        h("div", { class: "mprice" + (p ? " has" : "") }, h("small", {}, "目前最低票價・台灣出發"), h("b", {}, p ? money(p) : "尚未監控"), h("span", {}, p ? "來自看板上已監控的航線" : "加入後下次查價即有報價")),
+        h("div", { class: "mprice" + (p ? " has" : "") }, h("small", {}, "目前最低票價"), h("b", {}, p ? money(p) : "尚未監控"), h("span", {}, p ? "來自看板上已監控的航線" : "加入後下次查價即有報價")),
         h("button", { class: "btn " + (on ? "" : "pri"), style: "width:100%;justify-content:center;margin-top:14px", onclick: () => { toggle(code); info(code); } }, on ? "移出目的地" : "加入目的地"),
         h("button", { class: "btn", style: "width:100%;justify-content:center;margin-top:8px", onclick: () => focus(a.r) }, `查看${a.r}所有機場`)); };
     // ---- price labels and flight arcs ----
@@ -986,10 +986,21 @@ if (r === "沖繩") return [INSET[0][0] - 10, INSET[0][1] - 10, INSET[1][0] - IN
   }
   const CODE_OF = (city) => Object.values(mt.places).flat().find(([c]) => c === city)?.[1];
   drawPicked();
-  const stdO = ["TPE", "TSA", "KHH", "RMQ"], oName = { TPE: "桃園", TSA: "松山", KHH: "高雄", RMQ: "台中" }, curO = c.origins || ["TPE"];
-  const origins = seg(stdO.map((o) => [o, h("span", { class: "o2" }, oName[o], h("small", {}, o))]), curO.filter((o) => stdO.includes(o)).length ? curO.filter((o) => stdO.includes(o)) : ["TPE"], true, () => count());
+  // departure: a country, then one or more of its airports (open-jaw returns only make sense within one country)
+  const OCO = Object.entries(mt.places).filter(([, l]) => l.length), coOf = (code) => OCO.find(([, l]) => l.some(([, k]) => k === code))?.[0];
+  const oShort = (city) => city.replace(/（.*）/, "").replace(/^台北(?=桃園|松山)/, "");
+  const curO = (c.origins || ["TPE"]).filter(coOf), oCountry = h("select", { class: "in osel", "aria-label": "出發國家" }, OCO.map(([n]) => h("option", { value: n }, n)));
+  const oBox = h("div", { class: "obox" });
+  let oSeg = null;
+  const drawO = (country, picked) => { const list = Object.fromEntries(OCO)[country] || [];
+    oSeg = seg(list.map(([city, code]) => [code, h("span", { class: "o2" }, oShort(city), h("small", {}, code))]), picked.length ? picked : [list[0][1]], true, () => count());
+    oBox.replaceChildren(oSeg); };
+  oCountry.value = coOf(curO[0]) || "台灣"; drawO(oCountry.value, curO.length ? curO : ["TPE"]);
+  oCountry.onchange = () => { drawO(oCountry.value, []); count(); };
+  const origins = h("div", { class: "ofield" }, oCountry, oBox);
+  origins.get = () => oSeg.get();
   const merge = toggleSw("同區域合併比價", "同城市各機場（如東京成田＋羽田）與不同天數合為一張卡比價", c.merge !== false, () => {});
-  const jaw = toggleSw("去回程可不同機場", "例：桃園出發、松山返回，一併比價", !!c.open_jaw, () => count());
+  const jaw = toggleSw("去回程可不同機場", "同一國家內的機場互為去回程，一併比價（例：桃園出發、松山返回）", !!c.open_jaw, () => count());
   // trip length: a grid of day counts. One click = that length; a second click = the range between the two.
   const d0 = (c.days || [7]).slice().sort((x, y) => x - y), DMAX = Math.max(30, d0.at(-1)), SPAN = mt.limits.days - 1;
   let lo = d0[0], hi = d0[0] === 0 ? 0 : Math.min(d0.at(-1), d0[0] + SPAN), dsel = [], fresh = true;
@@ -1077,7 +1088,7 @@ if (r === "沖繩") return [INSET[0][0] - 10, INSET[0][1] - 10, INSET[1][0] - IN
   const rprev = h("div", { class: "rprev" });
   function count() {
     const b = read().config, CODE = Object.fromEntries(Object.values(mt.places).flatMap((l) => l)), NAME = Object.fromEntries(Object.values(mt.places).flatMap((l) => l.map(([c, k]) => [k, c.replace(/（.*）/, "")])));
-    const on = { TPE: "桃園", TSA: "松山", KHH: "高雄", RMQ: "台中" }, nm = (x) => on[x] || NAME[x] || x;
+    const nm = (x) => NAME[x] || x;
     const codes = [...new Set(b.dests.flatMap((d) => (mt.aliases[d] || [d]).map((c) => CODE[c] || (/^[A-Z]{3}$/.test(c) ? c : null)).filter(Boolean)))];
     const days = b.days.map(Number), list = [];
     for (const d of codes) for (const o of b.origins) for (const r of b.origins) for (const n of days) {
