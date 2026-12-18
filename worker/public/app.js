@@ -1044,7 +1044,7 @@ if (r === "沖繩") return [INSET[0][0] - 10, INSET[0][1] - 10, INSET[1][0] - IN
   const alName = Object.fromEntries(mt.airlines), groups = mt.airline_groups || [["全部", mt.airlines.map(([c]) => [c])]];
   const lcc = groups.flatMap(([, l]) => l.filter((x) => x[1]).map(([c]) => c));
   const m0 = c.airline_mode || "any", top0 = m0 === "any" ? "any" : m0 === "exclude" && als.length >= 10 && als.every((x) => lcc.includes(x)) ? "fsc" : "custom";   // older saves excluded a shorter LCC list
-  const alMode = seg([["any", "全部航空"], ["fsc", "全服務航空"], ["custom", "自訂"]], top0, false, () => drawAl());
+  const alMode = seg([["any", "全部航空"], ["fsc", "排除廉航"], ["custom", "自訂"]], top0, false, () => drawAl());
   const alSub = seg([["only", "只搭乘"], ["exclude", "不搭乘"]], m0 === "exclude" && top0 === "custom" ? "exclude" : "only", false, () => drawAl());
   alSub.classList.add("sm");
   const alGet = () => { const t = alMode.get(); return t === "any" ? ["any", []] : t === "fsc" ? ["exclude", lcc] : [alSub.get(), als]; };
