@@ -1,112 +1,6 @@
 {
-  "updated": "2026-12-18",
+  "updated": "2026-12-19",
   "items": [
-    {
-      "airline": "台灣虎航",
-      "title": "年末快閃：沖繩石垣999、福岡1799起",
-      "sale": "12/17 10:00 – 12/18 23:59",
-      "travel": "2026/12/17 – 2027/04/30",
-      "end": "2026-12-18",
-      "url": "https://www.ettoday.net/news/20261217/3290152.htm",
-      "src": "news",
-      "dests": [
-        "OKA",
-        "ISG",
-        "FUK",
-        "NGO",
-        "CTS"
-      ]
-    },
-    {
-      "airline": "星宇航空",
-      "title": "歲末精選航線88折起",
-      "sale": "12/11 – 12/18",
-      "travel": "2026/12/18 – 2027/06/30（依航線）",
-      "end": "2026-12-18",
-      "url": "https://www.starlux-airlines.com/flights/zh-tw/flights-from-taiwan",
-      "src": "official",
-      "dests": [
-        "HKG",
-        "MFM",
-        "SHI",
-        "OKA",
-        "KMJ",
-        "FUK",
-        "KIX",
-        "UKB",
-        "NRT",
-        "NGO",
-        "HKD",
-        "SDJ",
-        "CTS",
-        "TAK",
-        "PUS",
-        "BKK",
-        "KUL",
-        "SGN",
-        "SIN",
-        "DPS",
-        "SFO",
-        "LAX",
-        "SEA",
-        "PRG",
-        "SYD",
-        "AKL"
-      ]
-    },
-    {
-      "airline": "中華航空",
-      "title": "67週年台灣出發88折、歐洲85折",
-      "sale": "12/11 – 12/18",
-      "travel": "2026/12/11 – 2027/08/31（旺季除外）",
-      "end": "2026-12-18",
-      "url": "https://party67.china-airlines.com/",
-      "src": "official",
-      "dests": [
-        "HKG",
-        "CEB",
-        "OKA",
-        "KMJ",
-        "ROR",
-        "PVG",
-        "PUS",
-        "DPS",
-        "NRT",
-        "KIX",
-        "CTS",
-        "HND",
-        "FRA",
-        "AMS",
-        "LHR"
-      ]
-    },
-    {
-      "airline": "國泰航空",
-      "title": "香港來回含稅8316起、日本13736起",
-      "sale": "即日起 – 12/18",
-      "travel": "即日起 – 2027/03/31（依航線）",
-      "end": "2026-12-18",
-      "url": "https://flights.cathaypacific.com/zh_TW/offers/short-term-flight-offer.html",
-      "src": "official",
-      "dests": [
-        "HKG",
-        "NRT",
-        "KIX",
-        "NGO",
-        "PEK",
-        "CAN",
-        "DPS",
-        "CGK",
-        "AMS",
-        "FRA",
-        "MUC",
-        "BRU",
-        "CDG",
-        "LHR",
-        "MAD",
-        "MXP"
-      ]
-    },
     {
       "airline": "星悅航空",
       "title": "桃園飛北九州1月指定航班單程折200元",
@@ -246,6 +140,37 @@
       ]
     },
     {
+      "airline": "國泰航空",
+      "title": "台新聯名卡購票：香港日本等88折起",
+      "sale": "9/30 – 12/31（限台新國泰聯名卡）",
+      "travel": "2026/09/30 – 2027/06/30（部分日期除外）",
+      "end": "2026-12-31",
+      "url": "https://flights.cathaypacific.com/zh_TW/offers/taishin-bank-cobrand-card-exclusive-offer/discount-offer.html",
+      "src": "official",
+      "dests": [
+        "HKG",
+        "NRT",
+        "KIX",
+        "NGO",
+        "BKK",
+        "SIN",
+        "PEK",
+        "TFU"
+      ]
+    },
+    {
+      "airline": "星宇航空",
+      "title": "雪梨奧克蘭來回聯名卡最高折3000元",
+      "sale": "即日起 – 12/31（限玉山星宇聯名卡，限量）",
+      "end": "2026-12-31",
+      "url": "https://latestnews.starlux-airlines.com/zh-TW/about-us/travel-advisories/advisories/latest-news/oceania-sale",
+      "src": "official",
+      "dests": [
+        "SYD",
+        "AKL"
+      ]
+    },
+    {
       "airline": "中華航空",
       "title": "親子同行：兒童票成人票面價5折",
       "sale": "即日起 – 2027/04/30（官網專區）",
@@ -281,16 +206,6 @@
       "src": "news",
       "dests": [
         "NRT"
-      ]
-    },
-    {
-      "airline": "台灣虎航",
-      "title": "桃園飛岡山增班單程未稅1799元起",
-      "sale": "即日起，售完為止",
-      "url": "https://www.tigerairtw.com/zh-TW/news/261211",
-      "src": "official",
-      "dests": [
-        "OKJ"
       ]
     },
     {
